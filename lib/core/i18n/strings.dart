@@ -11,6 +11,17 @@ const Map<String, String> _en = {
   'مالي': 'Mally',
   // P3 — planning & reports (budgets, income planning, payday, calendar & tasks, reports, export)
   // P4/P5 — wealth, investments & financial intelligence (en.ts, then the app's own)
+  'منطقة الخطر': 'Danger zone', // not in en.ts
+  'حذف الحساب نهائياً': 'Delete the account permanently',
+  'حذف نهائي للحساب وكل بياناته المالية — لا يمكن التراجع عنه': 'Permanently delete the account and all its financial data — this can\'t be undone',
+  'هيتحذف حسابك وكل بياناته من الخادم نهائياً. متأكد؟': 'Your account and all its data will be permanently deleted from the server. Are you sure?', // not in en.ts
+  'حذف نهائي': 'Delete permanently',
+  'حذف حسابي نهائياً': 'Delete my account permanently', // not in en.ts
+  'سيتم حذف حسابك وكل ما سجلته: الدخل والمصروفات والمحافظ والتحويلات والقروض والجمعيات والذهب والفضة والشهادات والتقارير والتقدم. ننصحك بتصدير نسخة من بياناتك أولاً من صفحة الاستيراد والتصدير.': 'Your account and everything you recorded will be deleted: income, expenses, wallets, transfers, loans, associations, gold, silver, certificates, reports and progress. We recommend exporting a copy of your data first from the import and export page.',
+  'اكتب «{0}» للتأكيد': 'Type “{0}” to confirm',
+  'حذف حسابي': 'Delete my account',
+  'تم حذف حسابك وكل بياناته نهائياً.': 'Your account and all its data were deleted permanently.',
+  'غير متصل — بيانات محفوظة من {0}، للقراءة فقط': 'Offline — data saved {0}, read-only', // not in en.ts
   'إشعارات على الموبايل': 'Notifications on this phone', // not in en.ts
   'الإشعارات خارج التطبيق غير مفعّلة في هذه النسخة؛ الإشعارات تظهر هنا داخل التطبيق.': 'Notifications outside the app are not enabled in this build; they show here inside the app.', // not in en.ts
   'تنبيهاتك بتظهر في شريط الإشعارات وعلى شاشة القفل حتى والتطبيق مقفول. نص الإشعار لا يمر على أي خدمة خارجية: التطبيق يجيبه من حسابك مباشرة.': 'Your alerts appear in the notification shade and on the lock screen, even when the app is closed. The text never passes through an outside service: the app fetches it from your account directly.', // not in en.ts

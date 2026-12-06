@@ -197,6 +197,10 @@ class AccountRepository extends ServerRepo {
 
   Future<void> sendEmailVerification() => post('/account/email-verification');
 
+  /// Deletes the account and everything in it, permanently (`POST /api/account/delete`). The server's
+  /// confirmation word is always the Arabic «حذف حسابي»; the screen asks for it in the app's language.
+  Future<void> deleteAccount({required String password}) => post('/account/delete', {'password': password, 'confirmation': 'حذف حسابي'});
+
   Future<List<SignedInSession>> sessions() async => [for (final s in await fetchList('/account/sessions')) SignedInSession.fromJson(s)];
 
   /// Returns true when the session ended was this phone's own.

@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../core/api/api_client.dart';
 import '../core/api/cookie_store.dart';
+import '../core/api/offline_cache.dart';
 import '../data/auth/auth_repository.dart';
 import '../data/dashboard/dashboard_repository.dart';
 import '../data/notifications/notifications_repository.dart';
@@ -41,18 +42,20 @@ enum DataSource {
   static DataSource fromEnvironment() => const String.fromEnvironment('MALLY_DATA') == 'demo' ? DataSource.demo : DataSource.api;
 }
 
-/// The API's address: `--dart-define=MALLY_API=…`. Default: the laptop's
+/// The API's address: `--dart-define=MALLY_API=…`. Default: production
+/// (https://mally-finance.com) in a release build; otherwise the laptop's
 /// local API reached over USB (`adb reverse tcp:4000 tcp:4000`).
-const apiBaseUrl = String.fromEnvironment('MALLY_API', defaultValue: 'http://127.0.0.1:4000');
+const _apiFromBuild = String.fromEnvironment('MALLY_API');
+const apiBaseUrl = _apiFromBuild != '' ? _apiFromBuild : (kReleaseMode ? 'https://mally-finance.com' : 'http://127.0.0.1:4000');
 
 /// Every repository the screens use, built once at launch.
 class AppRepositories {
   AppRepositories({required this.auth, required this.dashboard, required this.transactions, required this.onboarding, required this.notifications, required this.wallets, required this.writes, required this.search, required this.settlements, required this.cards, required this.installments, required this.associations, required this.recurring, this.planning = const UnavailablePlanningRepository(), this.salary = const UnavailableSalaryRepository(), this.calendar = const UnavailableCalendarRepository(), this.reports = const UnavailableReportsRepository(), this.wealth = const UnavailableWealthRepository(), this.investments = const UnavailableInvestmentsRepository(), this.insights = const UnavailableInsightsRepository(), this.api, ParityRepos? parity}) : parity = parity ?? ParityRepos(api);
 
   /// The server, through one client (one cookie jar for every call).
-  factory AppRepositories.api({Uri? baseUrl, CookiePersistence persistence = const SecureCookiePersistence()}) {
+  factory AppRepositories.api({Uri? baseUrl, CookiePersistence persistence = const SecureCookiePersistence(), OfflineStore? offline = const VaultOfflineStore()}) {
     final cookies = CookieStore(persistence);
-    final api = ApiClient(baseUrl: baseUrl ?? Uri.parse(apiBaseUrl), cookies: cookies);
+    final api = ApiClient(baseUrl: baseUrl ?? Uri.parse(apiBaseUrl), cookies: cookies, offline: offline == null ? null : OfflineCache(offline));
     return AppRepositories(
       api: api,
       auth: ApiAuthRepository(api, cookies),

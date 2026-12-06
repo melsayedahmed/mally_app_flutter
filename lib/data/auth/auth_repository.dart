@@ -205,6 +205,8 @@ class ApiAuthRepository implements AuthRepository {
     final errors = validateSignIn(email: email, password: password);
     if (errors.isNotEmpty) throw AuthFailure(fieldErrors: errors);
     final data = await _guard(() => _api.post('/auth/login', {'email': email.trim(), 'password': password})) as Map<String, dynamic>;
+    // A new sign-in (perhaps another account): no earlier offline copy is ever shown to it.
+    await _api.offline?.clear();
     if (data['mfaChallenge'] is String) return MfaRequired(data['mfaChallenge'] as String);
     return SignedIn(_session(data));
   }
@@ -224,6 +226,7 @@ class ApiAuthRepository implements AuthRepository {
   Future<AuthSession> register({required String email, required String phone, required String password, required String confirmPassword, required String language}) async {
     final errors = validateRegister(email: email, phone: phone, password: password, confirmPassword: confirmPassword);
     if (errors.isNotEmpty) throw AuthFailure(fieldErrors: errors);
+    await _api.offline?.clear();
     return _session(await _guard(() => _api.post('/auth/register', {'email': email.trim(), 'phone': phone.trim(), 'password': password, 'confirmPassword': confirmPassword, 'language': language})));
   }
 
@@ -244,6 +247,8 @@ class ApiAuthRepository implements AuthRepository {
       // Signed out on the phone regardless; the server session expires on its own.
     } finally {
       await _cookies.clearSession();
+      // Signed out: this account's offline copy goes too.
+      await _api.offline?.clear();
     }
   }
 }

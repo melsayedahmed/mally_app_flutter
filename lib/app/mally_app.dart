@@ -1,7 +1,12 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../core/i18n/strings.dart';
 import '../core/motion/motion.dart';
+import '../core/theme/palette.dart';
+
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+
 import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/tokens.dart';
@@ -15,6 +20,7 @@ import '../features/onboarding/onboarding_screen.dart';
 import 'app_shell.dart';
 import 'modules.dart';
 import 'repositories.dart';
+import '../core/api/api_client.dart';
 import 'routes.dart';
 
 /// The app: Arabic RTL first (English LTR available), the phone's light/dark,
@@ -106,7 +112,7 @@ class _MallyAppState extends State<MallyApp> {
                   systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
                   systemNavigationBarDividerColor: dark ? MallyColors.slate900 : MallyColors.slate200,
                 ),
-                child: child!,
+                child: OfflineFrame(api: widget.repositories.api, changes: widget.repositories.changes, child: child!),
               );
             },
             initialRoute: AppRoutes.start,
@@ -141,4 +147,56 @@ class LoginNotice {
 /// Where a signed-in account goes: the first-run wizard until it is complete, else the app.
 void openSignedIn(BuildContext context, AuthSession session) {
   Navigator.of(context).pushNamedAndRemoveUntil(session.onboardingCompleted ? AppRoutes.dashboard : AppRoutes.onboarding, (_) => false, arguments: session);
+}
+
+/// Every screen, with a strip on top while the server cannot be reached and saved copies are shown:
+/// when they were saved, that they are read-only, and a retry (screens reload; online again clears the strip).
+class OfflineFrame extends StatelessWidget {
+  const OfflineFrame({super.key, required this.api, required this.changes, required this.child});
+
+  final ApiClient? api;
+  final ValueNotifier<int> changes;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final since = api?.offlineSince;
+    if (since == null) return child;
+    return ValueListenableBuilder<DateTime?>(
+      valueListenable: since,
+      child: child,
+      builder: (context, at, child) {
+        if (at == null) return child!;
+        final p = context.palette;
+        final top = MediaQuery.paddingOf(context).top;
+        final time = '${context.shortDate(at)} ${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}';
+        return Column(
+          children: [
+            Material(
+              color: p.isDark ? const Color(0xFF3B2F12) : const Color(0xFFFEF3C7),
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(14, top + 6, 6, 6),
+                child: Row(
+                  children: [
+                    Icon(LucideIcons.cloudOff, size: 16, color: p.isDark ? const Color(0xFFFCD34D) : const Color(0xFF92400E)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        context.t('غير متصل — بيانات محفوظة من {0}، للقراءة فقط', [time]),
+                        style: TextStyle(fontSize: 12.5, height: 1.4, fontWeight: FontWeight.w700, color: p.isDark ? const Color(0xFFFDE68A) : const Color(0xFF78350F)),
+                      ),
+                    ),
+                    TextButton(onPressed: () => changes.value++, child: Text(context.t('إعادة المحاولة'))),
+                  ],
+                ),
+              ),
+            ),
+            Expanded(
+              child: MediaQuery.removePadding(context: context, removeTop: true, child: child!),
+            ),
+          ],
+        );
+      },
+    );
+  }
 }

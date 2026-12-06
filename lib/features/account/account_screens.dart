@@ -53,6 +53,9 @@ class AccountScreen extends StatelessWidget {
             NavRow(icon: LucideIcons.shieldCheck, label: context.t('التحقق بخطوتين'), hint: context.t('رمز من تطبيق المصادقة على هاتفك مع كلمة المرور عند كل تسجيل دخول'), onTap: () => pushPage(context, const MfaScreen())),
             NavRow(icon: LucideIcons.monitorSmartphone, label: context.t('الأجهزة المسجّلة'), hint: context.t('كل جهاز دخلت منه إلى حسابك ولم تسجّل خروجه'), onTap: () => pushPage(context, const SessionsScreen())),
           ]),
+          MenuSection(title: context.t('منطقة الخطر'), rows: [
+            NavRow(icon: LucideIcons.trash2, label: context.t('حذف الحساب نهائياً'), hint: context.t('حذف نهائي للحساب وكل بياناته المالية — لا يمكن التراجع عنه'), onTap: () => openForm(context, const DeleteAccountScreen())),
+          ]),
           MenuSection(title: context.t('الاشتراك'), rows: [
             NavRow(icon: LucideIcons.crown, label: context.t('الاشتراك والخطة'), hint: context.t('خطتك وحدودها وطلبات الاشتراك'), onTap: () => pushPage(context, const PlanScreen())),
           ]),
@@ -285,6 +288,88 @@ class _PasswordFormScreenState extends State<PasswordFormScreen> with FormStateK
           FormSection(child: InfoCard(text: context.t('سيتم تسجيل الخروج من كل الأجهزة الأخرى'), icon: LucideIcons.logOut)),
         ],
       );
+}
+
+/// «حذف الحساب نهائياً» (web Settings → الحساب → حذف الحساب): the current password and the
+/// confirmation word typed out, then a last confirmation; the server deletes the account and all
+/// of its data, and the phone forgets the session, the offline copy and the notifications.
+class DeleteAccountScreen extends StatefulWidget {
+  const DeleteAccountScreen({super.key});
+
+  @override
+  State<DeleteAccountScreen> createState() => _DeleteAccountScreenState();
+}
+
+class _DeleteAccountScreenState extends State<DeleteAccountScreen> with FormStateKit {
+  final _password = TextEditingController();
+  final _confirmation = TextEditingController();
+
+  @override
+  void dispose() {
+    _password.dispose();
+    _confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> _delete() async {
+    final word = context.t('حذف حسابي');
+    if (invalid({
+      if (_password.text.isEmpty) 'password': 'هذا الحقل مطلوب',
+      if (_confirmation.text.trim() != word) 'confirmation': context.t('اكتب «{0}» للتأكيد', [word]),
+    })) {
+      return;
+    }
+    if (!await confirmAction(context, title: context.t('حذف الحساب نهائياً'), message: context.t('هيتحذف حسابك وكل بياناته من الخادم نهائياً. متأكد؟'), confirmLabel: context.t('حذف نهائي'))) return;
+    if (!mounted) return;
+    final repos = Repos.of(context);
+    final navigator = Navigator.of(context);
+    setState(() => phase = ButtonPhase.loading);
+    try {
+      await repos.parity.account.deleteAccount(password: _password.text);
+    } on WriteFailure catch (e) {
+      if (!mounted) return;
+      setState(() {
+        phase = ButtonPhase.idle;
+        errors = e.fields;
+        formError = e.fields.isEmpty ? e.message : null;
+      });
+      return;
+    }
+    // The account is gone: this phone forgets it (session, offline copy, notifications).
+    await repos.auth.signOut();
+    navigator.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false, arguments: const LoginNotice('تم حذف حسابك وكل بياناته نهائياً.'));
+  }
+
+  @override
+  Widget build(BuildContext context) => FormPage(
+    title: context.t('حذف الحساب نهائياً'),
+    saveLabel: context.t('حذف حسابي نهائياً'),
+    phase: phase,
+    dirty: dirty,
+    formError: formError == null ? null : context.t(formError!),
+    onSave: _delete,
+    children: [
+      InfoCard(
+        icon: LucideIcons.triangleAlert,
+        text: context.t(
+          'سيتم حذف حسابك وكل ما سجلته: الدخل والمصروفات والمحافظ والتحويلات والقروض والجمعيات والذهب والفضة والشهادات والتقارير والتقدم. ننصحك بتصدير نسخة من بياناتك أولاً من صفحة الاستيراد والتصدير.',
+        ),
+      ),
+      FormSection(
+        child: MallyTextField(
+          label: context.t('كلمة المرور الحالية'),
+          controller: _password,
+          password: true,
+          autofillHints: const [AutofillHints.password],
+          error: err('password'),
+          onChanged: (_) => touch(),
+        ),
+      ),
+      FormSection(
+        child: MallyTextField(label: context.t('اكتب «{0}» للتأكيد', [context.t('حذف حسابي')]), controller: _confirmation, error: err('confirmation'), onChanged: (_) => touch()),
+      ),
+    ],
+  );
 }
 
 /// «الأجهزة المسجّلة»: every session still signed in (this phone first) — end one,

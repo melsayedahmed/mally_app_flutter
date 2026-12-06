@@ -1,7 +1,7 @@
 name: mally
 description: "Mally «مالي» — native mobile app (Flutter). The existing Mally API stays the source of truth."
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.14.2
@@ -18,6 +18,10 @@ dependencies:
   # The app's own notification plugin (packages/mally_notify, Java, Android's own API only).
   mally_notify:
     path: packages/mally_notify
+  # The app's own encrypted offline copy (packages/mally_vault, Java, Android Keystore only).
+  mally_vault:
+    path: packages/mally_vault
+  firebase_crashlytics: ^6.1.0
 
 dev_dependencies:
   flutter_test:

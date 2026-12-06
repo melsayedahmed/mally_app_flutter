@@ -1,0 +1,19 @@
+name: mally_vault
+description: "Mally's encrypted offline copy: files sealed with AES-256-GCM under a key that never leaves the Android Keystore, kept out of backups. Part of the Mally app, not published."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mali.vault
+        pluginClass: MallyVaultPlugin

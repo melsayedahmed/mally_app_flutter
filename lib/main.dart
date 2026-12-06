@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app/mally_app.dart';
 import 'app/repositories.dart';
 import 'core/i18n/strings.dart';
+import 'core/crash/crash_reports.dart';
 import 'core/push/app_push.dart';
 import 'data/dashboard/dashboard_repository.dart';
 
@@ -14,7 +15,11 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await loadServerEnglish(rootBundle);
   // Notices outside the app: the background wake handler (off unless built with Firebase settings).
-  if (DataSource.fromEnvironment() == DataSource.api) await AppPush.setUp();
+  if (DataSource.fromEnvironment() == DataSource.api) {
+    await AppPush.setUp();
+    // Crash reports (release builds only; the error's type and stack, never its message).
+    await CrashReports.setUp();
+  }
   final repositories = DataSource.fromEnvironment() == DataSource.demo ? AppRepositories.demo(scenario: DemoScenario.fromEnvironment()) : AppRepositories.api();
   runApp(MallyApp(repositories: repositories));
 }

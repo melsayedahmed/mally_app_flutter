@@ -1,0 +1,30 @@
+Mally is a personal finance app built for money life in Egypt: the Egyptian pound, savings circles (gam'eyas), installments, gold, bank certificates and the Egyptian Exchange — in Arabic and English.
+
+Everything is entered by you. Mally never links to your bank accounts and never asks for your card number or PIN.
+
+What you can do with Mally:
+• Wallets: cash, bank accounts and e-wallets, each with its balance and its 30-day trend.
+• Income, expenses and transfers with categories and tags, plus the month's summary, net income and savings rate.
+• Budgets, with an alert when you get close to the limit.
+• Credit cards: what you owe, what's available, utilization and the next due date, and purchases split into installments.
+• Installments, loans, debts and lending: the schedule, what's paid and what's left.
+• Savings circles: your turn, the payments and the payout.
+• Gold, silver, bank certificates and assets, and zakat.
+• Investing on the Egyptian Exchange: portfolios, trades, dividends and IPOs, and importing your activity from Thndr.
+• A financial calendar, payday and recurring transactions.
+• Monthly and yearly reports, and exports to Excel, CSV and PDF.
+• "My financial journey": challenges, achievements and levels for better money habits.
+• Net worth and financial health indicators.
+
+Built for your phone:
+• Arabic and English, light and dark.
+• Notifications even when the app is closed — the notification's text never passes through an outside service.
+• Offline: see your latest data read-only, kept encrypted on your phone.
+• Hide amounts with one tap in public.
+
+Your privacy:
+• No ads, no third-party tracking or analytics, and your data is never sold.
+• Every account is isolated, connections are always encrypted, and two-step verification is available.
+• Export your data or delete your account permanently from inside the app at any time.
+
+One account on the website and the app: mally-finance.com

@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mally/app/mally_app.dart';
+import 'package:mally/features/auth/login_screen.dart';
 import 'package:mally/app/repositories.dart';
 import 'package:mally/core/files/file_actions.dart';
 import 'package:mally/features/utilities/import_screens.dart';
@@ -123,6 +124,35 @@ Future<void> main() async {
     final sent = f.api.writes().single;
     expect(sent.$1, 'POST /account/change-password');
     expect(sent.$3, {'currentPassword': 'OldPass2026', 'password': 'NewPass2026x', 'confirmPassword': 'NewPass2026x'});
+  });
+
+  testWidgets('deleting the account: the password and the typed word first, a last confirmation, then sign-in with a notice', (tester) async {
+    final f = ParityTestRepos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الحساب والأمان');
+    await scrollTo(tester, find.text('حذف الحساب نهائياً'));
+    await tester.tap(find.text('حذف الحساب نهائياً'));
+    await settle(tester);
+    expect(find.textContaining('ننصحك بتصدير نسخة من بياناتك أولاً'), findsOneWidget);
+    final fields = find.byType(TextField);
+    await tester.enterText(fields.at(0), 'MyPass2026');
+    await tester.enterText(fields.at(1), 'حذف');
+    await tester.tap(find.byType(PrimaryButton).last);
+    await settle(tester);
+    expect(find.text('اكتب «حذف حسابي» للتأكيد'), findsWidgets);
+    expect(f.api.writes(), isEmpty, reason: 'nothing is sent before the word is typed out');
+    await tester.enterText(fields.at(1), 'حذف حسابي');
+    await tester.tap(find.byType(PrimaryButton).last);
+    await settle(tester);
+    // The last confirmation: cancelling sends nothing.
+    expect(find.text('هيتحذف حسابك وكل بياناته من الخادم نهائياً. متأكد؟'), findsOneWidget);
+    await tester.tap(find.text('حذف نهائي'));
+    await settle(tester);
+    final sent = f.api.writes().single;
+    expect(sent.$1, 'POST /account/delete');
+    expect(sent.$3, {'password': 'MyPass2026', 'confirmation': 'حذف حسابي'});
+    // Back to sign-in, saying why (this fake sign-in is the demo one, which shows its own notice in that place).
+    expect(tester.widget<LoginScreen>(find.byType(LoginScreen)).notice?.message, 'تم حذف حسابك وكل بياناته نهائياً.');
   });
 
   testWidgets('subscription & plan in English (light, LTR): limits with usage, prices, a request with a method and proof', (tester) async {

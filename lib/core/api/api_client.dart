@@ -7,6 +7,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 
 import 'cookie_store.dart';
+import 'offline_cache.dart';
 
 /// A refused or failed API call: the server's `{error: {code, message, fields, rule}}`,
 /// or `NETWORK` when the server could not be reached. [message] and [fields]
@@ -44,9 +45,9 @@ class DownloadedFile {
 /// server's browser cross-site check does not apply. Every answer is the
 /// `{data}` envelope; money stays decimal strings end to end.
 class ApiClient {
-  ApiClient({required this.baseUrl, required CookieStore cookies, HttpClient? http, this.timeout = const Duration(seconds: 20)})
-      : _cookies = cookies, // ignore: prefer_initializing_formals
-        _http = http ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
+  ApiClient({required this.baseUrl, required CookieStore cookies, HttpClient? http, this.timeout = const Duration(seconds: 20), this.offline})
+    : _cookies = cookies, // ignore: prefer_initializing_formals
+      _http = http ?? (HttpClient()..connectionTimeout = const Duration(seconds: 10));
 
   final Uri baseUrl;
   final CookieStore _cookies;
@@ -56,7 +57,14 @@ class ApiClient {
   /// Fires when the server answers 401: the session is missing or expired (the app goes back to sign-in).
   final sessionExpired = ValueNotifier<int>(0);
 
-  static const _userAgent = 'Mally/0.1 (Android; Flutter)';
+  /// The encrypted offline read-only copy (null: none, e.g. tests and the background isolate).
+  final OfflineCache? offline;
+
+  /// While the server cannot be reached and saved copies are shown: when the oldest shown copy was saved.
+  /// Null when online (any answer from the server clears it).
+  final offlineSince = ValueNotifier<DateTime?>(null);
+
+  static const _userAgent = 'Mally/1.0 (Android; Flutter)';
 
   /// Larger bodies are decoded on a background isolate, off the UI thread.
   static const _isolateThreshold = 48 * 1024;
@@ -77,12 +85,35 @@ class ApiClient {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
-  /// One call; returns the envelope's `data` (null for 204).
+  /// One call; returns the envelope's `data` (null for 204). A read the server cannot answer
+  /// (no connection) is answered from the offline copy when there is one.
   Future<dynamic> send(String method, String path, {Map<String, Object?>? query, Object? body}) async {
-    final uri = baseUrl.replace(
-      path: '/api$path',
-      queryParameters: query == null ? null : {for (final e in query.entries) if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}'},
-    );
+    final params = query == null
+        ? null
+        : {
+            for (final e in query.entries)
+              if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+          };
+    final cache = method == 'GET' && OfflineCache.cacheable(path) ? offline : null;
+    if (cache == null) return _send(method, path, params, body);
+    final name = OfflineCache.nameFor(path, params);
+    final generation = cache.generation;
+    try {
+      final data = await _send(method, path, params, body);
+      unawaited(cache.put(name, data, generation: generation));
+      return data;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final copy = await cache.get(name);
+      if (copy == null) rethrow;
+      final since = offlineSince.value;
+      if (since == null || copy.savedAt.isBefore(since)) offlineSince.value = copy.savedAt;
+      return copy.data;
+    }
+  }
+
+  Future<dynamic> _send(String method, String path, Map<String, String>? params, Object? body) async {
+    final uri = baseUrl.replace(path: '/api$path', queryParameters: params);
     final HttpClientResponse response;
     final String text;
     try {
@@ -106,6 +137,8 @@ class ApiClient {
       throw ApiException.network;
     }
 
+    // The server answered: online again.
+    offlineSince.value = null;
     if (response.statusCode == 204 || text.isEmpty) {
       if (response.statusCode >= 400) throw ApiException(status: response.statusCode, code: 'UNKNOWN', message: 'حدث خطأ غير متوقع');
       return null;
@@ -125,7 +158,11 @@ class ApiClient {
         fields: error is Map && error['fields'] is Map ? {for (final e in (error['fields'] as Map).entries) '${e.key}': '${e.value}'} : const {},
         rule: error is Map ? error['rule'] as String? : null,
       );
-      if (exception.isUnauthorized && !path.startsWith('/auth/')) sessionExpired.value++;
+      if (exception.isUnauthorized && !path.startsWith('/auth/')) {
+        // The session is gone: so is this account's offline copy.
+        unawaited(offline?.clear());
+        sessionExpired.value++;
+      }
       throw exception;
     }
     return json is Map ? json['data'] : json;
@@ -136,7 +173,12 @@ class ApiClient {
   Future<dynamic> upload(String path, List<int> bytes, {Map<String, Object?>? query, Duration timeout = const Duration(seconds: 90)}) async {
     final uri = baseUrl.replace(
       path: '/api$path',
-      queryParameters: query == null ? null : {for (final e in query.entries) if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}'},
+      queryParameters: query == null
+          ? null
+          : {
+              for (final e in query.entries)
+                if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+            },
     );
     final HttpClientResponse response;
     final String text;
@@ -184,7 +226,12 @@ class ApiClient {
   Future<DownloadedFile> download(String path, {Map<String, Object?>? query, Duration timeout = const Duration(seconds: 90)}) async {
     final uri = baseUrl.replace(
       path: '/api$path',
-      queryParameters: query == null ? null : {for (final e in query.entries) if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}'},
+      queryParameters: query == null
+          ? null
+          : {
+              for (final e in query.entries)
+                if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+            },
     );
     final HttpClientResponse response;
     final List<int> bytes;
@@ -219,7 +266,10 @@ class ApiClient {
         fields: error is Map && error['fields'] is Map ? {for (final e in (error['fields'] as Map).entries) '${e.key}': '${e.value}'} : const {},
         rule: error is Map ? error['rule'] as String? : null,
       );
-      if (exception.isUnauthorized) sessionExpired.value++;
+      if (exception.isUnauthorized) {
+        unawaited(offline?.clear());
+        sessionExpired.value++;
+      }
       throw exception;
     }
     return DownloadedFile(name: fileNameOf(response.headers.value('content-disposition')) ?? 'mally-export', mimeType: type, bytes: Uint8List.fromList(bytes));
@@ -238,5 +288,6 @@ class ApiClient {
   void close() {
     _http.close(force: true);
     sessionExpired.dispose();
+    offlineSince.dispose();
   }
 }
