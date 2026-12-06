@@ -136,6 +136,22 @@ jobs:
             --title "Mally $NAME ($CODE)" \
             --notes-file notes.md \
             --latest
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/mally.apk"
+          {
+            echo "## مالي $NAME ($CODE)"
+            echo
+            echo "### [⬇️ تنزيل mally.apk]($url)"
+            echo
+            echo "أو من **Artifacts** أسفل هذه الصفحة (ملف zip بداخله mally.apk)، أو من صفحة [Releases]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/latest)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # The same APK on this run's page (Actions → the run → Artifacts).
+      - name: APK on the run page
+        uses: actions/upload-artifact@v4
+        with:
+          name: mally-apk-${{ steps.version.outputs.tag }}
+          path: dist/mally.apk
+          retention-days: 30
 
       - name: Remove the key from the runner
         if: always()
