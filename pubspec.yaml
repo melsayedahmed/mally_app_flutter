@@ -1,0 +1,61 @@
+name: mally
+description: "Mally «مالي» — native mobile app (Flutter). The existing Mally API stays the source of truth."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  decimal: ^3.2.7
+  firebase_core: ^5.2.0
+  firebase_messaging: ^17.1.0
+  flutter:
+    sdk: flutter
+  flutter_secure_storage: ^11.2.0
+  lucide_icons_flutter: ^4.0.5
+  material_ui: ^1.1.0
+  # The app's own notification plugin (packages/mally_notify, Java, Android's own API only).
+  mally_notify:
+    path: packages/mally_notify
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  # Profile-mode frame timings on a real phone (integration_test/perf_test.dart). Dev only, part of the SDK.
+  integration_test:
+    sdk: flutter
+  flutter_driver:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
+
+  # The web app's help center and user guide, generated from its own source (apps/web: HelpPage, features/guide).
+  assets:
+    - assets/guide.json
+    - assets/guide/ar/
+    - assets/guide/en/
+    - assets/help.json
+    # The web app's English dictionary (packages/shared/src/i18n/en.ts): server texts in English mode.
+    - assets/en.json
+    # Import datasets and their fields (packages/shared/src/import-export/datasets.ts).
+    - assets/import_datasets.json
+    # Investment label tables (packages/shared/src/investments, strategy-lab).
+    - assets/invest_labels.json
+
+  # Cairo (SIL OFL 1.1, assets/fonts/OFL.txt) — the web app's only typeface, bundled so it works offline.
+  fonts:
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-400.ttf
+          weight: 400
+        - asset: assets/fonts/Cairo-500.ttf
+          weight: 500
+        - asset: assets/fonts/Cairo-600.ttf
+          weight: 600
+        - asset: assets/fonts/Cairo-700.ttf
+          weight: 700
+        - asset: assets/fonts/Cairo-800.ttf
+          weight: 800

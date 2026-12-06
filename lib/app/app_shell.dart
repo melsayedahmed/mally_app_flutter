@@ -1,0 +1,238 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../core/i18n/strings.dart';
+import '../core/push/app_push.dart';
+
+import 'package:mally_notify/mally_notify.dart';
+
+import '../core/period/period.dart';
+import '../data/auth/auth_repository.dart';
+import '../features/dashboard/dashboard_screen.dart';
+import '../features/transactions/transactions_screen.dart';
+import '../ui/shell/bottom_nav.dart';
+import '../features/quick_add/quick_add_sheet.dart';
+import '../features/transactions/tx_form_screen.dart';
+import '../features/more/more_screen.dart';
+import '../features/notifications/notifications_screen.dart';
+import '../features/search/search_screen.dart';
+import '../features/wallets/wallets_screen.dart';
+import '../data/transactions/transaction_models.dart';
+import 'navigation.dart';
+import 'repositories.dart';
+import '../ui/widgets/feedback.dart';
+import 'mally_app.dart';
+
+/// The signed-in app: the bottom bar, the centre «+», and the four tabs
+/// behind them. A tab is built the first time it is opened and then kept —
+/// switching back is instant, its scroll position and filters still there.
+/// Only the shown tab ticks (animations) and takes touches. The month is one
+/// [SelectedPeriod] for every tab, as on the web.
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, this.session});
+
+  final AuthSession? session;
+
+  @override
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  final _period = SelectedPeriod();
+  final _unread = ValueNotifier<int>(0);
+  MobileTab _tab = MobileTab.home;
+  final _opened = <MobileTab>{MobileTab.home};
+  late final AppRepositories _repos = Repos.of(context);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _refreshUnread();
+      _repos.changes.addListener(_refreshUnread);
+      final api = _repos.api;
+      if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice);
+    });
+  }
+
+  /// A context inside [ShellNavigation] (links open from there).
+  BuildContext? _inner;
+
+  /// A notice tapped in the phone's shade: marked read, then its page (or the notifications).
+  Future<void> _openNotice(OpenedNotice notice) async {
+    final context = _inner;
+    if (context == null || !context.mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    try {
+      await _repos.notifications.markRead(notice.id);
+    } catch (_) {}
+    _refreshUnread();
+    if (!context.mounted) return;
+    final url = notice.url;
+    if (url == null || url.isEmpty) {
+      _openNotifications();
+    } else {
+      await openLink(context, url);
+    }
+  }
+
+  @override
+  void dispose() {
+    _repos.changes.removeListener(_refreshUnread);
+    _period.dispose();
+    _unread.dispose();
+    super.dispose();
+  }
+
+  /// The bell's badge: the server's unread count (a failure keeps the last one).
+  Future<void> _refreshUnread() async {
+    try {
+      final count = await _repos.notifications.unreadCount();
+      if (mounted) _unread.value = count;
+    } catch (_) {}
+  }
+
+  Future<void> _addFrom(FormKind kind) async {
+    final message = await openTxForm(context, kind: kind);
+    if (message != null && mounted) showDone(context, context.t(message));
+  }
+
+  void _select(MobileTab tab) {
+    if (tab == _tab) return;
+    setState(() {
+      _tab = tab;
+      _opened.add(tab);
+    });
+  }
+
+  Future<void> _openNotifications() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ShellNavigation(
+          select: _select,
+          period: _period,
+          unread: _unread,
+          openNotifications: () {},
+          openSearch: _openSearch,
+          child: NotificationsScreen(onChanged: _refreshUnread),
+        ),
+      ),
+    );
+    _refreshUnread();
+  }
+
+  void _openSearch() => Navigator.of(context).push(
+    MaterialPageRoute<void>(
+      builder: (_) => ShellNavigation(
+        select: (tab) {
+          Navigator.of(context).popUntil((r) => r.isFirst);
+          _select(tab);
+        },
+        period: _period,
+        unread: _unread,
+        openNotifications: _openNotifications,
+        openSearch: () {},
+        child: const SearchScreen(),
+      ),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final repos = _repos;
+    return ShellNavigation(
+      select: _select,
+      period: _period,
+      unread: _unread,
+      openNotifications: _openNotifications,
+      openSearch: _openSearch,
+      child: Builder(
+        builder: (inner) {
+          _inner = inner;
+          return PopScope(
+            // Back on another tab goes home first.
+            canPop: _tab == MobileTab.home,
+            onPopInvokedWithResult: (didPop, _) {
+              if (!didPop) _select(MobileTab.home);
+            },
+            child: Scaffold(
+              extendBody: true,
+              // The «+» steps aside while the keyboard is up (searching).
+              floatingActionButton: keyboard ? null : MallyAddButton(onTap: () => showQuickAdd(context, more: quickAddExtras)),
+              floatingActionButtonLocation: const AddButtonLocation(),
+              bottomNavigationBar: MallyBottomNav(current: _tab, onTab: _select),
+              body: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (_opened.contains(MobileTab.home))
+                    _TabLayer(
+                      active: _tab == MobileTab.home,
+                      child: DashboardScreen(repository: repos.dashboard, period: _period, changes: repos.changes, onOpenTransactions: () => _select(MobileTab.transactions)),
+                    ),
+                  if (_opened.contains(MobileTab.transactions))
+                    _TabLayer(
+                      active: _tab == MobileTab.transactions,
+                      child: TransactionsScreen(
+                        repository: repos.transactions,
+                        period: _period,
+                        changes: repos.changes,
+                        onAdd: () => _addFrom(FormKind.expense),
+                        onOpenMovement: (m) => openMovement(context, m),
+                      ),
+                    ),
+                  if (_opened.contains(MobileTab.wallets))
+                    _TabLayer(
+                      active: _tab == MobileTab.wallets,
+                      child: WalletsScreen(period: _period, changes: repos.changes),
+                    ),
+                  if (_opened.contains(MobileTab.more))
+                    _TabLayer(
+                      active: _tab == MobileTab.more,
+                      child: MoreScreen(session: widget.session),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Extra entries of the «+» menu (the obligations modules register theirs: a loan, a debt…).
+final List<QuickAction> quickAddExtras = [];
+
+/// A wallet movement managed by another module (a loan, a debt, an association…): opens it there.
+void openMovement(BuildContext context, LedgerMovement m) {
+  final opener = movementOpeners[m.kind];
+  if (opener != null) {
+    opener(context, m);
+  } else {
+    showProblem(context, context.t('هذه الحركة تُدار من نسخة الويب حالياً'));
+  }
+}
+
+/// Modules register how to open the movements they manage.
+final Map<MovementKind, void Function(BuildContext context, LedgerMovement movement)> movementOpeners = {};
+
+/// One tab. Switching is instant: a cross-fade would draw two whole screens
+/// through an offscreen layer for its duration — too costly on mid-range
+/// phones; a tab's content has its own entrance the first time. A hidden tab
+/// is offstage: it neither paints, ticks, takes touches nor speaks to screen
+/// readers — but keeps its state (scroll position, filters).
+class _TabLayer extends StatelessWidget {
+  const _TabLayer({required this.active, required this.child});
+
+  final bool active;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Offstage(
+    offstage: !active,
+    child: TickerMode(
+      enabled: active,
+      child: RepaintBoundary(child: child),
+    ),
+  );
+}

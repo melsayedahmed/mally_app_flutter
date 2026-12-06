@@ -1,0 +1,310 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mally/app/mally_app.dart';
+import 'package:mally/app/repositories.dart';
+import 'package:mally/data/wallets/wallets_repository.dart';
+import 'package:mally/features/recurring/recurring_screens.dart';
+import 'package:mally/ui/widgets/form_controls.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'p45_fakes.dart';
+
+/// P4 (wealth & investments) and P5 (financial intelligence) on the phone:
+/// opened from «المزيد», in Arabic and English, dark and light, at narrow
+/// widths; loading, error (and retry), empty and success; what each form
+/// sends, and that a suggestion never records anything by itself.
+Future<void> main() async {
+  setUpAll(() async {
+    final cairo = FontLoader('Cairo');
+    for (final w in [400, 500, 600, 700, 800]) {
+      cairo.addFont(rootBundle.load('assets/fonts/Cairo-$w.ttf'));
+    }
+    await cairo.load();
+  });
+
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 250));
+    }
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> openMore(WidgetTester tester, AppRepositories repos, {double width = 390, Brightness phone = Brightness.dark, bool english = false}) async {
+    tester.view.physicalSize = Size(width * 3, 820 * 3);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.platformBrightnessTestValue = phone;
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    await tester.pumpWidget(MallyApp(repositories: repos));
+    await tester.pumpAndSettle();
+    if (english) {
+      await tester.tap(find.text('English'));
+      await tester.pumpAndSettle();
+    }
+    await tester.enterText(find.byType(TextField).at(0), 'demo@mally.app');
+    await tester.enterText(find.byType(TextField).at(1), 'secret123');
+    await tester.tap(find.byType(PrimaryButton));
+    await tester.pump(const Duration(seconds: 2));
+    await settle(tester);
+    await tester.tap(find.text(english ? 'More' : 'المزيد'));
+    await settle(tester);
+  }
+
+  Future<void> entry(WidgetTester tester, String label) async {
+    for (var i = 0; i < 120 && find.text(label).hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -80));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pumpAndSettle();
+    // A section may carry the same title as its entry (it comes first): the entry is the last one.
+    await tester.tap(find.text(label).hitTestable().last);
+    await settle(tester);
+  }
+
+  Future<void> scrollTo(WidgetTester tester, Finder f) async {
+    if (f.hitTestable().evaluate().isNotEmpty) return;
+    final page = find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last;
+    await tester.scrollUntilVisible(f, 250, scrollable: page);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('net worth at 320 dp (dark): today\'s figures, parts that add up, history, a part opens its page', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 320);
+    await entry(tester, 'صافي الثروة');
+    expect(find.text('إجمالي الأصول'), findsWidgets);
+    expect(find.text('السيولة المتاحة'), findsOneWidget);
+    await scrollTo(tester, find.text('مكونات الثروة'));
+    await scrollTo(tester, find.text('الذهب'));
+    await tester.tap(find.text('الذهب'));
+    await settle(tester);
+    expect(find.text('الذهب والفضة'), findsWidgets);
+    expect(f.script.calls, contains('gold:gold'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a failure says why and retries; the demo build never invents figures', (tester) async {
+    final f = P45Repos();
+    f.script.fail['netWorth'] = const WriteFailure(message: 'تعذر الاتصال بالخادم. حاول مرة أخرى بعد قليل.');
+    await openMore(tester, f.repos);
+    await entry(tester, 'صافي الثروة');
+    expect(find.text('تعذر تحميل البيانات'), findsOneWidget);
+    f.script.fail.clear();
+    await tester.tap(find.text('إعادة المحاولة'));
+    await settle(tester);
+    expect(find.text('إجمالي الأصول'), findsWidgets);
+
+    await tester.pumpWidget(const SizedBox());
+    final demo = AppRepositories.demo();
+    await openMore(tester, demo);
+    await entry(tester, 'الاستثمارات');
+    expect(find.text('هذه الشاشة تحتاج الاتصال بالخادم'), findsOneWidget);
+  });
+
+  testWidgets('investments (EN, light): the portfolio, a holding\'s chart, and a buy that sends exactly what was typed', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, english: true, phone: Brightness.light);
+    await entry(tester, 'Investments');
+    expect(find.text('Current value'), findsOneWidget);
+    await scrollTo(tester, find.text('محفظة ثاندر'));
+    await tester.tap(find.text('محفظة ثاندر'));
+    await settle(tester);
+    expect(find.text('Holdings'), findsOneWidget);
+    await scrollTo(tester, find.textContaining('COMI'));
+    await tester.tap(find.textContaining('COMI').first);
+    await settle(tester);
+    expect(find.text('Price over time'), findsOneWidget);
+    await tester.tap(find.text('Purchase').first);
+    await settle(tester);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Record the purchase'));
+    await tester.pump();
+    expect(f.investments.writes, isEmpty, reason: 'nothing typed: nothing sent');
+    await tester.enterText(find.byType(TextField).at(0), '10');
+    await tester.enterText(find.byType(TextField).at(1), '95.50');
+    await tester.pump();
+    await scrollTo(tester, find.textContaining('taken from the portfolio'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'Record the purchase'));
+    await settle(tester);
+    final (_, body) = f.investments.writes.single;
+    expect(body, containsPair('type', 'buy'));
+    expect(body, containsPair('quantity', '10'));
+    expect(body, containsPair('unitPrice', '95.50'));
+    expect(body, containsPair('assetId', 133));
+  });
+
+  testWidgets('gold: purity, a weight with at most 3 decimals, the amount — no wallet means no wallet movement', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 360);
+    await entry(tester, 'الذهب والفضة');
+    expect(find.text('متوسط تكلفة الجرام'), findsOneWidget);
+    await tester.tap(find.byTooltip('شراء'));
+    await settle(tester);
+    await tester.tap(find.text('21'));
+    await tester.enterText(find.byType(TextField).at(0), '2.5555');
+    await tester.enterText(find.byType(TextField).at(1), '10500');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'إضافة'));
+    await tester.pump();
+    expect(find.text('الوزن بالجرام (حتى 3 منازل عشرية)'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '2.5');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'إضافة'));
+    await settle(tester);
+    final (what, body) = f.wealth.writes.single;
+    expect(what, 'buyGold');
+    expect(body, allOf(containsPair('karat', 21), containsPair('weightGrams', '2.5'), containsPair('purchasePrice', '10500'), containsPair('walletId', null)));
+  });
+
+  testWidgets('certificates: the schedule, and an overdue return recorded as received', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الشهادات والودائع');
+    await scrollTo(tester, find.textContaining('BM-2026-001').last);
+    await tester.tap(find.textContaining('BM-2026-001').last);
+    await settle(tester);
+    expect(find.text('جدول العوائد'), findsOneWidget);
+    await scrollTo(tester, find.byTooltip('تسجيل الاستلام').first);
+    await tester.tap(find.byTooltip('تسجيل الاستلام').first);
+    await settle(tester);
+    await tester.tap(find.text('بدون محفظة'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'تسجيل'));
+    await settle(tester);
+    final (what, body) = f.wealth.writes.single;
+    expect(what, 'receiveReturn');
+    expect(body, containsPair('receiptMethod', 'no_wallet'));
+  });
+
+  testWidgets('assets: value, gain, the payment plan with its overdue lines, and a payment from outside the wallets', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الأصول والممتلكات');
+    expect(find.text('أقساط الأصول المتبقية'), findsOneWidget);
+    await tester.tap(find.text('شقة التجمع'));
+    await settle(tester);
+    await scrollTo(tester, find.text('خطة الدفع'));
+    expect(find.text('متأخر'), findsWidgets);
+    await tester.tap(find.text('دفع'));
+    await settle(tester);
+    await tester.tap(find.text('من خارج المحافظ'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'تسجيل الدفعة'));
+    await settle(tester);
+    final (what, body) = f.wealth.writes.single;
+    expect(what, 'payAsset');
+    expect(body, allOf(containsPair('method', 'external'), containsPair('walletId', null), containsPair('amount', '50000.00')));
+  });
+
+  testWidgets('zakat: what you confirm reloads the estimate; the disclaimer is always there', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 340);
+    await entry(tester, 'الزكاة');
+    expect(find.text('الزكاة التقديرية المستحقة'), findsOneWidget);
+    await scrollTo(tester, find.text('بقي مالي فوق النصاب طوال الحول'));
+    await tester.tap(find.text('بقي مالي فوق النصاب طوال الحول'));
+    await settle(tester);
+    expect(f.script.calls, contains('zakatPreview:nisabMaintained'));
+    await scrollTo(tester, find.textContaining('وليست فتوى'));
+  });
+
+  testWidgets('intelligence (EN): the month with what changed and why; the week on demand', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, english: true);
+    await entry(tester, 'Financial intelligence');
+    expect(find.text('Highlights'), findsOneWidget);
+    expect(find.textContaining('Largest expense'), findsOneWidget);
+    await tester.tap(find.text('This week'));
+    await settle(tester);
+    expect(f.script.calls, contains('summary:week'));
+  });
+
+  testWidgets('forecast: 7 / 30 / 90 days, the assumptions and how confidence is worked out', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'توقع التدفق النقدي');
+    expect(find.text('موثوقية التوقع'), findsOneWidget);
+    await tester.tap(find.text('90 يوماً'));
+    await settle(tester);
+    await scrollTo(tester, find.text('الافتراضات'));
+    await scrollTo(tester, find.textContaining('الإنفاق غير المجدول:'));
+    await scrollTo(tester, find.text('كيف تُحسب الموثوقية'));
+    expect(find.text('طول السجل'), findsOneWidget);
+    expect(f.script.calls.where((c) => c == 'forecast').length, 1, reason: 'one load for all horizons');
+  });
+
+  testWidgets('health: no invented score without data; each factor says what is missing and its rule', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, english: true, phone: Brightness.light);
+    await entry(tester, 'Financial health');
+    expect(find.text('Not enough data'), findsOneWidget);
+    await scrollTo(tester, find.text('Savings rate'));
+    expect(find.textContaining('Not counted'), findsWidgets);
+    expect(find.textContaining('(Income − expenses) ÷ income'), findsOneWidget);
+  });
+
+  testWidgets('alerts: dismissed one disappears; thresholds are validated and sent', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'التنبيهات الذكية');
+    final before = f.insights.dismissed.length;
+    await tester.tap(find.byTooltip('إخفاء').first);
+    await settle(tester);
+    expect(f.insights.dismissed.length, before + 1);
+    await tester.tap(find.text('تخصيص التنبيهات'));
+    await settle(tester);
+    final threshold = find.widgetWithText(TextField, '1000.00');
+    await tester.enterText(threshold, '');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
+    await tester.pump();
+    expect(f.insights.savedSettings, isNull, reason: 'an empty limit is refused');
+    expect(find.text('أدخل مبلغاً صحيحاً'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, '2500');
+    await tester.tap(find.text('50%'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
+    await settle(tester);
+    expect(f.insights.savedSettings, allOf(containsPair('lowBalanceThreshold', '2500'), containsPair('spendingChangePercent', 50)));
+  });
+
+  testWidgets('a repeating expense opens the recurring form filled in — nothing is recorded until you save', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الذكاء المالي');
+    await scrollTo(tester, find.text('اقتراحات التكرار'));
+    await tester.tap(find.text('اقتراحات التكرار'));
+    await settle(tester);
+    expect(find.text('باقة النت 140 جيجا'), findsOneWidget);
+    await tester.tap(find.text('سجّلها كمعاملة متكررة'));
+    await settle(tester);
+    expect(find.byType(RecurringFormScreen), findsOneWidget);
+    expect(find.widgetWithText(TextField, 'باقة النت 140 جيجا'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '450.00'), findsOneWidget);
+    expect(f.script.calls.where((c) => c.contains('create')), isEmpty);
+  });
+
+  testWidgets('unusual transactions: the reason with its figures; "normal" hides it', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 360);
+    await entry(tester, 'الذكاء المالي');
+    await scrollTo(tester, find.text('العمليات غير المعتادة'));
+    await tester.tap(find.text('العمليات غير المعتادة'));
+    await settle(tester);
+    expect(find.textContaining('8.3 أضعاف المعتاد'), findsOneWidget);
+    expect(find.textContaining('هل سُجل مرتين'), findsOneWidget);
+    await tester.tap(find.text('طبيعي — تجاهل').first);
+    await settle(tester);
+    expect(f.insights.dismissed, ['unusual:901']);
+    expect(find.textContaining('8.3 أضعاف المعتاد'), findsNothing);
+  });
+
+  testWidgets('goals: progress from the server; a portfolio-value goal needs its portfolio', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الأهداف الاستثمارية');
+    expect(find.text('مليون في المحفظة'), findsOneWidget);
+    expect(find.text('5.17%'), findsOneWidget);
+    await tester.tap(find.byTooltip('هدف جديد'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).at(0), 'هدف');
+    await tester.enterText(find.byType(TextField).at(1), '50000');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'إضافة'));
+    await tester.pump();
+    expect(find.text('اختر المحفظة التي يقاس بها الهدف'), findsOneWidget);
+    expect(f.investments.writes, isEmpty);
+  });
+}

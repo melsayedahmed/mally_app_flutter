@@ -1,0 +1,240 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/mally_app.dart';
+import '../../app/navigation.dart';
+import '../../app/routes.dart';
+import '../../core/i18n/strings.dart';
+import '../../core/settings/app_settings.dart';
+import '../../core/theme/palette.dart';
+import '../../data/auth/auth_repository.dart';
+import '../../ui/motion/entrance.dart';
+import '../../ui/motion/pressable.dart';
+import '../../ui/shell/bottom_nav.dart';
+import '../../ui/widgets/feedback.dart';
+import '../../ui/widgets/glass.dart';
+import '../notifications/notifications_screen.dart';
+
+/// An entry of «المزيد»: a module of the app.
+class MoreEntry {
+  const MoreEntry({required this.icon, required this.label, required this.hint, required this.open});
+
+  final IconData icon;
+  final String label;
+  final String hint;
+  final void Function(BuildContext context) open;
+}
+
+/// The obligations modules (loans, debts, cards, installments, associations,
+/// recurring) register their entries here.
+final List<MoreEntry> obligationEntries = [];
+
+/// Planning and reports (budgets, income planning, payday, calendar & tasks, reports, export) register theirs here.
+final List<MoreEntry> planningEntries = [];
+
+/// Wealth & investments (net worth, portfolios, gold, certificates, assets, goals, zakat) register theirs here.
+final List<MoreEntry> wealthEntries = [];
+
+/// Financial intelligence (insights, forecast, health, alerts…) register theirs here.
+final List<MoreEntry> intelligenceEntries = [];
+
+/// Everyday money beyond the tabs (transfers between wallets).
+final List<MoreEntry> dailyEntries = [];
+
+/// Smart & business features (AI assistant, freelance, progress, referrals, life events).
+final List<MoreEntry> businessEntries = [];
+
+/// Tools (import, activity log, what's new, help center, guide).
+final List<MoreEntry> toolEntries = [];
+
+/// Account & security and the plan (shown above «تسجيل الخروج»).
+final List<MoreEntry> accountEntries = [];
+
+/// «المزيد» (web MoreMenu): search everything, the account, the modules that
+/// don't have a tab, the app's settings, and signing out.
+class MoreScreen extends StatelessWidget {
+  const MoreScreen({super.key, this.session});
+
+  final AuthSession? session;
+
+  Future<void> _signOut(BuildContext context) async {
+    final ok = await confirmAction(context, title: context.t('تسجيل الخروج'), message: context.t('ستحتاج إلى تسجيل الدخول مرة أخرى على هذا الجهاز.'), confirmLabel: context.t('تسجيل الخروج'));
+    if (!ok || !context.mounted) return;
+    final navigator = Navigator.of(context);
+    await Repos.of(context).auth.signOut();
+    navigator.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final settings = SettingsScope.of(context);
+    final shell = ShellNavigation.maybeOf(context);
+    final s = session;
+    Widget section(String title, List<Widget> rows) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: Semantics(header: true, child: Text(context.t(title), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: p.textMuted)))),
+            GlassSurface(
+              padding: const EdgeInsets.symmetric(vertical: 4),
+              child: Column(children: [
+                for (var i = 0; i < rows.length; i++) ...[
+                  if (i > 0) Padding(padding: const EdgeInsetsDirectional.only(start: 62), child: Divider(height: 1, thickness: 1, color: p.isDark ? const Color(0x0FFFFFFF) : p.divider)),
+                  rows[i],
+                ],
+              ]),
+            ),
+          ],
+        );
+    return AmbientBackground(
+      child: SafeArea(
+        bottom: false,
+        child: EntranceScope(
+          child: ListView(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, MallyBottomNav.height + MediaQuery.paddingOf(context).bottom + 36),
+            children: [
+              Entrance(index: 0, child: Semantics(header: true, child: Text(context.t('المزيد'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textStrong)))),
+              const SizedBox(height: 12),
+              Entrance(
+                index: 0,
+                child: Pressable(
+                  onTap: shell?.openSearch,
+                  scale: 0.98,
+                  semanticLabel: context.t('بحث'),
+                  child: Container(
+                    height: 50,
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(color: p.isDark ? const Color(0x0DFFFFFF) : Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: p.isDark ? const Color(0x17FFFFFF) : p.divider)),
+                    child: Row(children: [Icon(LucideIcons.search, size: 19, color: p.textFaint), const SizedBox(width: 10), Text(context.t('ابحث في كل سجلاتك'), style: TextStyle(fontSize: 14.5, color: p.textFaint))]),
+                  ),
+                ),
+              ),
+              if (s != null) ...[
+                const SizedBox(height: 14),
+                Entrance(
+                  index: 1,
+                  child: GlassSurface(
+                    padding: const EdgeInsets.all(14),
+                    child: Row(children: [
+                      Container(
+                        width: 46,
+                        height: 46,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: p.brandSoft, shape: BoxShape.circle),
+                        child: Text(s.greetingName.characters.first.toUpperCase(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.brandText)),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.displayName ?? s.fullName ?? s.greetingName, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: p.textStrong)),
+                          Text(s.email, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+                        ]),
+                      ),
+                    ]),
+                  ),
+                ),
+              ],
+              if (dailyEntries.isNotEmpty)
+                Entrance(
+                  index: 2,
+                  child: section('فلوسك اليومية', [for (final e in dailyEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (obligationEntries.isNotEmpty)
+                Entrance(
+                  index: 2,
+                  child: section('الالتزامات', [for (final e in obligationEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (planningEntries.isNotEmpty)
+                Entrance(
+                  index: 3,
+                  child: section('التخطيط والتقارير', [for (final e in planningEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (wealthEntries.isNotEmpty)
+                Entrance(
+                  index: 3,
+                  child: section('الثروة والاستثمار', [for (final e in wealthEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (intelligenceEntries.isNotEmpty)
+                Entrance(
+                  index: 3,
+                  child: section('الذكاء المالي', [for (final e in intelligenceEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (businessEntries.isNotEmpty)
+                Entrance(
+                  index: 3,
+                  child: section('أدوات ذكية وأعمال', [for (final e in businessEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              if (toolEntries.isNotEmpty)
+                Entrance(
+                  index: 3,
+                  child: section('الأدوات والمساعدة', [for (final e in toolEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
+                ),
+              Entrance(
+                index: 3,
+                child: section('الإعدادات', [
+                  _Row(icon: LucideIcons.bell, label: context.t('الإشعارات'), onTap: shell?.openNotifications ?? () {}),
+                  _Row(icon: LucideIcons.bellRing, label: context.t('إعدادات الإشعارات'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()))),
+                  _Row(icon: LucideIcons.languages, label: context.isEnglish ? 'العربية' : 'English', hint: context.t('لغة التطبيق'), onTap: settings.toggleLanguage),
+                  _Row(
+                    icon: p.isDark ? LucideIcons.sun : LucideIcons.moon,
+                    label: context.t(p.isDark ? 'المظهر الفاتح' : 'المظهر الداكن'),
+                    hint: context.t('يتبع إعداد الموبايل حتى تغيّره'),
+                    onTap: () => settings.toggleTheme(p.isDark ? Brightness.dark : Brightness.light),
+                  ),
+                ]),
+              ),
+              Entrance(
+                index: 4,
+                child: section('الحساب', [
+                  for (final e in accountEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
+                  _Row(icon: LucideIcons.logOut, label: context.t('تسجيل الخروج'), danger: true, onTap: () => _signOut(context)),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Row extends StatelessWidget {
+  const _Row({required this.icon, required this.label, required this.onTap, this.hint, this.danger = false});
+
+  final IconData icon;
+  final String label;
+  final String? hint;
+  final VoidCallback onTap;
+  final bool danger;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final color = danger ? p.expense : p.text;
+    return Pressable(
+      onTap: onTap,
+      scale: 0.985,
+      haptic: PressHaptic.selection,
+      semanticLabel: label,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 58),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          child: Row(children: [
+            Container(width: 36, height: 36, decoration: BoxDecoration(color: danger ? p.expenseSoft : p.neutralSoft, borderRadius: BorderRadius.circular(12)), child: Icon(icon, size: 18, color: danger ? p.expense : p.textMuted)),
+            const SizedBox(width: 12),
+            Expanded(
+              child: ExcludeSemantics(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(label, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: color)),
+                  if (hint != null) Text(hint!, style: TextStyle(fontSize: 12, color: p.textMuted)),
+                ]),
+              ),
+            ),
+            if (!danger) Icon(Directionality.of(context) == TextDirection.rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 18, color: p.textFaint),
+          ]),
+        ),
+      ),
+    );
+  }
+}

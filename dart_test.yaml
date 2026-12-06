@@ -1,0 +1,8 @@
+tags:
+  api:
+    description: Against the real local API (skipped when it is not running).
+
+# The API tests share one development account: run test files one at a time so
+# one file's records never appear in the middle of another's comparison
+# (e.g. the dashboard read before, the report after, another file's expense).
+concurrency: 1

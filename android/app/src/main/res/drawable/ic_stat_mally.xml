@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The status-bar mark of Mally's notices: a wallet, one colour (Android tints it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M5,4h12a2,2 0,0 1,2 2v1h-13a1,1 0,0 0,0 2h14a2,2 0,0 1,2 2v7a2,2 0,0 1,-2 2h-15a2,2 0,0 1,-2 -2v-12a2,2 0,0 1,2 -2zM16.5,12.5a1.5,1.5 0,1 0,0 3a1.5,1.5 0,1 0,0 -3z" />
+</vector>

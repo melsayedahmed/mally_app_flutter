@@ -1,0 +1,575 @@
+import 'package:flutter/services.dart';
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/mally_app.dart';
+import '../../core/api/api_client.dart';
+import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
+import '../../core/theme/palette.dart';
+import '../../data/transactions/transaction_models.dart';
+import '../../data/transactions/transaction_writes.dart';
+import '../../data/wallets/wallets_repository.dart';
+import '../../ui/motion/pressable.dart';
+import '../../ui/widgets/choices.dart';
+import '../../ui/widgets/form_controls.dart';
+import '../../ui/widgets/form_page.dart';
+import '../../ui/widgets/glass.dart';
+import '../../ui/widgets/money_field.dart';
+import '../../ui/widgets/money_text.dart';
+import '../../ui/widgets/states.dart';
+import 'widgets/tx_row.dart' show tagDot;
+
+enum FormKind {
+  expense('مصروف'),
+  income('دخل'),
+  transfer('تحويل');
+
+  const FormKind(this.label);
+
+  final String label;
+}
+
+/// Opens the form; resolves to a confirmation message (Arabic key) once the server saved, or null.
+Future<String?> openTxForm(BuildContext context, {FormKind kind = FormKind.expense, TxRecord? record, Transfer? transfer, int? walletId}) =>
+    Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => TxFormScreen(kind: kind, record: record, transfer: transfer, walletId: walletId)));
+
+/// Recording or changing income, an expense or a transfer (web
+/// TransactionFormModal / TransferFormModal), amount first. Nothing changes on
+/// the phone until the server confirms; the save carries one requestId for the
+/// whole time the form is open, so a retry after a dropped connection can never
+/// record it twice. Fees are the server's: the form only says whether to apply them.
+class TxFormScreen extends StatefulWidget {
+  const TxFormScreen({super.key, this.kind = FormKind.expense, this.record, this.transfer, this.walletId});
+
+  final FormKind kind;
+  final TxRecord? record;
+  final Transfer? transfer;
+
+  /// Start with this wallet (opened from a wallet).
+  final int? walletId;
+
+  @override
+  State<TxFormScreen> createState() => _TxFormScreenState();
+}
+
+class _TxFormScreenState extends State<TxFormScreen> {
+  late FormKind _kind = widget.record != null ? (widget.record!.kind == TxKind.income ? FormKind.income : FormKind.expense) : (widget.transfer != null ? FormKind.transfer : widget.kind);
+  final _requestId = ApiClient.requestId();
+  final _amount = TextEditingController();
+  final _description = TextEditingController();
+  final _notes = TextEditingController();
+  final _rate = TextEditingController();
+  final _amountFocus = FocusNode();
+  late DateTime _date;
+  int? _walletId;
+  int? _toWalletId;
+  int? _refId;
+  bool _applyFee = true;
+  final _tags = <int>{};
+
+  List<Wallet>? _wallets;
+  FilterOptions? _options;
+  String? _loadError;
+  Map<String, String> _errors = const {};
+  String? _formError;
+  ButtonPhase _phase = ButtonPhase.idle;
+  bool _dirty = false;
+
+  bool get _editing => widget.record != null || widget.transfer != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final now = DateTime.now();
+    _date = DateTime(now.year, now.month, now.day);
+    final r = widget.record;
+    final t = widget.transfer;
+    if (r != null) {
+      _amount.text = r.amount.formatAbs().replaceAll(',', '');
+      _description.text = r.description ?? '';
+      _notes.text = r.notes ?? '';
+      _date = r.date;
+      _walletId = r.walletId;
+      _refId = r.refId;
+      _applyFee = r.hasFee;
+      _tags.addAll(r.tags.map((t) => t.id));
+    } else if (t != null) {
+      _amount.text = t.amount.formatAbs().replaceAll(',', '');
+      _notes.text = t.notes ?? '';
+      _date = t.date;
+      _walletId = t.fromWalletId;
+      _toWalletId = t.toWalletId;
+      _applyFee = t.applyFee;
+      _rate.text = t.exchangeRate ?? '';
+    } else {
+      _walletId = widget.walletId;
+      _applyFee = false;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  @override
+  void dispose() {
+    for (final c in [_amount, _description, _notes, _rate]) {
+      c.dispose();
+    }
+    _amountFocus.dispose();
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    setState(() => _loadError = null);
+    final repos = Repos.of(context);
+    try {
+      final results = await Future.wait([repos.wallets.list(), repos.transactions.fetchFilterOptions()]);
+      if (!mounted) return;
+      setState(() {
+        _wallets = [for (final w in results[0] as List<Wallet>) if (w.isActive && !w.isCreditCard || w.id == _walletId || w.id == _toWalletId) w];
+        _options = results[1] as FilterOptions;
+        _walletId ??= _wallets!.isEmpty ? null : _wallets!.first.id;
+        if (_kind == FormKind.transfer) _toWalletId ??= _otherWallet(_walletId);
+        if (!_editing) _applyFee = _defaultFee();
+      });
+      if (!_editing) _amountFocus.requestFocus();
+    } on WriteFailure catch (e) {
+      if (mounted) setState(() => _loadError = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _loadError = 'تعذر تحميل البيانات');
+    }
+  }
+
+  int? _otherWallet(int? not) => _wallets?.where((w) => w.id != not).firstOrNull?.id;
+
+  Wallet? _wallet(int? id) => _wallets?.where((w) => w.id == id).firstOrNull;
+
+  /// The wallet's own default: a transfer applies the source's fee rule (omitted = true on the server);
+  /// an expense applies it only when asked.
+  bool _defaultFee() => _kind == FormKind.transfer && (_wallet(_walletId)?.fee.enabled ?? false);
+
+  void _touch() {
+    if (!_dirty || _errors.isNotEmpty || _formError != null) {
+      setState(() {
+        _dirty = true;
+        _errors = const {};
+        _formError = null;
+      });
+    }
+  }
+
+  void _switchKind(FormKind kind) {
+    setState(() {
+      _kind = kind;
+      _refId = null;
+      _tags.clear();
+      _errors = const {};
+      if (kind == FormKind.transfer) _toWalletId ??= _otherWallet(_walletId);
+      _applyFee = _defaultFee();
+    });
+  }
+
+  bool get _conversion {
+    final from = _wallet(_walletId);
+    final to = _wallet(_toWalletId);
+    return _kind == FormKind.transfer && from != null && to != null && from.currency != to.currency;
+  }
+
+  Map<String, String> _validate() {
+    final errors = <String, String>{'amount': ?amountError(_amount.text)};
+    if (_walletId == null) errors['walletId'] = 'اختر المحفظة';
+    if (_kind == FormKind.transfer) {
+      if (_toWalletId == null) {
+        errors['toWalletId'] = 'اختر المحفظة';
+      } else if (_toWalletId == _walletId) {
+        errors['toWalletId'] = 'لا يمكن التحويل إلى نفس المحفظة';
+      }
+      if (_conversion) {
+        final rate = _rate.text.trim();
+        if (rate.isEmpty) {
+          errors['exchangeRate'] = 'أدخل سعر الصرف';
+        } else if (!RegExp(r'^\d{1,12}(\.\d{1,6})?$').hasMatch(rate) || Money.parse(rate).isZero) {
+          errors['exchangeRate'] = 'سعر الصرف يجب أن يكون رقماً أكبر من صفر بحد أقصى 6 منازل عشرية';
+        }
+      }
+    } else if (_refId == null) {
+      errors[_kind == FormKind.income ? 'incomeSourceId' : 'categoryId'] = _kind == FormKind.income ? 'اختر مصدر الدخل' : 'اختر التصنيف';
+    }
+    return errors;
+  }
+
+  Future<void> _save() async {
+    if (_phase != ButtonPhase.idle) return; // one save at a time: no double submission
+    final errors = _validate();
+    if (errors.isNotEmpty) {
+      HapticFeedback.mediumImpact();
+      return setState(() => _errors = errors);
+    }
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _phase = ButtonPhase.loading;
+      _formError = null;
+    });
+    final repos = Repos.of(context);
+    final amount = _amount.text.trim();
+    try {
+      String message;
+      if (_kind == FormKind.transfer) {
+        final draft = TransferDraft(date: _date, amount: amount, fromWalletId: _walletId!, toWalletId: _toWalletId!, notes: _notes.text, applyFee: _applyFee, exchangeRate: _conversion ? _rate.text.trim() : null);
+        if (widget.transfer != null) {
+          await repos.writes.updateTransfer(widget.transfer!.id, draft);
+          message = 'تم حفظ التعديلات';
+        } else {
+          await repos.writes.createTransfer(draft, requestId: _requestId);
+          message = 'تم تسجيل التحويل';
+        }
+      } else {
+        final kind = _kind == FormKind.income ? TxKind.income : TxKind.expense;
+        final hasFeeRule = _wallet(_walletId)?.fee.enabled ?? false;
+        final draft = TxDraft(
+          kind: kind,
+          date: _date,
+          amount: amount,
+          walletId: _walletId!,
+          refId: _refId!,
+          description: _description.text,
+          notes: _notes.text,
+          applyFee: kind == TxKind.expense && (hasFeeRule || (widget.record?.hasFee ?? false)) ? _applyFee : null,
+          tagIds: _tags.toList(),
+        );
+        if (widget.record != null) {
+          await repos.writes.updateTx(widget.record!.id, draft);
+          message = 'تم حفظ التعديلات';
+        } else {
+          await repos.writes.createTx(draft, requestId: _requestId);
+          message = kind == TxKind.income ? 'تم تسجيل الدخل' : 'تم تسجيل المصروف';
+        }
+      }
+      repos.changed();
+      if (!mounted) return;
+      setState(() => _phase = ButtonPhase.success);
+      HapticFeedback.lightImpact();
+      await Future<void>.delayed(const Duration(milliseconds: 320));
+      if (mounted) Navigator.of(context).pop(message);
+    } on WriteFailure catch (e) {
+      if (!mounted) return;
+      HapticFeedback.mediumImpact();
+      setState(() {
+        _phase = ButtonPhase.idle;
+        _errors = e.fields;
+        _formError = e.fields.isEmpty ? e.message : null;
+      });
+    }
+  }
+
+  String? _err(String key) => _errors[key] == null ? null : context.t(_errors[key]!);
+
+  @override
+  Widget build(BuildContext context) {
+    final title = _editing
+        ? context.t(switch (_kind) { FormKind.income => 'تعديل الدخل', FormKind.expense => 'تعديل المصروف', FormKind.transfer => 'تعديل التحويل' })
+        : context.t(switch (_kind) { FormKind.income => 'إضافة دخل', FormKind.expense => 'إضافة مصروف', FormKind.transfer => 'تحويل بين المحافظ' });
+    return FormPage(
+      title: title,
+      saveLabel: context.t(_editing ? 'حفظ التعديلات' : 'حفظ'),
+      phase: _phase,
+      dirty: _dirty,
+      formError: _formError == null ? null : context.t(_formError!),
+      onSave: _wallets == null ? null : _save,
+      header: _editing
+          ? null
+          : Padding(
+              padding: const EdgeInsets.fromLTRB(16, 6, 16, 0),
+              child: Segmented<FormKind>(options: [for (final k in FormKind.values) (k, context.t(k.label))], value: _kind, onChanged: _switchKind),
+            ),
+      children: _wallets == null ? [_loading(context)] : _fields(context),
+    );
+  }
+
+  Widget _loading(BuildContext context) {
+    if (_loadError != null) {
+      return StateMessage(icon: LucideIcons.cloudOff, tone: StateTone.error, title: context.t('تعذر تحميل البيانات'), description: context.t(_loadError!), actionLabel: context.t('إعادة المحاولة'), onAction: _load);
+    }
+    return const Shimmer(child: Column(children: [SkeletonBox(height: 90, radius: 18), SizedBox(height: 18), SkeletonBox(height: 88, radius: 18), SizedBox(height: 18), SkeletonBox(height: 60, radius: 18)]));
+  }
+
+  List<Widget> _fields(BuildContext context) {
+    final p = context.palette;
+    final wallets = _wallets!;
+    if (wallets.length < (_kind == FormKind.transfer ? 2 : 1)) {
+      return [
+        StateMessage(
+          icon: LucideIcons.wallet,
+          tone: StateTone.brand,
+          title: context.t(_kind == FormKind.transfer ? 'التحويل يحتاج محفظتين على الأقل' : 'أضف محفظة أولاً'),
+          description: context.t('العمليات تُسجّل على محفظة. أضف محفظة من صفحة المحافظ.'),
+        ),
+      ];
+    }
+    final from = _wallet(_walletId);
+    final currency = from?.currency ?? 'EGP';
+    final options = _options!;
+    final refs = _kind == FormKind.income ? options.incomeSources : options.categories;
+    return [
+      MoneyField(label: context.t('المبلغ'), controller: _amount, focusNode: _amountFocus, currency: currency, large: true, error: _err('amount'), onChanged: (_) => _touch()),
+      if (_kind != FormKind.transfer)
+        FormSection(
+          child: ChoiceGroup(
+            label: context.t(_kind == FormKind.income ? 'مصدر الدخل' : 'التصنيف'),
+            error: _err(_kind == FormKind.income ? 'incomeSourceId' : 'categoryId'),
+            children: [
+              for (final r in refs)
+                ChoicePill(
+                  label: r.name,
+                  dot: r.color == null ? null : Color(r.color!),
+                  selected: _refId == r.id,
+                  onTap: () {
+                    _touch();
+                    setState(() => _refId = r.id);
+                  },
+                ),
+            ],
+          ),
+        ),
+      FormSection(child: _walletGroup(context, label: _kind == FormKind.transfer ? 'من محفظة' : 'المحفظة', value: _walletId, errorKey: 'walletId', onChanged: (id) {
+        _touch();
+        setState(() {
+          _walletId = id;
+          if (_toWalletId == id) _toWalletId = _otherWallet(id);
+          _applyFee = _editing ? _applyFee : _defaultFee();
+        });
+      })),
+      if (_kind == FormKind.transfer) ...[
+        Center(
+          child: Tooltip(
+            message: context.t('تبديل المحفظتين'),
+            child: Pressable(
+              onTap: () {
+                _touch();
+                setState(() {
+                  final t = _walletId;
+                  _walletId = _toWalletId;
+                  _toWalletId = t;
+                });
+              },
+              scale: 0.88,
+              haptic: PressHaptic.selection,
+              semanticLabel: context.t('تبديل المحفظتين'),
+              child: Container(
+                margin: const EdgeInsets.only(top: 12),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: p.brandSoft, shape: BoxShape.circle),
+                child: Icon(LucideIcons.arrowUpDown, size: 19, color: p.brandText),
+              ),
+            ),
+          ),
+        ),
+        FormSection(top: 6, child: _walletGroup(context, label: 'إلى محفظة', value: _toWalletId, errorKey: 'toWalletId', exclude: _walletId, onChanged: (id) {
+          _touch();
+          setState(() => _toWalletId = id);
+        })),
+        if (_conversion) ...[
+          FormSection(
+            child: Builder(builder: (context) {
+              final (base, quote) = ratePair(from!.currency, _wallet(_toWalletId)!.currency);
+              return MallyTextField(
+                label: '${context.t('سعر الصرف')} ($base/$quote)',
+                controller: _rate,
+                ltr: true,
+                hint: '48.50',
+                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: const [AmountInputFormatter(decimals: 6)],
+                error: _err('exchangeRate'),
+                onChanged: (_) => _touch(),
+              );
+            }),
+          ),
+          Padding(padding: const EdgeInsets.only(top: 6), child: Text(context.t('يحسب الخادم المبلغ الواصل بالعملة الأخرى بهذا السعر.'), style: TextStyle(fontSize: 12, color: p.textMuted))),
+        ],
+      ],
+      FormSection(
+        child: DateChoice(value: _date, error: _err('date'), onChanged: (d) {
+          _touch();
+          setState(() => _date = d);
+        }),
+      ),
+      if (_kind != FormKind.transfer)
+        FormSection(child: MallyTextField(label: context.t('الوصف (اختياري)'), controller: _description, maxLength: 200, hint: context.t(_kind == FormKind.income ? 'مثل: مرتب الشهر' : 'مثل: سوبر ماركت'), error: _err('description'), onChanged: (_) => _touch())),
+      FormSection(child: MallyTextField(label: context.t('ملاحظات (اختياري)'), controller: _notes, maxLines: 3, error: _err('notes'), onChanged: (_) => _touch())),
+      if (_kind != FormKind.transfer) FormSection(child: _tagsGroup(context)),
+      if (_feeToggleShown())
+        FormSection(
+          child: GlassSurface(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
+            child: ToggleRow(
+              icon: LucideIcons.receipt,
+              title: context.t(_kind == FormKind.transfer ? 'تطبيق رسوم التحويل' : 'تطبيق رسوم العملية'),
+              subtitle: context.t('تُحسب الرسوم حسب قاعدة المحفظة وتُسجّل كمصروف منفصل.'),
+              value: _applyFee,
+              onChanged: (v) {
+                _touch();
+                setState(() => _applyFee = v);
+              },
+            ),
+          ),
+        ),
+    ];
+  }
+
+  bool _feeToggleShown() {
+    final rule = _wallet(_walletId)?.fee.enabled ?? false;
+    if (_kind == FormKind.income) return false;
+    return rule || (_editing && _applyFee);
+  }
+
+  Widget _walletGroup(BuildContext context, {required String label, required int? value, required String errorKey, required ValueChanged<int> onChanged, int? exclude}) {
+    final p = context.palette;
+    final selected = _wallet(value);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ChoiceGroup(
+          label: context.t(label),
+          error: _err(errorKey),
+          children: [
+            for (final w in _wallets!)
+              if (w.id != exclude) ChoicePill(label: w.currency == 'EGP' ? w.name : '${w.name} · ${w.currency}', dot: Color(w.color), selected: value == w.id, onTap: () => onChanged(w.id)),
+          ],
+        ),
+        if (selected != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Text('${context.t('الرصيد الحالي')}: ', style: TextStyle(fontSize: 12, color: p.textMuted)),
+                MoneyText(selected.balance, currency: selected.currency, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: selected.balance.isNegative ? p.expense : p.text)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _tagsGroup(BuildContext context) {
+    final tags = _options!.tags;
+    return ChoiceGroup(
+      label: context.t('الوسوم (اختياري)'),
+      error: _err('tagIds'),
+      children: [
+        for (final t in tags)
+          ChoicePill(
+            label: t.name,
+            dot: tagDot(t.color),
+            selected: _tags.contains(t.id),
+            onTap: () {
+              _touch();
+              setState(() => _tags.contains(t.id) ? _tags.remove(t.id) : _tags.add(t.id));
+            },
+          ),
+        ChoicePill(label: context.t('وسم جديد'), icon: LucideIcons.plus, selected: false, onTap: _newTag),
+      ],
+    );
+  }
+
+  Future<void> _newTag() async {
+    final created = await showModalBottomSheet<TagRef>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      backgroundColor: context.palette.isDark ? const Color(0xFF12161B) : Colors.white,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
+      builder: (_) => const _NewTagSheet(),
+    );
+    if (created == null || !mounted) return;
+    setState(() {
+      _options = FilterOptions(wallets: _options!.wallets, categories: _options!.categories, incomeSources: _options!.incomeSources, tags: [..._options!.tags, created]);
+      _tags.add(created.id);
+      _dirty = true;
+    });
+  }
+}
+
+/// A new tag: its name and one of the nine colours (POST /api/transaction-tags).
+class _NewTagSheet extends StatefulWidget {
+  const _NewTagSheet();
+
+  @override
+  State<_NewTagSheet> createState() => _NewTagSheetState();
+}
+
+class _NewTagSheetState extends State<_NewTagSheet> {
+  final _name = TextEditingController();
+  TagColor _color = TagColor.teal;
+  String? _error;
+  bool _busy = false;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  Future<void> _create() async {
+    if (_busy) return;
+    final name = _name.text.trim();
+    if (name.isEmpty) return setState(() => _error = 'هذا الحقل مطلوب');
+    if (name.length > 30) return setState(() => _error = 'الاسم طويل جداً');
+    setState(() => _busy = true);
+    try {
+      final repos = Repos.of(context);
+      final tag = await repos.writes.createTag(name, _color);
+      repos.changed();
+      if (mounted) Navigator.of(context).pop(tag);
+    } on WriteFailure catch (e) {
+      if (mounted) {
+        setState(() {
+          _busy = false;
+          _error = e.fields['name'] ?? e.message;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 16 + MediaQuery.viewInsetsOf(context).bottom + MediaQuery.paddingOf(context).bottom),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(context.t('وسم جديد'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong)),
+          const SizedBox(height: 14),
+          MallyTextField(label: context.t('الاسم'), controller: _name, maxLength: 30, error: _error == null ? null : context.t(_error!), onSubmitted: (_) => _create()),
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 10,
+            runSpacing: 10,
+            children: [
+              for (final c in TagColor.values)
+                Semantics(
+                  selected: c == _color,
+                  label: c.name,
+                  child: Pressable(
+                    onTap: () => setState(() => _color = c),
+                    scale: 0.88,
+                    haptic: PressHaptic.selection,
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(color: tagDot(c), shape: BoxShape.circle, border: Border.all(color: c == _color ? p.textStrong : Colors.transparent, width: 2.5)),
+                      child: c == _color ? const Icon(LucideIcons.check, size: 16, color: Colors.white) : null,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          PrimaryButton(label: context.t('إضافة'), phase: _busy ? ButtonPhase.loading : ButtonPhase.idle, onPressed: _create),
+        ],
+      ),
+    );
+  }
+}

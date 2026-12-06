@@ -1,0 +1,1 @@
+{"available": true, "consented": false, "model": "gemini-3.8-flash", "limits": {"perMinute": 6, "perDay": 50, "dailyTokens": 60000, "maxQuestionChars": 2000}, "usageToday": {"questions": 0, "tokens": 0}, "actionsAvailable": true, "directExecution": false}

@@ -1,0 +1,144 @@
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../core/motion/motion.dart';
+import '../core/settings/app_settings.dart';
+import '../core/theme/app_theme.dart';
+import '../core/theme/tokens.dart';
+import '../data/auth/auth_repository.dart';
+import '../features/auth/forgot_password_screen.dart';
+import '../features/auth/login_screen.dart';
+import '../features/auth/mfa_screen.dart';
+import '../features/auth/register_screen.dart';
+import '../features/auth/start_screen.dart';
+import '../features/onboarding/onboarding_screen.dart';
+import 'app_shell.dart';
+import 'modules.dart';
+import 'repositories.dart';
+import 'routes.dart';
+
+/// The app: Arabic RTL first (English LTR available), the phone's light/dark,
+/// Cairo everywhere. Data comes through [AppRepositories] — the server or the
+/// demo, never mixed — reachable from any screen with [Repos.of].
+class MallyApp extends StatefulWidget {
+  const MallyApp({super.key, required this.repositories});
+
+  final AppRepositories repositories;
+
+  @override
+  State<MallyApp> createState() => _MallyAppState();
+}
+
+class _MallyAppState extends State<MallyApp> {
+  final _settings = AppSettings();
+  final _navigator = GlobalKey<NavigatorState>();
+  static final _light = AppTheme.light();
+  static final _dark = AppTheme.dark();
+
+  @override
+  void initState() {
+    super.initState();
+    registerModules();
+    widget.repositories.api?.sessionExpired.addListener(_onSessionExpired);
+  }
+
+  @override
+  void dispose() {
+    widget.repositories.api?.sessionExpired.removeListener(_onSessionExpired);
+    _settings.dispose();
+    super.dispose();
+  }
+
+  /// The server no longer knows the session (expired, revoked from another device): back to sign-in, saying why.
+  void _onSessionExpired() {
+    _navigator.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false, arguments: const LoginNotice('انتهت جلستك. سجّل الدخول مرة أخرى.'));
+  }
+
+  Route<void> _route(RouteSettings route) {
+    Widget page;
+    switch (route.name) {
+      case AppRoutes.start:
+        page = const StartScreen();
+      case AppRoutes.dashboard:
+        page = AppShell(session: route.arguments as AuthSession?);
+      case AppRoutes.onboarding:
+        page = OnboardingScreen(session: route.arguments as AuthSession?);
+      case AppRoutes.register:
+        page = const RegisterScreen();
+      case AppRoutes.forgotPassword:
+        page = ForgotPasswordScreen(email: route.arguments as String?);
+      case AppRoutes.mfa:
+        page = MfaScreen(challenge: route.arguments! as String);
+      default:
+        page = LoginScreen(notice: route.arguments is LoginNotice ? route.arguments! as LoginNotice : null);
+    }
+    return MaterialPageRoute<void>(settings: route, builder: (_) => page);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Repos(
+      repositories: widget.repositories,
+      child: SettingsScope(
+        settings: _settings,
+        // Only language and theme rebuild the app; privacy repaints amounts alone.
+        child: ListenableBuilder(
+          listenable: _settings.appearance,
+          builder: (context, _) => MaterialApp(
+            title: 'Mally',
+            navigatorKey: _navigator,
+            debugShowCheckedModeBanner: false,
+            locale: _settings.locale.value,
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            theme: _light,
+            darkTheme: _dark,
+            themeMode: _settings.themeMode.value,
+            themeAnimationDuration: Motion.slow,
+            themeAnimationCurve: Motion.easeOutSoft,
+            // System bars follow the theme: transparent status bar, its icons light on dark and dark on light.
+            builder: (context, child) {
+              final dark = Theme.of(context).brightness == Brightness.dark;
+              return AnnotatedRegion<SystemUiOverlayStyle>(
+                value: (dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark).copyWith(
+                  statusBarColor: Colors.transparent,
+                  systemNavigationBarColor: dark ? const Color(0xFF0D1013) : Colors.white,
+                  systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
+                  systemNavigationBarDividerColor: dark ? MallyColors.slate900 : MallyColors.slate200,
+                ),
+                child: child!,
+              );
+            },
+            initialRoute: AppRoutes.start,
+            onGenerateRoute: _route,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The app's repositories, reachable from any widget without subscribing (they never change).
+class Repos extends InheritedWidget {
+  const Repos({super.key, required this.repositories, required super.child});
+
+  final AppRepositories repositories;
+
+  static AppRepositories of(BuildContext context) => context.getInheritedWidgetOfExactType<Repos>()!.repositories;
+
+  @override
+  bool updateShouldNotify(Repos oldWidget) => !identical(repositories, oldWidget.repositories);
+}
+
+/// Why the sign-in screen is shown (e.g. the session expired).
+class LoginNotice {
+  const LoginNotice(this.message);
+
+  /// Arabic key for `context.t`.
+  final String message;
+}
+
+/// Where a signed-in account goes: the first-run wizard until it is complete, else the app.
+void openSignedIn(BuildContext context, AuthSession session) {
+  Navigator.of(context).pushNamedAndRemoveUntil(session.onboardingCompleted ? AppRoutes.dashboard : AppRoutes.onboarding, (_) => false, arguments: session);
+}

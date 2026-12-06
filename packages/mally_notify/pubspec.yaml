@@ -1,0 +1,19 @@
+name: mally_notify
+description: "Mally's own phone notifications: shows a notice on the phone (heads-up, sound, lock screen) and reports which one was tapped. Part of the Mally app, not published."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mali.notify
+        pluginClass: MallyNotifyPlugin
