@@ -4,8 +4,10 @@ import '../api/api_client.dart';
 
 /// What the app does with a file the server generated: keep it on the phone
 /// (the app's cache), then share it, open it, or save it to Downloads — each
-/// only when the user taps it. Android does the work (MainActivity, channel
-/// `mally/files`); tests replace [FileActions.instance].
+/// only when the user taps it. The phone does the work over the channel
+/// `mally/files`: Android in MainActivity, the iPhone in packages/mally_files
+/// (share sheet, Quick Look, Files › On My iPhone › مالي, the Photos and Files
+/// pickers); tests replace [FileActions.instance].
 abstract class FileActions {
   static FileActions instance = const _PlatformFileActions();
 

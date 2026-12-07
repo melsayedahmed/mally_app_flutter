@@ -372,6 +372,13 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.0.5"
+  mally_files:
+    dependency: "direct main"
+    description:
+      path: "packages/mally_files"
+      relative: true
+    source: path
+    version: "0.1.0"
   mally_notify:
     dependency: "direct main"
     description:

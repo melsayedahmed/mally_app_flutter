@@ -6,7 +6,10 @@ A new Flutter project.
 
 The iPhone app (`ios/`, bundle id `app.mali.mally`) is built only when started by hand: Actions → **iOS release**
 → Run workflow (`.github/workflows/ios-release.yml`, macOS). Pushes to main build Android only. Until the Apple
-secrets exist, a run only checks that the iPhone app builds. One-time setup:
+secrets exist, a run only checks that the iPhone app builds. Every run also leaves `mally-unsigned.ipa` as an
+Artifact, to sign and install from Windows with Sideloadly and a free Apple ID: `store/README-ios-sideload.md`.
+
+TestFlight, one-time setup:
 
 1. Apple Developer Program for the account, then in App Store Connect: My Apps → + → New App,
    bundle id `app.mali.mally`. In its TestFlight tab: Test Information (description, feedback email,

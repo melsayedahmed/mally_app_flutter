@@ -6,6 +6,10 @@
 # and write that link on the run page (and under the APK in the Android release of the same commit).
 # Without them: only checks that the iPhone app builds, and says which secrets are missing.
 #
+# Every run, with or without the secrets: mally-unsigned.ipa as an Artifact of the run (private to the
+# repository's members, kept 30 days) — an unsigned IPA to sign and install yourself from Windows with
+# Sideloadly or AltStore and a free Apple ID (store/README-ios-sideload.md: what works and what does not).
+#
 # Repository secrets:
 #   APPLE_TEAM_ID                    the Apple Developer team id (developer.apple.com → Membership)
 #   ASC_KEY_ID, ASC_ISSUER_ID        an App Store Connect API key with the Admin role (Users and Access →
@@ -16,6 +20,11 @@ name: iOS release
 
 on:
   workflow_dispatch:
+    inputs:
+      device_tests:
+        description: 'Run the iPhone tests on the simulator (files, offline copy, Keychain) — about 10 more minutes'
+        type: boolean
+        default: true
 
 # One iPhone release at a time.
 concurrency:
@@ -77,6 +86,76 @@ jobs:
       # The Flutter part of the build (and the settings the Xcode archive reads: version, Firebase values).
       - name: Build
         run: flutter build ios --release --no-codesign --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
+
+      # Unsigned on purpose: Sideloadly / AltStore sign it with the user's own (free) Apple ID. No entitlements
+      # are embedded (they are added at signing), so nothing a free account cannot have, such as push.
+      - name: Unsigned IPA (Sideloadly / AltStore)
+        id: ipa
+        run: |
+          app=build/ios/iphoneos/Runner.app
+          test -d "$app" || { echo "::error::No $app"; exit 1; }
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          version=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist")
+          build=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")
+          if codesign -d "$app" 2>/dev/null; then echo "::warning::Runner.app is signed; Sideloadly re-signs it anyway."; fi
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R "$app" build/ipa/Payload/
+          (cd build/ipa && zip -qry mally-unsigned.ipa Payload)
+          size=$(du -h build/ipa/mally-unsigned.ipa | cut -f1)
+          echo "file=mally-ios-unsigned-$version-$build" >> "$GITHUB_OUTPUT"
+          {
+            echo "## الآيفون: IPA غير موقّع ($version, $build)"
+            echo
+            echo "- Bundle ID: \`$bundle\` — الحجم: $size"
+            echo "- نزّله من **Artifacts** أسفل الصفحة (\`mally-ios-unsigned-$version-$build\`، ملف zip بداخله \`mally-unsigned.ipa\`)."
+            echo "- ثبّته من ويندوز بـ **Sideloadly** (أو AltStore) بـ Apple ID مجاني. التوقيع المجاني صالح 7 أيام، والإشعارات مش شغّالة فيه."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: IPA on the run page
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ipa.outputs.file }}
+          path: build/ipa/mally-unsigned.ipa
+          retention-days: 30
+          if-no-files-found: error
+          compression-level: 0
+
+      # The iPhone's own code (integration_test/ios_device_test.dart) on the simulator: files, pickers,
+      # Quick Look, the sealed offline copy, the Keychain. Runs after the IPA is on the run page, so the IPA
+      # is there either way; a failure fails the run (red, not a good build) and stops the TestFlight upload.
+      # On by default (a run started without inputs runs them too).
+      - name: iPhone tests on the simulator
+        id: devtests
+        if: inputs.device_tests != false
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c '
+          import json, re, sys
+          d = json.load(sys.stdin)["devices"]
+          runtimes = sorted((k for k in d if ".iOS-" in k), key=lambda k: [int(n) for n in re.findall(r"\d+", k.split(".iOS-")[1])])
+          phones = [x for x in d[runtimes[-1]] if x["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])')
+          echo "Simulator $udid"
+          xcrun simctl boot "$udid" || true
+          xcrun simctl bootstatus "$udid" -b
+          flutter test integration_test/ios_device_test.dart -d "$udid" 2>&1 | tee "$RUNNER_TEMP/devtests.log"
+
+      - name: Test result on the run page
+        if: always() && steps.ipa.outcome == 'success'
+        env:
+          OUTCOME: ${{ steps.devtests.outcome }}
+        run: |
+          {
+            echo
+            case "$OUTCOME" in
+              success) echo "### ✅ اختبارات الآيفون على الـ Simulator: نجحت" ;;
+              skipped) echo "### ⚪ اختبارات الآيفون على الـ Simulator: متشغّلتش (اتقفلت عند التشغيل) — النسخة مش متختبرة" ;;
+              *)
+                echo "### ❌ اختبارات الآيفون على الـ Simulator: فشلت — الـ IPA موجود لكن النسخة **مش ناجحة**، متوزّعهاش قبل ما تتصلّح"
+                if [ -f "$RUNNER_TEMP/devtests.log" ]; then
+                  echo; echo '```'; grep -E '^\s*(Expected|Actual|Which|.*\[E\]|.*Some tests failed)' "$RUNNER_TEMP/devtests.log" | head -40 || true; echo '```'
+                fi ;;
+            esac
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Sign and upload to App Store Connect
         id: upload

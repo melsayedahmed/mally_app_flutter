@@ -9,6 +9,11 @@
 		<string>ar</string>
 		<string>en</string>
 	</array>
+	<!-- Files › On My iPhone › مالي: the files saved with «حفظ» (the app's Documents folder only). -->
+	<key>UIFileSharingEnabled</key>
+	<true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key>
+	<true/>
 	<key>ITSAppUsesNonExemptEncryption</key>
 	<false/>
 	<key>UIBackgroundModes</key>

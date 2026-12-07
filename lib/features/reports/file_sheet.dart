@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -90,7 +91,8 @@ Future<void> showFileReady(BuildContext context, DownloadedFile file, String nam
               const SizedBox(width: 10),
               Expanded(
                 child: SheetButton(
-                  label: sheet.t('حفظ في التنزيلات'),
+                  // The iPhone has no Downloads: it keeps the copy in Files › On My iPhone › مالي.
+                  label: sheet.t(defaultTargetPlatform == TargetPlatform.iOS ? 'حفظ في الملفات' : 'حفظ في التنزيلات'),
                   icon: LucideIcons.download,
                   onTap: () => act(() async {
                     final where = await FileActions.instance.saveToDownloads(name, file.mimeType);

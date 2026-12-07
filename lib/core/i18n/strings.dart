@@ -2037,6 +2037,7 @@ const Map<String, String> _en = {
   'حصتك من آخر قيمة تقديرية للأصول المملوكة': 'Your share of the latest estimated value of owned assets',
   'حفظ الجدول': 'Save the schedule',
   'حفظ في التنزيلات': 'Save to Downloads', // not in en.ts
+  'حفظ في الملفات': 'Save to Files', // the iPhone's label for the same button
   'حوالي {0}': 'About {0}',
   'خصم جديد': 'New deduction',
   'خصم جديد من القبض': 'New payday deduction',

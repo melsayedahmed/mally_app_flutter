@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mally/app/mally_app.dart';
@@ -309,6 +310,24 @@ Future<void> main() async {
     await tester.tap(find.text('حفظ في التنزيلات'));
     await settle(tester);
     expect(files.actions.last, 'save:monthly-report.csv');
+    expect(find.text('حفظ في الملفات'), findsNothing, reason: 'the iPhone label is for the iPhone only');
+  });
+
+  testWidgets('on the iPhone the same button says «حفظ في الملفات» (Save to Files) and saves the same way', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    try {
+      final r = P3Repos();
+      await openMore(tester, r.repos, width: 390);
+      await entry(tester, 'التقارير');
+      await tester.tap(find.text('تصدير CSV / Excel'));
+      await settle(tester);
+      expect(find.text('حفظ في التنزيلات'), findsNothing);
+      await tester.tap(find.text('حفظ في الملفات'));
+      await settle(tester);
+      expect(files.actions, ['stash:monthly-report.csv', 'save:monthly-report.csv']);
+    } finally {
+      debugDefaultTargetPlatformOverride = null;
+    }
   });
 
   testWidgets('annual and financial reports (EN, dark): the chart and a month\'s figures; the cash flow reconciles', (tester) async {

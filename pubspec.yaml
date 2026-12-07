@@ -18,7 +18,11 @@ dependencies:
   # The app's own notification plugin (packages/mally_notify, Java, Android's own API only).
   mally_notify:
     path: packages/mally_notify
-  # The app's own encrypted offline copy (packages/mally_vault, Java, Android Keystore only).
+  # The iPhone side of the app's file actions (packages/mally_files, Swift, Apple's own APIs only;
+  # Android answers the same channel in MainActivity).
+  mally_files:
+    path: packages/mally_files
+  # The app's own encrypted offline copy (packages/mally_vault: Java with the Android Keystore, Swift with the iOS Keychain).
   mally_vault:
     path: packages/mally_vault
   firebase_crashlytics: ^6.1.0
