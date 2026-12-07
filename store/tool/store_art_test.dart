@@ -58,10 +58,17 @@ Future<void> main() async {
     await tester.pumpAndSettle();
   }
 
-  /// One screen of the demo app at 360×720 dp (1080×2160 px).
-  Future<Uint8List> shoot(WidgetTester tester, {required bool english, required Brightness brightness, Future<void> Function()? go}) async {
-    tester.view.physicalSize = const Size(1080, 2160);
-    tester.view.devicePixelRatio = 3;
+  /// One screen of the demo app, by default at 360×720 dp (1080×2160 px).
+  Future<Uint8List> shoot(
+    WidgetTester tester, {
+    required bool english,
+    required Brightness brightness,
+    Future<void> Function()? go,
+    Size size = const Size(1080, 2160),
+    double ratio = 3,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = ratio;
     tester.platformDispatcher.platformBrightnessTestValue = brightness;
     final key = GlobalKey();
     await tester.pumpWidget(RepaintBoundary(key: key, child: MallyApp(repositories: AppRepositories.demo())));
@@ -84,7 +91,7 @@ Future<void> main() async {
     // Let images and entrances finish.
     await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
-    return capture(tester, key, 3);
+    return capture(tester, key, ratio);
   }
 
   Future<void> tab(WidgetTester tester, String label) async {
@@ -162,6 +169,18 @@ Future<void> main() async {
         final screen = await shoot(tester, english: english, brightness: brightness, go: go);
         save('store/graphics/screenshots/$lang/$name.png', await frame(tester, screen: screen, caption: caption, english: english));
       }
+    }
+  });
+
+  // The website's landing page shows this app's home screen in its phone frame, at the guide's phone size
+  // (390×844 dp, 780×1688 px), in dark mode like the desktop picture beside it.
+  testWidgets('website phone picture', (tester) async {
+    await tester.runAsync(() => loadServerEnglish(rootBundle));
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearPlatformBrightnessTestValue);
+    for (final english in [false, true]) {
+      final screen = await shoot(tester, english: english, brightness: Brightness.dark, size: const Size(780, 1688), ratio: 2);
+      save('store/graphics/web/${english ? 'en' : 'ar'}-home.png', screen);
     }
   });
 

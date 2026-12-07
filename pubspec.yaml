@@ -48,6 +48,12 @@ flutter:
     - assets/import_datasets.json
     # Investment label tables (packages/shared/src/investments, strategy-lab).
     - assets/invest_labels.json
+    # The ISO 4217 currency catalog (packages/shared/src/currency/catalog.ts): the account currency picker.
+    - assets/currencies.json
+    # The privacy policy (packages/shared/src/legal/privacy-policy.ts), Arabic and English.
+    - assets/privacy.json
+    # The Investment Intelligence fixed rules (packages/shared/src/investments): the intelligence settings page.
+    - assets/intel_rules.json
 
   # Cairo (SIL OFL 1.1, assets/fonts/OFL.txt) — the web app's only typeface, bundled so it works offline.
   fonts:

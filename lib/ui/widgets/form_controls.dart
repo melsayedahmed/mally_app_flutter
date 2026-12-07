@@ -13,13 +13,16 @@ enum ButtonPhase { idle, loading, success }
 /// The primary action (brand-600, white): 52 dp for the thumb, sinks when
 /// pressed, and morphs between its label, a spinner and a check mark.
 class PrimaryButton extends StatelessWidget {
-  const PrimaryButton({super.key, required this.label, required this.onPressed, this.phase = ButtonPhase.idle, this.icon, this.height = 52});
+  const PrimaryButton({super.key, required this.label, required this.onPressed, this.phase = ButtonPhase.idle, this.icon, this.height = 52, this.danger = false});
 
   final String label;
   final VoidCallback? onPressed;
   final ButtonPhase phase;
   final IconData? icon;
   final double height;
+
+  /// Red: an action that destroys something for good (deleting the account).
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
@@ -54,9 +57,11 @@ class PrimaryButton extends StatelessWidget {
               gradient: LinearGradient(
                 begin: AlignmentDirectional.topStart,
                 end: AlignmentDirectional.bottomEnd,
-                colors: onPressed == null ? [MallyColors.brand600.withValues(alpha: 0.5), MallyColors.brand700.withValues(alpha: 0.5)] : const [MallyColors.brand500, MallyColors.brand700],
+                colors: [
+                  for (final c in danger ? const [MallyColors.rose500, MallyColors.rose700] : const [MallyColors.brand500, MallyColors.brand700]) onPressed == null ? c.withValues(alpha: 0.5) : c,
+                ],
               ),
-              boxShadow: [BoxShadow(color: MallyColors.brand600.withValues(alpha: busy ? 0.18 : 0.32), blurRadius: 20, offset: const Offset(0, 8))],
+              boxShadow: [BoxShadow(color: (danger ? MallyColors.rose500 : MallyColors.brand600).withValues(alpha: busy ? 0.18 : 0.32), blurRadius: 20, offset: const Offset(0, 8))],
             ),
             alignment: Alignment.center,
             child: AnimatedSwitcher(

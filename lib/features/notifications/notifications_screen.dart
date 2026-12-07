@@ -4,6 +4,7 @@ import 'package:mally_notify/mally_notify.dart';
 
 import '../../app/mally_app.dart';
 import '../../app/navigation.dart';
+import '../../core/api/api_client.dart' show ApiException;
 import '../../core/i18n/strings.dart';
 import '../../core/push/app_push.dart';
 import '../../core/motion/motion.dart';
@@ -448,6 +449,8 @@ class _PhonePushCardState extends State<PhonePushCard> {
     try {
       await AppPush.sendTest(api);
       if (mounted) showDone(context, context.t('تم الإرسال — هيظهر الإشعار على الموبايل خلال ثوانٍ.'));
+    } on ApiException catch (e) {
+      if (mounted) showProblem(context, '${context.t('تعذر إرسال الإشعار التجريبي')}: ${context.t(e.message)}');
     } catch (_) {
       if (mounted) showProblem(context, context.t('تعذر إرسال الإشعار التجريبي'));
     } finally {

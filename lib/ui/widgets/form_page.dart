@@ -14,7 +14,7 @@ import 'glass.dart';
 /// the fields scrolling, the save button pinned above the keyboard — in
 /// reach of the thumb. Back with unsaved changes asks first ([dirty]).
 class FormPage extends StatelessWidget {
-  const FormPage({super.key, required this.title, required this.children, required this.saveLabel, required this.onSave, this.phase = ButtonPhase.idle, this.dirty = false, this.formError, this.actions = const [], this.header});
+  const FormPage({super.key, required this.title, required this.children, required this.saveLabel, required this.onSave, this.phase = ButtonPhase.idle, this.dirty = false, this.formError, this.actions = const [], this.header, this.danger = false});
 
   final String title;
   final List<Widget> children;
@@ -29,6 +29,9 @@ class FormPage extends StatelessWidget {
 
   /// Under the title bar, not scrolling (e.g. a kind switch).
   final Widget? header;
+
+  /// The save button is red (a destructive action, e.g. deleting the account).
+  final bool danger;
 
   Future<bool> _confirmLeave(BuildContext context) async {
     final leave = await showDialog<bool>(
@@ -102,7 +105,7 @@ class FormPage extends StatelessWidget {
                         curve: Motion.easeOutSoft,
                         child: formError == null ? const SizedBox(width: double.infinity) : Padding(padding: const EdgeInsets.only(bottom: 10), child: FormAlert(message: formError!)),
                       ),
-                      PrimaryButton(label: saveLabel, phase: phase, onPressed: onSave),
+                      PrimaryButton(label: saveLabel, phase: phase, onPressed: onSave, danger: danger),
                     ],
                   ),
                 ),

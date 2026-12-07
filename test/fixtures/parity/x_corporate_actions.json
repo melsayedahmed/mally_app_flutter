@@ -1,0 +1,42 @@
+{
+ "rows": [
+  {
+   "key": "dt202",
+   "kind": "cash_dividend",
+   "id": 202,
+   "portfolioId": 67,
+   "portfolioName": "محفظة ثاندر",
+   "assetId": 133,
+   "assetName": "البنك التجاري الدولي",
+   "symbol": "COMI",
+   "state": "paid",
+   "group": "completed",
+   "date": "2026-12-01",
+   "terms": "مسجل كعملية توزيع",
+   "impact": "صافي 60.00 ج.م",
+   "cashImpact": "60.00",
+   "verification": null
+  }
+ ],
+ "portfolios": [
+  {
+   "id": 67,
+   "name": "محفظة ثاندر",
+   "archived": false
+  }
+ ],
+ "assets": [
+  {
+   "id": 133,
+   "portfolioId": 67,
+   "name": "البنك التجاري الدولي",
+   "symbol": "COMI"
+  },
+  {
+   "id": 134,
+   "portfolioId": 67,
+   "name": "طلعت مصطفى",
+   "symbol": "TMGH"
+  }
+ ]
+}

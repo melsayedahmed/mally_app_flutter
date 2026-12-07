@@ -20,6 +20,31 @@ flutter test store/tool/store_art_test.dart
 python -c "from PIL import Image; import glob; [Image.open(f).convert('RGB').save(f) for f in glob.glob('store/graphics/**/*.png', recursive=True) if not f.endswith('icon-512.png')]"
 ```
 
+## The user guide's screenshots (assets/guide)
+
+The guide (More → دليل الاستخدام) shows each topic on this app's own screens, in dark mode, on the web guide's invented
+demo accounts (never real data):
+
+1. From the main repo: `npx tsx "<app>/store/tool/guide_stack.mts" <data.json> <stop-file>` — the web guide
+   capture's throwaway stack (its own temporary database, no keys) seeded with the demo accounts; it prints `READY`
+   and runs until `<stop-file>` exists.
+2. `GUIDE_DATA=<data.json> GUIDE_OUT=<dir> flutter test store/tool/guide_shots_test.dart` (`GUIDE_ONLY=id,id` for a
+   few topics). It saves `<dir>/{ar,en}/<topic>.png` and `report.txt`.
+3. Convert to JPEG (780×1688, quality 82) into `assets/guide/{ar,en}/<topic>.jpg`, and the same files into the
+   main repo's `apps/web/public/guide/shots/{ar,en}/mobile/<topic>.jpg` (the website's guide and landing page show
+   these phone pictures too), updating each one's `bytes` in `apps/web/src/features/guide/screenshots.json`.
+
+Every topic has its screen in the app (the last web-only pages are in `lib/features/extras`), so every phone picture
+in the app's guide and on the website comes from the app.
+
+## The website's landing page
+
+- Its hero phone shows this app's home screen on the demo data:
+  `flutter test store/tool/store_art_test.dart --name=website.phone` → `store/graphics/web/{ar,en}-home.png`, saved as
+  WebP to the main repo's `apps/web/public/landing/app/{ar,en}-phone.webp`.
+- Its «تطبيق مالي للموبايل» section uses three of the Play screenshots (`01-home`, `04-cards`, `06-dark`), resized to
+  540×960 WebP as `apps/web/public/landing/app/{ar,en}-{home,cards,dark}.webp`.
+
 ## Automatic releases (GitHub Actions)
 
 Every push to `main` runs `.github/workflows/android-release.yml`: `flutter analyze`, the tests, then a signed

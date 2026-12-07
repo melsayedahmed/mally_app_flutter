@@ -1,0 +1,16 @@
+{
+ "inAppCertificates": true,
+ "inAppFinancial": true,
+ "inAppGeneral": true,
+ "inAppProgress": true,
+ "inAppBudget": true,
+ "emailSecurity": true,
+ "emailCertificates": false,
+ "emailSummaries": false,
+ "pushEnabled": false,
+ "channels": {
+  "inApp": true,
+  "email": true,
+  "push": false
+ }
+}

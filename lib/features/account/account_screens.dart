@@ -54,7 +54,7 @@ class AccountScreen extends StatelessWidget {
             NavRow(icon: LucideIcons.monitorSmartphone, label: context.t('الأجهزة المسجّلة'), hint: context.t('كل جهاز دخلت منه إلى حسابك ولم تسجّل خروجه'), onTap: () => pushPage(context, const SessionsScreen())),
           ]),
           MenuSection(title: context.t('منطقة الخطر'), rows: [
-            NavRow(icon: LucideIcons.trash2, label: context.t('حذف الحساب نهائياً'), hint: context.t('حذف نهائي للحساب وكل بياناته المالية — لا يمكن التراجع عنه'), onTap: () => openForm(context, const DeleteAccountScreen())),
+            NavRow(icon: LucideIcons.trash2, label: context.t('حذف الحساب نهائياً'), hint: context.t('حذف نهائي للحساب وكل بياناته المالية — لا يمكن التراجع عنه'), danger: true, onTap: () => openForm(context, const DeleteAccountScreen())),
           ]),
           MenuSection(title: context.t('الاشتراك'), rows: [
             NavRow(icon: LucideIcons.crown, label: context.t('الاشتراك والخطة'), hint: context.t('خطتك وحدودها وطلبات الاشتراك'), onTap: () => pushPage(context, const PlanScreen())),
@@ -344,6 +344,7 @@ class _DeleteAccountScreenState extends State<DeleteAccountScreen> with FormStat
   Widget build(BuildContext context) => FormPage(
     title: context.t('حذف الحساب نهائياً'),
     saveLabel: context.t('حذف حسابي نهائياً'),
+    danger: true,
     phase: phase,
     dirty: dirty,
     formError: formError == null ? null : context.t(formError!),

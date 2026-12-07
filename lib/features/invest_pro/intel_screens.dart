@@ -1,6 +1,9 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../extras/clouds_screens.dart';
+import '../extras/corporate_actions_screens.dart';
+import '../extras/intelligence_settings_screen.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
@@ -66,7 +69,8 @@ class IntelligenceHubScreen extends StatelessWidget {
                 child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                   Text(pf.text('name'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textStrong)),
                   Text(context.t('القيمة {0} · النقدية {1} · {2} سهم', [moneyLabel(context, _m(pf, 'value')), moneyLabel(context, _m(pf, 'cash')), pf.intOr('openHoldings')]), style: TextStyle(fontSize: 12, color: p.textMuted)),
-                  for (final f in pf.list('findings')) Text('• ${context.t(f.text('message', f.text('code')))}', style: TextStyle(fontSize: 12, color: p.warning)),
+                  // The server's sentence (`text`, already in the account's language; shared intelligence.ts), never the bare code.
+                  for (final f in pf.list('findings')) Text('• ${context.t(f.text('text', f.text('message', f.text('code'))))}', style: TextStyle(fontSize: 12, color: p.warning)),
                   const SizedBox(height: 8),
                   Wrap(spacing: 8, runSpacing: 6, children: [
                     OutlinedButton.icon(onPressed: () => pushPage(context, RiskScreen(portfolioId: pf.intOr('portfolioId'), name: pf.text('name'))), icon: const Icon(LucideIcons.shieldAlert, size: 16), label: Text(context.t('المخاطر'))),
@@ -85,12 +89,15 @@ class IntelligenceHubScreen extends StatelessWidget {
               NavRow(icon: LucideIcons.chartBar, label: context.t('بيانات السوق'), hint: context.t('المؤشرات وحالة الأسعار'), onTap: () => pushPage(context, const MarketDataScreen())),
               NavRow(icon: LucideIcons.calendarDays, label: context.t('تقويم السوق'), hint: context.t('الجمعيات العمومية والتوزيعات والإفصاحات'), onTap: () => pushPage(context, const MarketCalendarScreen())),
               NavRow(icon: LucideIcons.flaskConical, label: context.t('معمل الاستراتيجيات'), hint: context.t('اختبار استراتيجية على أسعار سابقة'), onTap: () => pushPage(context, const StrategyLabScreen())),
+              NavRow(icon: LucideIcons.slidersHorizontal, label: context.t('إعدادات الذكاء'), hint: context.t('مصدر الأسعار والمؤشرات وحدود التركّز'), onTap: () => pushPage(context, const IntelligenceSettingsScreen())),
             ]),
             MenuSection(title: context.t('التقارير والاكتتابات'), rows: [
               NavRow(icon: LucideIcons.fileChartColumn, label: context.t('تقارير الاستثمار'), hint: context.t('التقرير السنوي والضرائب والتكاليف'), onTap: () => pushPage(context, const AnnualReportScreen())),
               NavRow(icon: LucideIcons.badgePercent, label: context.t('الاكتتابات'), hint: context.t('الطروحات وطلباتك والتخصيص'), onTap: () => pushPage(context, const OfferingsScreen())),
               NavRow(icon: LucideIcons.ticket, label: context.t('حقوق الاكتتاب'), hint: context.t('الحقوق المستحقة والمباعة والمتبقية'), onTap: () => pushPage(context, const RightsScreen())),
               NavRow(icon: LucideIcons.award, label: context.t('مكافآت الاستثمار'), hint: context.t('المهام والتحديات والإنجازات'), onTap: () => pushPage(context, const InvestRewardsScreen())),
+              NavRow(icon: LucideIcons.split, label: context.t('الإجراءات المؤسسية'), hint: context.t('أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات'), onTap: () => pushPage(context, const CorporateActionsScreen())),
+              NavRow(icon: LucideIcons.cloud, label: context.t('سحابات الادخار'), hint: context.t('أرصدة باسم تنمو بعائد سنوي تحدده'), onTap: () => pushPage(context, const CloudsScreen())),
             ]),
             FootNote(context.t('التحليلات مبنية على بياناتك والأسعار المسجلة فقط — ليست توصية بالشراء أو البيع ولا وعداً بعائد.')),
           ]);

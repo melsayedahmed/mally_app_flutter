@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../extras/freelance_payments.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
@@ -28,14 +29,17 @@ Tone _projectTone(String s) => switch (s) { 'completed' => Tone.good, 'active' =
 /// overdue, what was collected (to a wallet = income; without a wallet = only
 /// recorded), deadlines and recent activity — then projects and clients.
 class FreelanceScreen extends StatefulWidget {
-  const FreelanceScreen({super.key});
+  const FreelanceScreen({super.key, this.initialTab = 0});
+
+  /// 0 overview, 1 projects, 2 clients, 3 payments.
+  final int initialTab;
 
   @override
   State<FreelanceScreen> createState() => _FreelanceScreenState();
 }
 
 class _FreelanceScreenState extends State<FreelanceScreen> {
-  int _tab = 0;
+  late int _tab = widget.initialTab;
 
   @override
   Widget build(BuildContext context) {
@@ -54,13 +58,18 @@ class _FreelanceScreenState extends State<FreelanceScreen> {
       body: Column(children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
-          child: Segmented<int>(options: [(0, context.t('نظرة عامة')), (1, context.t('المشاريع')), (2, context.t('العملاء'))], value: _tab, onChanged: (v) => setState(() => _tab = v)),
+          child: Segmented<int>(
+            options: [(0, context.t('نظرة عامة')), (1, context.t('المشاريع')), (2, context.t('العملاء')), (3, context.t('الدفعات'))],
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+          ),
         ),
         Expanded(
           child: switch (_tab) {
             0 => ServerView<FreelanceOverview>(load: repo.overview, builder: (context, o, _) => _Overview(o: o)),
             1 => ServerView<List<FreelanceProject>>(load: repo.projects, builder: (context, list, _) => _ProjectsList(projects: list)),
-            _ => ServerView<List<FreelanceClient>>(load: repo.clients, builder: (context, list, _) => _ClientsList(clients: list)),
+            2 => ServerView<List<FreelanceClient>>(load: repo.clients, builder: (context, list, _) => _ClientsList(clients: list)),
+            _ => const FreelancePaymentsView(),
           },
         ),
       ]),

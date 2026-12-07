@@ -519,8 +519,9 @@ class GuideTopicScreen extends StatelessWidget {
   }
 }
 
-/// The topic's screenshot (the web guide's phone capture, bundled: assets/guide/{ar,en}/ID.jpg)
-/// in a phone frame, in the reader's language; tap to see it full screen and zoom.
+/// The topic's screenshot (bundled: assets/guide/{ar,en}/ID.jpg) in a phone frame, in the reader's language;
+/// tap to see it full screen and zoom. Taken from this app on the web guide's demo accounts
+/// (store/tool/guide_shots_test.dart); the few pages the app has no screen for keep the web's phone capture.
 class GuideShot extends StatelessWidget {
   const GuideShot({super.key, required this.topicId, required this.alt});
 

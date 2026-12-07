@@ -29,6 +29,8 @@ const Map<String, String> _en = {
   'إرسال إشعار تجريبي': 'Send a test notification', // not in en.ts
   'تم الإرسال — هيظهر الإشعار على الموبايل خلال ثوانٍ.': 'Sent — the notification will appear on the phone in a few seconds.', // not in en.ts
   'تعذر إرسال الإشعار التجريبي': 'Couldn\'t send the test notification', // not in en.ts
+  'تعذر الحصول على رمز الإشعارات من الموبايل. تأكد من خدمات Google Play والاتصال بالإنترنت.': 'Couldn\'t get a notification token from the phone. Check Google Play services and the internet connection.', // not in en.ts
+  'تجربة Pro': 'Pro trial', // not in en.ts
   'استخدم الأسهم لتحريك المحفظة، ثم احفظ الترتيب.': 'Use the arrows to move a wallet, then save the order.', // not in en.ts
   'اكتب اللون بصيغة #RRGGBB': 'Write the colour as #RRGGBB', // not in en.ts
   'تم حفظ الترتيب': 'Order saved', // not in en.ts
@@ -3158,6 +3160,24 @@ const Map<String, String> _en = {
   'المظهر': 'Theme',
   'داكن': 'Dark',
   'فاتح': 'Light',
+  'تبقى في السجل مع السبب ولا تُحتسب.': 'It stays in the history with the reason and no longer counts.', // web-only pages in the app
+  'أسعار تُدخلها بنفسك لتحويلاتك بين عملتين': 'Rates you enter for transfers between two currencies', // web-only pages in the app
+  'تغيير عملة الحساب': 'Change the account currency', // web-only pages in the app
+  'سعر غير صالح': 'Invalid rate', // web-only pages in the app
+  'تقرير الذهب': 'Gold report', // web-only pages in the app
+  'تصنيفاتك ومصادر دخلك': 'Your categories and income sources', // web-only pages in the app
+  'العنصر المستخدم في عمليات يُؤرشف بدل حذفه، فيبقى تاريخك صحيحاً. الموقوف يظهر في التقارير ولا يُختار لعمليات جديدة.': 'An item used by entries is archived instead of deleted, so your history stays right. A paused item still shows in reports but can’t be chosen for new entries.', // web-only pages in the app
+  'متوقع {0}': 'Expected {0}', // web-only pages in the app
+  'تمت إضافة التصنيف': 'Category added', // web-only pages in the app
+  'تمت إضافة مصدر الدخل': 'Income source added', // web-only pages in the app
+  'مثال: مرتب الشركة، عمل حر': 'e.g. Company salary, freelance', // web-only pages in the app
+  'التصنيفات والميزانيات ومصادر الدخل': 'Categories, budgets and income sources', // web-only pages in the app
+  'وسوم ملوّنة لتنظيم الدخل والمصروفات': 'Coloured tags to organise income and expenses', // web-only pages in the app
+  'لغة الواجهة وعملة الحساب': 'Interface language and account currency', // web-only pages in the app
+  'Claude و ChatGPT و Cursor و VS Code': 'Claude, ChatGPT, Cursor and VS Code', // web-only pages in the app
+  'أرصدة باسم تنمو بعائد سنوي تحدده': 'Named balances growing at an annual return you set', // web-only pages in the app
+  'أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات': 'Bonus shares, splits, rights issues and spin-offs', // web-only pages in the app
+  'مصدر الأسعار والمؤشرات وحدود التركّز': 'Price source, indicators and concentration limits', // web-only pages in the app
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

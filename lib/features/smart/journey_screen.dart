@@ -12,6 +12,7 @@ import '../../data/wallets/wallets_repository.dart' show WriteFailure;
 import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/form_controls.dart';
 import '../../ui/widgets/glass.dart';
+import '../../ui/widgets/member_photo.dart';
 import '../parity/parity_kit.dart';
 import '../planning/common.dart';
 import '../wealth/kit.dart';
@@ -693,12 +694,17 @@ class _LeaderboardState extends State<_Leaderboard> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
       child: Row(children: [
         SizedBox(width: 32, child: Text(rank >= 1 && rank <= 3 ? _medals[rank - 1] : '#$rank', textAlign: TextAlign.center, style: TextStyle(fontWeight: FontWeight.w900, color: p.textMuted))),
-        CircleAvatar(
-          radius: 16,
-          backgroundColor: e.flag('anonymous') ? p.neutralSoft : p.brandSoft,
-          child: e.flag('anonymous') || name.isEmpty
-              ? Icon(LucideIcons.userRound, size: 14, color: p.textFaint)
-              : Text(name.characters.first, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.brandText)),
+        // The member's photo (web: MemberPhoto by avatarKey), else the initial or a person.
+        MemberPhoto(
+          path: MemberPhoto.member(e.str('avatarKey')),
+          size: 32,
+          fallback: CircleAvatar(
+            radius: 16,
+            backgroundColor: e.flag('anonymous') ? p.neutralSoft : p.brandSoft,
+            child: e.flag('anonymous') || name.isEmpty
+                ? Icon(LucideIcons.userRound, size: 14, color: p.textFaint)
+                : Text(name.characters.first, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.brandText)),
+          ),
         ),
         const SizedBox(width: 10),
         Expanded(

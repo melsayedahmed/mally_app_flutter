@@ -20,6 +20,7 @@ import '../data/transactions/transaction_models.dart';
 import 'navigation.dart';
 import 'repositories.dart';
 import '../ui/widgets/feedback.dart';
+import '../ui/widgets/member_photo.dart';
 import 'mally_app.dart';
 
 /// The signed-in app: the bottom bar, the centre «+», and the four tabs
@@ -36,7 +37,7 @@ class AppShell extends StatefulWidget {
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> {
+class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   final _period = SelectedPeriod();
   final _unread = ValueNotifier<int>(0);
   MobileTab _tab = MobileTab.home;
@@ -46,12 +47,21 @@ class _AppShellState extends State<AppShell> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    MemberPhoto.forgetAll(); // a new session: no photo of a previous account stays in memory
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshUnread();
       _repos.changes.addListener(_refreshUnread);
       final api = _repos.api;
       if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice);
     });
+  }
+
+  /// Back in the foreground: a phone whose registration for notifications failed tries again.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final api = _repos.api;
+    if (state == AppLifecycleState.resumed && api != null) AppPush.retryIfNeeded(api);
   }
 
   /// A context inside [ShellNavigation] (links open from there).
@@ -77,6 +87,7 @@ class _AppShellState extends State<AppShell> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _repos.changes.removeListener(_refreshUnread);
     _period.dispose();
     _unread.dispose();

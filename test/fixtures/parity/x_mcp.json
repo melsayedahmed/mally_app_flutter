@@ -1,0 +1,5 @@
+{
+ "pro": false,
+ "endpoint": "http://localhost:5173/api/mcp",
+ "connections": []
+}

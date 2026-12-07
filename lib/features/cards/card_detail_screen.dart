@@ -16,7 +16,8 @@ import '../installments/plan_form_screen.dart';
 import 'card_forms.dart';
 import 'cards_screen.dart' show CardTile;
 
-const _obligationKinds = {'statement': 'كشف حساب', 'unbilled': 'مشتريات لم تُفوتر', 'installment': 'قسط', 'initial': 'رصيد افتتاحي'};
+/// The web's names (CreditCardDetailPage) for what the server lists; anything else is purchases.
+const _obligationKinds = {'statement': 'كشف حساب', 'unbilled': 'مشتريات لم تُفوتر', 'installment': 'قسط', 'scheduled': 'قسط مستقبلي', 'opening': 'الرصيد السابق', 'initial': 'رصيد افتتاحي', 'purchase': 'مشتريات'};
 
 /// One credit card (web CreditCardDetailPage on a phone): what is owed, the
 /// limit and what is still available, the dues; record a purchase or a
@@ -258,7 +259,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
         for (final o in c.obligations)
           _row(
             context,
-            title: context.t(_obligationKinds[o.kind] ?? o.kind),
+            title: context.t(_obligationKinds[o.kind] ?? 'مشتريات'),
             subtitle: '${context.longDate(o.dueDate)} · ${o.daysUntil < 0 ? context.t('متأخر') : context.t('بعد {0} يوم', [o.daysUntil])}',
             subtitleColor: o.daysUntil < 0 ? p.expense : null,
             trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

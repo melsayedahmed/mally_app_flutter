@@ -1,0 +1,72 @@
+[
+ {
+  "id": 567,
+  "name": "مرتب",
+  "type": "salary",
+  "expectedMonthlyAmount": null,
+  "isSystem": false,
+  "notes": null,
+  "createdAt": "2026-12-05T17:03:54.044Z",
+  "updatedAt": "2026-12-05T17:03:54.044Z",
+  "status": "active",
+  "userId": 465,
+  "importBatchId": null,
+  "usageCount": 1
+ },
+ {
+  "id": 569,
+  "name": "فريلانس",
+  "type": "freelance",
+  "expectedMonthlyAmount": null,
+  "isSystem": false,
+  "notes": null,
+  "createdAt": "2026-12-05T17:03:54.044Z",
+  "updatedAt": "2026-12-05T17:03:54.044Z",
+  "status": "active",
+  "userId": 465,
+  "importBatchId": null,
+  "usageCount": 0
+ },
+ {
+  "id": 570,
+  "name": "من الأهل",
+  "type": "family",
+  "expectedMonthlyAmount": null,
+  "isSystem": false,
+  "notes": null,
+  "createdAt": "2026-12-05T17:03:54.044Z",
+  "updatedAt": "2026-12-05T17:03:54.044Z",
+  "status": "active",
+  "userId": 465,
+  "importBatchId": null,
+  "usageCount": 0
+ },
+ {
+  "id": 571,
+  "name": "أخرى",
+  "type": "other",
+  "expectedMonthlyAmount": null,
+  "isSystem": false,
+  "notes": null,
+  "createdAt": "2026-12-05T17:03:54.044Z",
+  "updatedAt": "2026-12-05T17:03:54.044Z",
+  "status": "active",
+  "userId": 465,
+  "importBatchId": null,
+  "usageCount": 0
+ },
+ {
+  "id": 568,
+  "name": "عائد شهادات",
+  "type": "investment",
+  "expectedMonthlyAmount": null,
+  "isSystem": true,
+  "notes": null,
+  "createdAt": "2026-12-05T17:03:54.044Z",
+  "updatedAt": "2026-12-05T17:03:54.044Z",
+  "status": "active",
+  "userId": 465,
+  "importBatchId": null,
+  "usageCount": 0
+ }
+]

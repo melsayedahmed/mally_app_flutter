@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Mally's brand green (the web logo, apps/web/public/favicon.svg). -->
+    <color name="ic_launcher_background">#0A8168</color>
+    <color name="splash_background">#0A8168</color>
+</resources>

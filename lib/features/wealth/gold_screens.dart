@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../extras/gold_report_screen.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
@@ -42,6 +43,7 @@ class _GoldScreenState extends State<GoldScreen> {
       title: context.t('الذهب والفضة'),
       actions: [
         IconButton(tooltip: context.t('حاسبة الذهب'), icon: const Icon(LucideIcons.calculator), onPressed: () => pushPage(context, const GoldCalculatorScreen())),
+        IconButton(tooltip: context.t('تقرير الذهب'), icon: const Icon(LucideIcons.chartColumn), onPressed: () => pushPage(context, GoldReportScreen(metal: _metal))),
         IconButton(tooltip: context.t('شراء'), icon: const Icon(LucideIcons.plus), onPressed: () => openForm(context, GoldBuyFormScreen(metal: _metal))),
       ],
       bottom: PreferredSize(

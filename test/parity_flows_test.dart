@@ -126,6 +126,19 @@ Future<void> main() async {
     expect(sent.$3, {'currentPassword': 'OldPass2026', 'password': 'NewPass2026x', 'confirmPassword': 'NewPass2026x'});
   });
 
+  testWidgets('More: the account card shows the name and the plan, and opens the profile', (tester) async {
+    final f = ParityTestRepos();
+    f.api.routes['GET /account'] = (_, _) => {...parityFixture('account') as Map<String, dynamic>, 'displayName': 'سارة'};
+    f.api.routes['GET /billing'] = (_, _) => {...parityFixture('billing') as Map<String, dynamic>, 'plan': 'pro', 'onTrial': true};
+    await openMore(tester, f.repos);
+    expect(find.text('سارة'), findsOneWidget);
+    expect(find.text('تجربة Pro'), findsOneWidget);
+    await tester.tap(find.text('سارة'));
+    await settle(tester);
+    expect(find.text('الحساب والأمان'), findsWidgets);
+    expect(find.text('بيانات الحساب'), findsOneWidget, reason: 'the profile (الحساب والأمان) is open');
+  });
+
   testWidgets('deleting the account: the password and the typed word first, a last confirmation, then sign-in with a notice', (tester) async {
     final f = ParityTestRepos();
     await openMore(tester, f.repos);
@@ -134,6 +147,7 @@ Future<void> main() async {
     await tester.tap(find.text('حذف الحساب نهائياً'));
     await settle(tester);
     expect(find.textContaining('ننصحك بتصدير نسخة من بياناتك أولاً'), findsOneWidget);
+    expect(tester.widget<PrimaryButton>(find.byType(PrimaryButton).last).danger, isTrue, reason: 'the delete button is red');
     final fields = find.byType(TextField);
     await tester.enterText(fields.at(0), 'MyPass2026');
     await tester.enterText(fields.at(1), 'حذف');

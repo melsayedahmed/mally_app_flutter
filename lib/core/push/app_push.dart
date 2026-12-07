@@ -40,6 +40,10 @@ class AppPush {
   static const _lastShownKey = 'mally.push.lastShown';
 
   static String? _token;
+
+  /// Whether this phone is registered with the API for the signed-in account (false until it is, or
+  /// after a failed attempt — e.g. signed in while the server did not take phones yet).
+  static bool _registered = false;
   static StreamSubscription<String>? _refresh;
   static StreamSubscription<RemoteMessage>? _foreground;
 
@@ -74,7 +78,7 @@ class AppPush {
       if (token == null) return;
       // Only what arrives from now on: notices already unread when the phone registers are in the app's bell.
       if (await _storage.read(key: _lastShownKey) == null) await _storage.write(key: _lastShownKey, value: '${await _newestUnreadId(api)}');
-      await _register(api, token);
+      await _register(api, token).catchError((Object e) => debugPrint('AppPush: not registered yet ($e)'));
       await _refresh?.cancel();
       // ignore: deprecated_member_use
       _refresh = messaging.onTokenRefresh.listen((t) => _register(api, t).catchError((_) {}));
@@ -92,7 +96,30 @@ class AppPush {
 
   static Future<void> _register(ApiClient api, String token) async {
     _token = token;
+    _registered = false;
     await api.post('/push/mobile', {'token': token, 'platform': 'android'});
+    _registered = true;
+  }
+
+  /// Registers this phone again (the same token is kept by the server): when the app returns to the
+  /// foreground after a failed registration, and before a test. Throws the API's error.
+  static Future<void> register(ApiClient api) async {
+    if (!available) return;
+    await _initFirebase();
+    // ignore: deprecated_member_use
+    final token = await FirebaseMessaging.instance.getToken();
+    if (token == null) throw const ApiException(status: 0, code: 'NO_TOKEN', message: 'تعذر الحصول على رمز الإشعارات من الموبايل. تأكد من خدمات Google Play والاتصال بالإنترنت.');
+    await _register(api, token);
+  }
+
+  /// Back in the foreground: retries a registration that failed (quietly).
+  static Future<void> retryIfNeeded(ApiClient api) async {
+    if (!available || _registered) return;
+    try {
+      await register(api);
+    } catch (e) {
+      debugPrint('AppPush: still not registered ($e)');
+    }
   }
 
   /// Signing out: this phone stops receiving this account's notices, and the shown ones go.
@@ -100,6 +127,7 @@ class AppPush {
     await _refresh?.cancel();
     await _foreground?.cancel();
     _refresh = _foreground = null;
+    _registered = false;
     if (!available) return;
     MallyNotify.onOpened(null);
     try {
@@ -115,8 +143,12 @@ class AppPush {
     } catch (_) {}
   }
 
-  /// Asks the phone to send a test wake to itself (through the server).
-  static Future<void> sendTest(ApiClient api) => api.post('/push/mobile/test');
+  /// Asks the phone to send a test wake to itself (through the server), registering it first so the
+  /// test reaches this phone even if its first registration failed.
+  static Future<void> sendTest(ApiClient api) async {
+    await register(api);
+    await api.post('/push/mobile/test');
+  }
 
   static Future<int> _newestUnreadId(ApiClient api) async {
     final j = await api.get('/notifications', query: {'status': 'unread', 'limit': 1}) as Json;

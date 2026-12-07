@@ -7,12 +7,16 @@ import '../../app/routes.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
+import '../../data/account/account_repository.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../ui/motion/entrance.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/shell/bottom_nav.dart';
 import '../../ui/widgets/feedback.dart';
 import '../../ui/widgets/glass.dart';
+import '../../ui/widgets/member_photo.dart';
+import '../../ui/widgets/surfaces.dart' show DirectionalIcon;
+import '../account/account_screens.dart' show AccountScreen;
 import '../notifications/notifications_screen.dart';
 
 /// An entry of «المزيد»: a module of the app.
@@ -49,6 +53,9 @@ final List<MoreEntry> toolEntries = [];
 
 /// Account & security and the plan (shown above «تسجيل الخروج»).
 final List<MoreEntry> accountEntries = [];
+
+/// Settings pages (categories, tags, language and currency, exchange rates, AI clients, privacy), under «الإعدادات».
+final List<MoreEntry> settingsEntries = [];
 
 /// «المزيد» (web MoreMenu): search everything, the account, the modules that
 /// don't have a tab, the app's settings, and signing out.
@@ -111,28 +118,7 @@ class MoreScreen extends StatelessWidget {
               ),
               if (s != null) ...[
                 const SizedBox(height: 14),
-                Entrance(
-                  index: 1,
-                  child: GlassSurface(
-                    padding: const EdgeInsets.all(14),
-                    child: Row(children: [
-                      Container(
-                        width: 46,
-                        height: 46,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(color: p.brandSoft, shape: BoxShape.circle),
-                        child: Text(s.greetingName.characters.first.toUpperCase(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.brandText)),
-                      ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          Text(s.displayName ?? s.fullName ?? s.greetingName, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: p.textStrong)),
-                          Text(s.email, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: p.textMuted)),
-                        ]),
-                      ),
-                    ]),
-                  ),
-                ),
+                Entrance(index: 1, child: _ProfileCard(session: s)),
               ],
               if (dailyEntries.isNotEmpty)
                 Entrance(
@@ -174,6 +160,7 @@ class MoreScreen extends StatelessWidget {
                 child: section('الإعدادات', [
                   _Row(icon: LucideIcons.bell, label: context.t('الإشعارات'), onTap: shell?.openNotifications ?? () {}),
                   _Row(icon: LucideIcons.bellRing, label: context.t('إعدادات الإشعارات'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()))),
+                  for (final e in settingsEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
                   _Row(icon: LucideIcons.languages, label: context.isEnglish ? 'العربية' : 'English', hint: context.t('لغة التطبيق'), onTap: settings.toggleLanguage),
                   _Row(
                     icon: p.isDark ? LucideIcons.sun : LucideIcons.moon,
@@ -234,6 +221,86 @@ class _Row extends StatelessWidget {
             if (!danger) Icon(Directionality.of(context) == TextDirection.rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 18, color: p.textFaint),
           ]),
         ),
+      ),
+    );
+  }
+}
+
+/// The account at the top of «المزيد»: photo, name, email and plan (free or Pro), as the
+/// server has them now; a tap opens «الحساب والأمان» (the profile), and coming back shows any change.
+class _ProfileCard extends StatefulWidget {
+  const _ProfileCard({required this.session});
+
+  final AuthSession session;
+
+  @override
+  State<_ProfileCard> createState() => _ProfileCardState();
+}
+
+class _ProfileCardState extends State<_ProfileCard> {
+  AccountProfile? _profile;
+  BillingOverview? _billing;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _load());
+  }
+
+  Future<void> _load() async {
+    final account = Repos.of(context).parity.account;
+    // Each on its own (the demo has neither: the session's name only): a plan that fails to load still leaves the photo, and the other way round.
+    account.profile().then((v) => mounted ? setState(() => _profile = v) : null, onError: (_) {});
+    account.billing().then((v) => mounted ? setState(() => _billing = v) : null, onError: (_) {});
+  }
+
+  Future<void> _open() async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AccountScreen()));
+    if (mounted) await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final s = widget.session;
+    final a = _profile;
+    final b = _billing;
+    final name = a?.displayName ?? a?.fullName ?? s.displayName ?? s.fullName ?? s.greetingName;
+    final initial = Container(
+      alignment: Alignment.center,
+      color: p.brandSoft,
+      child: Text(name.characters.first.toUpperCase(), style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: p.brandText)),
+    );
+    final (planLabel, pro) = b == null ? (null, false) : (b.onTrial ? 'تجربة Pro' : (b.isPro ? 'Pro' : 'مجاني'), b.isPro);
+    return Pressable(
+      onTap: _open,
+      scale: 0.985,
+      semanticLabel: context.t('الحساب والأمان'),
+      child: GlassSurface(
+        padding: const EdgeInsets.all(14),
+        child: Row(children: [
+          MemberPhoto(path: MemberPhoto.own(a?.avatarVersion), size: 46, fallback: initial),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: p.textStrong)),
+              Text(a?.email ?? s.email, maxLines: 1, overflow: TextOverflow.ellipsis, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 12.5, color: p.textMuted)),
+              if (planLabel != null) ...[
+                const SizedBox(height: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(color: pro ? p.warningSoft : p.neutralSoft, borderRadius: BorderRadius.circular(999)),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(pro ? LucideIcons.crown : LucideIcons.user, size: 12.5, color: pro ? p.warning : p.textMuted),
+                    const SizedBox(width: 4),
+                    Text(context.t(planLabel), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pro ? p.warning : p.textMuted)),
+                  ]),
+                ),
+              ],
+            ]),
+          ),
+          DirectionalIcon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
+        ]),
       ),
     );
   }

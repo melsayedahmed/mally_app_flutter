@@ -1,0 +1,108 @@
+{
+ "filters": {
+  "from": null,
+  "to": null,
+  "type": "all",
+  "karat": null,
+  "wallet": "all",
+  "granularity": "month"
+ },
+ "rows": [
+  {
+   "kind": "sell",
+   "id": 135,
+   "date": "2026-12-01",
+   "karat": 21,
+   "weightGrams": "2.000",
+   "unitPrice": "4100.00",
+   "fees": "50.00",
+   "grossAmount": "8200.00",
+   "total": "8150.00",
+   "walletId": null,
+   "walletName": null,
+   "description": null,
+   "sourcePurchaseId": 133,
+   "costOfSold": "8000.00",
+   "realizedProfit": "150.00",
+   "costBasis": "piece"
+  },
+  {
+   "kind": "buy",
+   "id": 133,
+   "date": "2026-10-10",
+   "karat": 21,
+   "weightGrams": "10.000",
+   "unitPrice": "4000.00",
+   "fees": "1000.00",
+   "grossAmount": null,
+   "total": "40000.00",
+   "walletId": null,
+   "walletName": null,
+   "description": "سبيكة",
+   "sourcePurchaseId": null,
+   "costOfSold": null,
+   "realizedProfit": null,
+   "costBasis": null
+  }
+ ],
+ "totals": {
+  "purchaseCount": 1,
+  "purchaseGrams": "10.000",
+  "purchaseCost": "40000.00",
+  "saleCount": 1,
+  "saleGrams": "2.000",
+  "grossProceeds": "8200.00",
+  "saleFees": "50.00",
+  "netProceeds": "8150.00",
+  "costOfSold": "8000.00",
+  "realizedProfit": "150.00",
+  "unavailableCount": 0
+ },
+ "periods": [
+  {
+   "key": "2026-10",
+   "purchaseCount": 1,
+   "purchaseGrams": "10.000",
+   "purchaseCost": "40000.00",
+   "saleCount": 0,
+   "saleGrams": "0.000",
+   "grossProceeds": "0.00",
+   "netProceeds": "0.00",
+   "costOfSold": "0.00",
+   "realizedProfit": "0.00"
+  },
+  {
+   "key": "2026-12",
+   "purchaseCount": 0,
+   "purchaseGrams": "0.000",
+   "purchaseCost": "0.00",
+   "saleCount": 1,
+   "saleGrams": "2.000",
+   "grossProceeds": "8200.00",
+   "netProceeds": "8150.00",
+   "costOfSold": "8000.00",
+   "realizedProfit": "150.00"
+  }
+ ],
+ "holdings": {
+  "totalGrams": "8.000",
+  "totalInvested": "32000.00",
+  "estimatedCurrentValue": "32000.00",
+  "totalProfit": "0.00",
+  "unvaluedCount": 1,
+  "unpricedCost": "32000.00"
+ },
+ "realizedAllTime": {
+  "saleCount": 1,
+  "soldGrams": "2.000",
+  "grossProceeds": "8200.00",
+  "saleFees": "50.00",
+  "netProceeds": "8150.00",
+  "costOfSold": "8000.00",
+  "realizedProfit": "150.00",
+  "realizedPercent": "1.88",
+  "unavailableCount": 0,
+  "unavailableNetProceeds": "0.00"
+ },
+ "combinedProfit": "150.00"
+}

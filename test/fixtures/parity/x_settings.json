@@ -1,0 +1,10 @@
+{
+ "currencyCode": "EGP",
+ "language": "ar",
+ "locale": "ar-EG",
+ "numberingSystem": "latn",
+ "paydayDay": null,
+ "updatedAt": "2026-12-07T00:41:07.918Z",
+ "timezone": "Africa/Cairo",
+ "currencyLock": "stocks"
+}
