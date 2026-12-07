@@ -42,6 +42,14 @@ IconData cloudIcon(String key) => (cloudIcons[key] ?? cloudIcons['cloud']!).$2;
 
 Money _m(Json j, String k) => Money.parse(j.text(k, '0'));
 
+/// The wallets a savings cloud's money can come from or go to (id, name, balance): every active wallet but a
+/// credit card's ledger. A credit card is recognised by its card link (`isCreditCard` in /wallets), never by
+/// the wallet type: a wallet of type "card" with no credit card holds money like any other (the server's rule).
+List<(int, String, String)> cloudFundingWallets(List<Json> wallets) => [
+      for (final w in wallets)
+        if (w.text('status') == 'active' && !w.flag('isCreditCard')) (w.intOr('id'), w.text('name'), w.objOr('balance').text('balance', '0')),
+    ];
+
 class CloudsScreen extends StatefulWidget {
   const CloudsScreen({super.key});
 
@@ -444,10 +452,7 @@ class _CloudFormScreenState extends State<CloudFormScreen> with FormSaving {
             if ((e as Json).objOr('portfolio').text('status') == 'active') (e.objOr('portfolio').intOr('id'), e.objOr('portfolio').text('name'), e.objOr('account').text('cash', '0')),
         ];
         _portfolioId = _portfolios!.isEmpty ? null : _portfolios!.first.$1;
-        _wallets = [
-          for (final w in wallets)
-            if (w.text('status') == 'active' && w.text('type') != 'card') (w.intOr('id'), w.text('name'), w.objOr('balance').text('balance', '0')),
-        ];
+        _wallets = cloudFundingWallets(wallets);
       });
     } on Exception {
       if (mounted) setState(() => _portfolios = const []);
@@ -622,10 +627,7 @@ class _CloudMoveScreenState extends State<CloudMoveScreen> with FormSaving {
           for (final e in (overview['portfolios'] as List? ?? const []))
             if ((e as Json).objOr('portfolio').intOr('id') == widget.cloud.intOr('portfolioId')) e.objOr('account').text('cash', '0'),
         ].firstOrNull;
-        _wallets = [
-          for (final w in wallets)
-            if (w.text('status') == 'active' && w.text('type') != 'card') (w.intOr('id'), w.text('name'), w.objOr('balance').text('balance', '0')),
-        ];
+        _wallets = cloudFundingWallets(wallets);
       });
     } on Exception {
       // The choices stay: the portfolio's cash and outside the app.
