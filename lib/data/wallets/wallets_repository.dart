@@ -81,6 +81,32 @@ class Wallet {
   bool get isActive => status == 'active';
 }
 
+/// The server's opening-balance messages (packages/shared validation/schemas.ts).
+const openingBalanceNegativeMessage = 'الرصيد الافتتاحي لا يمكن أن يكون سالباً إلا لبطاقات الائتمان';
+const openingBalanceTypeMessage = 'لا يمكن تغيير نوع محفظة رصيدها الافتتاحي سالب — اجعل الرصيد الافتتاحي صفراً أو أكثر أولاً';
+
+/// The opening-balance rule (shared openingBalanceProblem, ported): null when allowed, else `negative` or
+/// `type_change`. Only a credit card's ledger (its card link, `isCreditCard`, never the wallet type) may start
+/// below zero. A wallet kept from before the rule with a negative opening balance keeps it unchanged: it may
+/// become zero or more, never another negative value, and stays of type «بطاقة» while it is negative.
+/// `previous`: the stored opening balance when editing (null when adding).
+String? openingBalanceProblem({required Money openingBalance, required WalletType type, required bool isCreditCard, Money? previous}) {
+  if (isCreditCard || !openingBalance.isNegative) return null;
+  if (previous != null && previous == openingBalance) return type == WalletType.card ? null : 'type_change';
+  return 'negative';
+}
+
+/// The types the wallet form offers: «بطاقة» only to a wallet that already has it (a credit card is added from the
+/// cards page; the server still accepts the type for older clients and imports).
+List<WalletType> walletTypeChoices(Wallet? editing) => [
+      for (final t in WalletType.values)
+        if (t != WalletType.card || editing?.type == WalletType.card) t,
+    ];
+
+/// Whether the form offers a negative opening balance: a credit card's ledger, or a wallet that already has one
+/// (so it can keep it or clear it). A new wallet never starts below zero.
+bool offersNegativeOpening(Wallet? editing) => editing != null && (editing.isCreditCard || editing.openingBalance.isNegative);
+
 /// The wallet's transfer fee rule, kept as the API's strings (the server works fees out).
 class WalletFeeRule {
   const WalletFeeRule({this.enabled = false, this.method, this.fixed, this.percent, this.perUnit, this.unitAmount, this.unitRounding = 'proportional', this.min, this.max, this.payer = 'source'});

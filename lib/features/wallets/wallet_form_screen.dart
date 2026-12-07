@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/mally_app.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../ui/motion/pressable.dart';
@@ -81,14 +82,28 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
 
   String? _opt(String text) => text.trim().isEmpty ? null : text.trim();
 
-  Map<String, String> _validate() => {
+  /// The opening balance as it is sent (the sign from the switch, only where the switch is offered).
+  String _openingValue() {
+    final opening = _opening.text.trim().isEmpty ? '0.00' : _opening.text.trim();
+    return _negative && offersNegativeOpening(_w) && opening != '0.00' && opening != '0' ? '-$opening' : opening;
+  }
+
+  Map<String, String> _validate() {
+    final amount = amountError(_opening.text, required: false, allowZero: true);
+    // The server's opening-balance rule, checked before sending (a valid amount only).
+    final problem = amount != null
+        ? null
+        : openingBalanceProblem(openingBalance: Money.parse(_openingValue()), type: _type, isCreditCard: _w?.isCreditCard ?? false, previous: _w?.openingBalance);
+    return {
         if (_name.text.trim().isEmpty) 'name': 'هذا الحقل مطلوب',
-        'openingBalance': ?amountError(_opening.text, required: false, allowZero: true),
+        'openingBalance': ?(amount ?? (problem == 'negative' ? openingBalanceNegativeMessage : null)),
+        if (problem == 'type_change') 'type': openingBalanceTypeMessage,
         if (_fee && _method == 'fixed' && _fixed.text.trim().isEmpty) 'transferFeeFixed': 'هذا الحقل مطلوب',
         if (_fee && _method == 'percentage' && _percent.text.trim().isEmpty) 'transferFeePercent': 'هذا الحقل مطلوب',
         if (_fee && _method == 'per_unit' && _perUnit.text.trim().isEmpty) 'transferFeePerUnit': 'هذا الحقل مطلوب',
         if (_fee && _method == 'per_unit' && _unit.text.trim().isEmpty) 'transferFeeUnitAmount': 'هذا الحقل مطلوب',
       };
+  }
 
   Future<void> _save() async {
     if (_phase != ButtonPhase.idle) return;
@@ -99,11 +114,10 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
     }
     FocusScope.of(context).unfocus();
     setState(() => _phase = ButtonPhase.loading);
-    final opening = _opening.text.trim().isEmpty ? '0.00' : _opening.text.trim();
     final input = WalletInput(
       name: _name.text,
       type: _type,
-      openingBalance: _negative && opening != '0.00' && opening != '0' ? '-$opening' : opening,
+      openingBalance: _openingValue(),
       openingDate: _openingDate,
       color: _color,
       // A wallet with records keeps its currency (the server refuses a change).
@@ -164,7 +178,7 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
         MallyTextField(label: context.t('اسم المحفظة'), controller: _name, maxLength: 60, hint: context.t('مثل: كاش البيت'), error: _err('name'), onChanged: (_) => _touch()),
         FormSection(
           child: ChoiceGroup(label: context.t('النوع'), error: _err('type'), children: [
-            for (final t in WalletType.values) ChoicePill(label: context.t(t.label), selected: _type == t, onTap: () => setState(() {
+            for (final t in walletTypeChoices(_w)) ChoicePill(label: context.t(t.label), selected: _type == t, onTap: () => setState(() {
               _type = t;
               _dirty = true;
             })),
@@ -180,13 +194,19 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
             ]),
           ),
         FormSection(child: MoneyField(label: context.t('الرصيد الافتتاحي'), controller: _opening, currency: _currency, hint: '0.00', error: _err('openingBalance'), onChanged: (_) => _touch())),
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: ToggleRow(title: context.t('رصيد بالسالب'), subtitle: context.t('مثل حساب مكشوف يبدأ بمديونية'), value: _negative, onChanged: (v) => setState(() {
-            _negative = v;
-            _dirty = true;
-          })),
-        ),
+        // Below zero only for a credit card's ledger, or a wallet that already starts below zero (keep it or clear it).
+        if (offersNegativeOpening(_w))
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: ToggleRow(
+                title: context.t('رصيد بالسالب'),
+                subtitle: context.t(_w!.isCreditCard ? 'مثل حساب مكشوف يبدأ بمديونية' : 'الرصيد الافتتاحي السالب الحالي يبقى كما هو، ويمكن تغييره إلى صفر أو أكثر فقط'),
+                value: _negative,
+                onChanged: (v) => setState(() {
+                      _negative = v;
+                      _dirty = true;
+                    })),
+          ),
         FormSection(top: 6, child: DateChoice(label: context.t('تاريخ الرصيد الافتتاحي'), value: _openingDate, error: _err('openingDate'), lastDate: DateTime.now(), onChanged: (d) => setState(() {
           _openingDate = d;
           _dirty = true;
