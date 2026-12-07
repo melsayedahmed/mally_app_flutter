@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 
-/// Mally's sealed files on the phone (Android): AES-256-GCM under a key held
-/// by the Android Keystore, out of backups. Names are short lowercase hex.
+/// Mally's sealed files on the phone: AES-256-GCM under a key held by the phone
+/// (Android Keystore; iOS Keychain, this device only), out of backups. Names are short lowercase hex.
 class MallyVault {
   MallyVault._();
 

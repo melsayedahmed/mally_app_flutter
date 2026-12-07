@@ -1,6 +1,5 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:mally_notify/mally_notify.dart';
 
 import '../../app/mally_app.dart';
 import '../../app/navigation.dart';
@@ -439,7 +438,7 @@ class _PhonePushCardState extends State<PhonePushCard> {
   @override
   void initState() {
     super.initState();
-    if (AppPush.available) MallyNotify.enabled().then((v) => mounted ? setState(() => _phoneAllows = v) : null, onError: (_) {});
+    if (AppPush.available) AppPush.phoneAllows().then((v) => mounted ? setState(() => _phoneAllows = v) : null, onError: (_) {});
   }
 
   Future<void> _test() async {

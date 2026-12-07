@@ -70,9 +70,12 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       expect(find.text('هذا الحقل مطلوب'), findsOneWidget);
       expect(find.text('اختر التصنيف'), findsOneWidget);
+      expect(find.text('اختر المحفظة'), findsOneWidget, reason: 'no wallet is chosen for the user');
 
       await tester.enterText(find.byType(TextField).first, '123.45');
       await tester.tap(find.text('مطاعم'));
+      await tester.ensureVisible(find.text('كاش'));
+      await tester.tap(find.text('كاش'));
       await tester.enterText(find.byType(TextField).at(1), 'اختبار النموذج');
       await tester.pumpAndSettle();
 
@@ -104,6 +107,8 @@ Future<void> main() async {
     await openQuickAdd(tester, 'مصروف');
     await tester.enterText(find.byType(TextField).first, '50');
     await tester.tap(find.text('بقالة'));
+    await tester.ensureVisible(find.text('كاش'));
+    await tester.tap(find.text('كاش'));
     await tester.enterText(find.byType(TextField).at(1), 'للتعديل');
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(PrimaryButton, 'حفظ'));
@@ -154,6 +159,14 @@ Future<void> main() async {
     await openQuickAdd(tester, 'تحويل');
     expect(find.text('تحويل بين المحافظ'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '200');
+    await tester.pumpAndSettle();
+    // Neither wallet is chosen for the user; once «كاش» is the source, «إلى محفظة» no longer offers it.
+    expect(find.text('الرصيد الحالي: '), findsNothing);
+    await tester.tap(find.text('كاش').first);
+    await tester.pumpAndSettle();
+    expect(find.text('كاش'), findsOneWidget);
+    await tester.ensureVisible(find.text('البنك').last);
+    await tester.tap(find.text('البنك').last);
     await tester.pumpAndSettle();
     await tester.ensureVisible(find.widgetWithText(PrimaryButton, 'حفظ'));
     await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));

@@ -127,8 +127,6 @@ class _TxFormScreenState extends State<TxFormScreen> {
       setState(() {
         _wallets = [for (final w in results[0] as List<Wallet>) if (w.isActive && !w.isCreditCard || w.id == _walletId || w.id == _toWalletId) w];
         _options = results[1] as FilterOptions;
-        _walletId ??= _wallets!.isEmpty ? null : _wallets!.first.id;
-        if (_kind == FormKind.transfer) _toWalletId ??= _otherWallet(_walletId);
         if (!_editing) _applyFee = _defaultFee();
       });
       if (!_editing) _amountFocus.requestFocus();
@@ -138,8 +136,6 @@ class _TxFormScreenState extends State<TxFormScreen> {
       if (mounted) setState(() => _loadError = 'تعذر تحميل البيانات');
     }
   }
-
-  int? _otherWallet(int? not) => _wallets?.where((w) => w.id != not).firstOrNull?.id;
 
   Wallet? _wallet(int? id) => _wallets?.where((w) => w.id == id).firstOrNull;
 
@@ -163,7 +159,6 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _refId = null;
       _tags.clear();
       _errors = const {};
-      if (kind == FormKind.transfer) _toWalletId ??= _otherWallet(_walletId);
       _applyFee = _defaultFee();
     });
   }
@@ -334,7 +329,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
         _touch();
         setState(() {
           _walletId = id;
-          if (_toWalletId == id) _toWalletId = _otherWallet(id);
+          if (_toWalletId == id) _toWalletId = null;
           _applyFee = _editing ? _applyFee : _defaultFee();
         });
       })),

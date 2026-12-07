@@ -20,8 +20,12 @@ import '../api/json.dart';
 /// for the unread notifications it has not shown yet and shows each one
 /// (banner, sound, lock screen). A tap opens the app on that notice.
 ///
+/// On the iPhone, iOS shows the notice itself (an APNs alert sent by the server for iOS phones):
+/// a closed app cannot wake to fetch it the way Android does. A tap opens the app on that notice.
+///
 /// Firebase is configured at build time (`--dart-define-from-file=firebase.json`,
-/// the values of the project's google-services.json); without it, this is off.
+/// the values of the project's google-services.json and, for the iPhone, GoogleService-Info.plist);
+/// without them, this is off.
 class AppPush {
   AppPush._();
 
@@ -29,12 +33,25 @@ class AppPush {
   static const _appId = String.fromEnvironment('FIREBASE_APP_ID');
   static const _senderId = String.fromEnvironment('FIREBASE_SENDER_ID');
   static const _projectId = String.fromEnvironment('FIREBASE_PROJECT_ID');
+  // The iPhone app's own entries in the same Firebase project (GoogleService-Info.plist: GOOGLE_APP_ID, API_KEY).
+  static const _iosAppId = String.fromEnvironment('FIREBASE_IOS_APP_ID');
+  static const _iosApiKey = String.fromEnvironment('FIREBASE_IOS_API_KEY');
+  static const iosBundleId = 'app.mali.mally';
 
-  static FirebaseOptions? get options =>
-      _apiKey.isEmpty || _appId.isEmpty || _senderId.isEmpty || _projectId.isEmpty ? null : const FirebaseOptions(apiKey: _apiKey, appId: _appId, messagingSenderId: _senderId, projectId: _projectId);
+  static bool get _ios => !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+  static bool get _android => !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
 
-  /// Built with Firebase settings, on Android.
-  static bool get available => options != null && !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  static FirebaseOptions? get options {
+    if (_senderId.isEmpty || _projectId.isEmpty) return null;
+    if (_ios) {
+      final apiKey = _iosApiKey.isEmpty ? _apiKey : _iosApiKey;
+      return _iosAppId.isEmpty || apiKey.isEmpty ? null : FirebaseOptions(apiKey: apiKey, appId: _iosAppId, messagingSenderId: _senderId, projectId: _projectId, iosBundleId: iosBundleId);
+    }
+    return _apiKey.isEmpty || _appId.isEmpty ? null : const FirebaseOptions(apiKey: _apiKey, appId: _appId, messagingSenderId: _senderId, projectId: _projectId);
+  }
+
+  /// Built with Firebase settings, on Android or the iPhone.
+  static bool get available => options != null && (_android || _ios);
 
   static const _storage = FlutterSecureStorage();
   static const _lastShownKey = 'mally.push.lastShown';
@@ -56,7 +73,8 @@ class AppPush {
     if (!available) return;
     try {
       await _initFirebase();
-      FirebaseMessaging.onBackgroundMessage(appPushBackground);
+      // The iPhone shows the server's alert itself; only Android wakes the app to fetch and show.
+      if (_android) FirebaseMessaging.onBackgroundMessage(appPushBackground);
     } catch (e) {
       debugPrint('AppPush: Firebase not started ($e)');
     }
@@ -66,15 +84,16 @@ class AppPush {
   /// [onNew] runs when notices arrive while the app is open (the bell's badge); [open] handles a tap.
   static Future<void> start(ApiClient api, {required VoidCallback onNew, required void Function(OpenedNotice notice) open}) async {
     if (!available) return;
-    MallyNotify.onOpened(open);
+    if (_android) MallyNotify.onOpened(open);
     try {
       await _initFirebase();
       final messaging = FirebaseMessaging.instance;
       await messaging.requestPermission();
-      // The classic registration token on purpose: the server sends with FCM HTTP v1 (messages:send to a token);
-      // register()/onRegistered give an installation id for the newer direct send instead.
-      // ignore: deprecated_member_use
-      final token = await messaging.getToken();
+      if (_ios) {
+        // Shown as a banner (with sound) while the app is open too, like Android's.
+        await messaging.setForegroundNotificationPresentationOptions(alert: true, badge: true, sound: true);
+      }
+      final token = await _fcmToken();
       if (token == null) return;
       // Only what arrives from now on: notices already unread when the phone registers are in the app's bell.
       if (await _storage.read(key: _lastShownKey) == null) await _storage.write(key: _lastShownKey, value: '${await _newestUnreadId(api)}');
@@ -84,20 +103,55 @@ class AppPush {
       _refresh = messaging.onTokenRefresh.listen((t) => _register(api, t).catchError((_) {}));
       await _foreground?.cancel();
       _foreground = FirebaseMessaging.onMessage.listen((m) async {
-        await showNewNotices(api, test: m.data['kind'] == 'test');
+        if (_android) await showNewNotices(api, test: m.data['kind'] == 'test');
         onNew();
       });
-      final launch = await MallyNotify.takeLaunch();
-      if (launch != null) open(launch);
+      if (_android) {
+        final launch = await MallyNotify.takeLaunch();
+        if (launch != null) open(launch);
+      } else {
+        await _opened?.cancel();
+        _opened = FirebaseMessaging.onMessageOpenedApp.listen((m) {
+          final notice = _notice(m);
+          if (notice != null) open(notice);
+        });
+        final launch = _notice(await messaging.getInitialMessage());
+        if (launch != null) open(launch);
+      }
     } catch (e) {
       debugPrint('AppPush: not started ($e)');
     }
   }
 
+  static StreamSubscription<RemoteMessage>? _opened;
+
+  /// The notice a tapped iPhone alert carries (the server's notification id and link).
+  static OpenedNotice? _notice(RemoteMessage? m) {
+    final id = int.tryParse('${m?.data['id'] ?? ''}');
+    if (m == null || id == null) return null;
+    final url = m.data['url'];
+    return (id: id, url: url is String && url.isNotEmpty ? url : null);
+  }
+
+  /// This install's FCM token. The classic registration token on purpose: the server sends with FCM HTTP v1
+  /// (messages:send to a token). On the iPhone, Firebase needs the APNs token first; it arrives shortly after
+  /// the permission prompt.
+  static Future<String?> _fcmToken() async {
+    final messaging = FirebaseMessaging.instance;
+    if (_ios) {
+      for (var i = 0; i < 20 && await messaging.getAPNSToken() == null; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 500));
+      }
+      if (await messaging.getAPNSToken() == null) return null;
+    }
+    // ignore: deprecated_member_use
+    return messaging.getToken();
+  }
+
   static Future<void> _register(ApiClient api, String token) async {
     _token = token;
     _registered = false;
-    await api.post('/push/mobile', {'token': token, 'platform': 'android'});
+    await api.post('/push/mobile', {'token': token, 'platform': _ios ? 'ios' : 'android'});
     _registered = true;
   }
 
@@ -106,9 +160,14 @@ class AppPush {
   static Future<void> register(ApiClient api) async {
     if (!available) return;
     await _initFirebase();
-    // ignore: deprecated_member_use
-    final token = await FirebaseMessaging.instance.getToken();
-    if (token == null) throw const ApiException(status: 0, code: 'NO_TOKEN', message: 'تعذر الحصول على رمز الإشعارات من الموبايل. تأكد من خدمات Google Play والاتصال بالإنترنت.');
+    final token = await _fcmToken();
+    if (token == null) {
+      throw ApiException(
+        status: 0,
+        code: 'NO_TOKEN',
+        message: _ios ? 'تعذر الحصول على رمز الإشعارات من الآيفون. اسمح لمالي بالإشعارات من الإعدادات وتأكد من الاتصال بالإنترنت.' : 'تعذر الحصول على رمز الإشعارات من الموبايل. تأكد من خدمات Google Play والاتصال بالإنترنت.',
+      );
+    }
     await _register(api, token);
   }
 
@@ -126,10 +185,11 @@ class AppPush {
   static Future<void> stop(ApiClient api) async {
     await _refresh?.cancel();
     await _foreground?.cancel();
-    _refresh = _foreground = null;
+    await _opened?.cancel();
+    _refresh = _foreground = _opened = null;
     _registered = false;
     if (!available) return;
-    MallyNotify.onOpened(null);
+    if (_android) MallyNotify.onOpened(null);
     try {
       // ignore: deprecated_member_use
       final token = _token ?? await FirebaseMessaging.instance.getToken();
@@ -139,7 +199,7 @@ class AppPush {
     }
     try {
       await _storage.delete(key: _lastShownKey);
-      await MallyNotify.cancelAll();
+      if (_android) await MallyNotify.cancelAll();
     } catch (_) {}
   }
 
@@ -148,6 +208,15 @@ class AppPush {
   static Future<void> sendTest(ApiClient api) async {
     await register(api);
     await api.post('/push/mobile/test');
+  }
+
+  /// The phone lets the app show notices.
+  static Future<bool> phoneAllows() async {
+    if (!available) return false;
+    if (_android) return MallyNotify.enabled();
+    await _initFirebase();
+    final status = (await FirebaseMessaging.instance.getNotificationSettings()).authorizationStatus;
+    return status == AuthorizationStatus.authorized || status == AuthorizationStatus.provisional;
   }
 
   static Future<int> _newestUnreadId(ApiClient api) async {
