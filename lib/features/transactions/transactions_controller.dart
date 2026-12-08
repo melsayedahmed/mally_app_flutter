@@ -38,7 +38,7 @@ enum TypeChip {
 /// What the list is filtered by. The search text is what is typed; the list follows it after a short pause.
 @immutable
 class TxFilters {
-  const TxFilters({this.chip = TypeChip.all, this.search = '', this.walletId, this.currency, this.refId, this.tagIds = const []});
+  const TxFilters({this.chip = TypeChip.all, this.search = '', this.walletId, this.currency, this.refId, this.instrumentId, this.tagIds = const []});
 
   final TypeChip chip;
   final String search;
@@ -47,19 +47,23 @@ class TxFilters {
 
   /// Income source (income chip) or category (expenses chip).
   final int? refId;
+
+  /// Records made with this payment instrument (income and expenses).
+  final int? instrumentId;
   final List<int> tagIds;
 
   /// Filters of the sheet in use (the filter button's badge).
-  int get count => (walletId != null ? 1 : 0) + (currency != null ? 1 : 0) + (refId != null ? 1 : 0) + (tagIds.isNotEmpty ? 1 : 0);
+  int get count => (walletId != null ? 1 : 0) + (currency != null ? 1 : 0) + (refId != null ? 1 : 0) + (instrumentId != null ? 1 : 0) + (tagIds.isNotEmpty ? 1 : 0);
 
   bool get any => count > 0 || search.isNotEmpty;
 
-  TxFilters copyWith({TypeChip? chip, String? search, int? Function()? walletId, String? Function()? currency, int? Function()? refId, List<int>? tagIds}) => TxFilters(
+  TxFilters copyWith({TypeChip? chip, String? search, int? Function()? walletId, String? Function()? currency, int? Function()? refId, int? Function()? instrumentId, List<int>? tagIds}) => TxFilters(
         chip: chip ?? this.chip,
         search: search ?? this.search,
         walletId: walletId == null ? this.walletId : walletId(),
         currency: currency == null ? this.currency : currency(),
         refId: refId == null ? this.refId : refId(),
+        instrumentId: instrumentId == null ? this.instrumentId : instrumentId(),
         tagIds: tagIds ?? this.tagIds,
       );
 }
@@ -269,7 +273,7 @@ class TransactionsController {
     final f = filters.value;
     if (chip == f.chip) return;
     // A source belongs to income and a category to expenses; tags only to both.
-    filters.value = f.copyWith(chip: chip, refId: () => null, tagIds: chip.txKind == null ? const [] : f.tagIds);
+    filters.value = f.copyWith(chip: chip, refId: () => null, instrumentId: chip.txKind == null ? () => null : null, tagIds: chip.txKind == null ? const [] : f.tagIds);
     _loadList();
   }
 
@@ -287,8 +291,17 @@ class TransactionsController {
     _loadList();
   }
 
+  /// A wallet drops a chosen instrument of another wallet.
   void setWallet(int? id) {
-    filters.value = filters.value.copyWith(walletId: () => id);
+    final f = filters.value;
+    final instrument = options.value?.instruments.where((i) => i.id == f.instrumentId).firstOrNull;
+    final keepInstrument = id == null || instrument == null || instrument.walletId == id;
+    filters.value = f.copyWith(walletId: () => id, instrumentId: keepInstrument ? null : () => null);
+    _loadList();
+  }
+
+  void setInstrument(int? id) {
+    filters.value = filters.value.copyWith(instrumentId: () => id);
     _loadList();
   }
 
@@ -433,6 +446,7 @@ class TransactionsController {
       walletId: f.walletId,
       currency: f.currency,
       refId: f.refId,
+      instrumentId: f.instrumentId,
       search: _appliedSearch.isEmpty ? null : _appliedSearch,
       tagIds: f.tagIds,
       page: page,

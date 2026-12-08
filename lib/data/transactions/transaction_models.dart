@@ -95,6 +95,9 @@ class TxRecord {
     this.parentAmount,
     this.transferAmount,
     this.outgoingTotal,
+    this.instrumentId,
+    this.instrumentName,
+    this.instrumentKind,
   });
 
   final TxKind kind;
@@ -133,6 +136,13 @@ class TxRecord {
 
   /// A transfer fee row paid by the source: transfer + fee, what left the wallet.
   final Money? outgoingTotal;
+
+  /// The payment instrument it was made with (P1·S7): null on every record made without one. Never part of a figure.
+  final int? instrumentId;
+  final String? instrumentName;
+
+  /// The instrument's kind as the API names it (debit_card, instapay…).
+  final String? instrumentKind;
 
   bool get hasFee => feeAmount != null && feeAmount!.isPositive;
 }
@@ -183,6 +193,7 @@ class LedgerMovement {
     this.transferFee,
     this.transferFeePayer,
     this.expenseFee,
+    this.instrumentName,
   });
 
   final MovementKind kind;
@@ -201,6 +212,9 @@ class LedgerMovement {
   final Money? transferFee;
   final FeePayer? transferFeePayer;
   final Money? expenseFee;
+
+  /// A statement line: the payment instrument of this wallet's side (null without one).
+  final String? instrumentName;
 }
 
 /// The month's totals (`GET /api/reports/monthly` → summary).
@@ -222,6 +236,20 @@ class WalletOption {
   final String currency;
 }
 
+/// A payment instrument as a filter choice (P1·S7): its wallet, name, last four digits and status.
+@immutable
+class InstrumentOption {
+  const InstrumentOption({required this.id, required this.walletId, required this.name, this.lastFour, this.status = 'active'});
+
+  final int id;
+  final int walletId;
+  final String name;
+  final String? lastFour;
+
+  /// active · inactive · archived
+  final String status;
+}
+
 /// A category (with its colour) or an income source.
 @immutable
 class RefOption {
@@ -235,12 +263,15 @@ class RefOption {
 /// What the filter sheet offers (master data).
 @immutable
 class FilterOptions {
-  const FilterOptions({required this.wallets, required this.categories, required this.incomeSources, required this.tags});
+  const FilterOptions({required this.wallets, required this.categories, required this.incomeSources, required this.tags, this.instruments = const []});
 
   final List<WalletOption> wallets;
   final List<RefOption> categories;
   final List<RefOption> incomeSources;
   final List<TagRef> tags;
+
+  /// Every payment instrument (archived too: their records stay), for the filter (P1·S7).
+  final List<InstrumentOption> instruments;
 
   List<String> get currencies => {for (final w in wallets) w.currency}.toList();
 }
@@ -255,6 +286,7 @@ class TxQuery {
     this.walletId,
     this.currency,
     this.refId,
+    this.instrumentId,
     this.search,
     this.tagIds = const [],
     this.page = 1,
@@ -269,6 +301,9 @@ class TxQuery {
 
   /// `incomeSourceId` or `categoryId`.
   final int? refId;
+
+  /// Records made with this payment instrument.
+  final int? instrumentId;
   final String? search;
 
   /// Records carrying any of these tags.
@@ -276,7 +311,7 @@ class TxQuery {
   final int page;
   final int pageSize;
 
-  TxQuery atPage(int page) => TxQuery(kind: kind, year: year, month: month, walletId: walletId, currency: currency, refId: refId, search: search, tagIds: tagIds, page: page, pageSize: pageSize);
+  TxQuery atPage(int page) => TxQuery(kind: kind, year: year, month: month, walletId: walletId, currency: currency, refId: refId, instrumentId: instrumentId, search: search, tagIds: tagIds, page: page, pageSize: pageSize);
 
   /// The query string the API takes (sorted by date, newest first, like the phone web page).
   Map<String, String> toParameters() => {
@@ -285,6 +320,7 @@ class TxQuery {
         'walletId': ?walletId?.toString(),
         'currency': ?currency,
         if (refId != null) (kind == TxKind.income ? 'incomeSourceId' : 'categoryId'): '$refId',
+        'instrumentId': ?instrumentId?.toString(),
         'search': ?search,
         if (tagIds.isNotEmpty) 'tagIds': tagIds.join(','),
         'sortBy': 'date',

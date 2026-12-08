@@ -20,6 +20,7 @@ import '../transactions/tx_form_screen.dart';
 import '../transactions/widgets/details_sheet.dart';
 import '../transactions/widgets/transfer_sheet.dart';
 import '../transactions/widgets/tx_row.dart' show MovementIcon;
+import 'instruments.dart';
 import 'wallet_form_screen.dart';
 import '../../data/more/more_repositories.dart' show WalletTrend;
 import 'wallet_card.dart' show MiniTrend;
@@ -228,6 +229,8 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                       MiniTrend(trend: _trend, loading: _trendLoading, height: 56),
                     ]),
                   ),
+                  // The cards and apps that reach this wallet's money (no balance of their own; none on a credit card).
+                  if (!w.isCreditCard) ...[const SizedBox(height: 12), WalletInstrumentsSection(key: ValueKey('instruments-${w.id}'), wallet: w)],
                   const SizedBox(height: 16),
                   MonthSwipe(
                     onStep: _step,
@@ -366,7 +369,7 @@ class _StatementRow extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
-                    Text([context.shortDate(m.date), ?m.description].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textMuted)),
+                    Text([context.shortDate(m.date), ?instrumentLine(context, m.instrumentName), ?m.description].join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textMuted)),
                   ],
                 ),
               ),

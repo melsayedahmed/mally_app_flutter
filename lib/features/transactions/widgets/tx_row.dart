@@ -9,6 +9,7 @@ import '../../../ui/motion/pressable.dart';
 import '../../../ui/widgets/money_text.dart';
 import '../../../ui/widgets/surfaces.dart';
 import '../transactions_controller.dart';
+import '../../wallets/instruments.dart' show instrumentLine;
 
 /// The icon of a movement's class (web CLASS_ICON).
 IconData classIcon(MovementClass c) => switch (c) {
@@ -53,7 +54,7 @@ class TxRow extends StatelessWidget {
     final p = context.palette;
     final item = this.item;
     final (title, meta, tags, extra, locked) = switch (item) {
-      RecordItem(:final record) => (_recordTitle(context, record), _meta(context, record.walletName, record.currency, record.notes ?? record.description), record.tags, _recordExtra(context, record), record.linkedTo != null),
+      RecordItem(:final record) => (_recordTitle(context, record), _meta(context, record.walletName, record.currency, record.notes ?? record.description, instrument: instrumentLine(context, record.instrumentName)), record.tags, _recordExtra(context, record), record.linkedTo != null),
       MovementItem(:final movement) => (_movementTitle(context, movement), _meta(context, movement.walletName, movement.currency, null), const <TagRef>[], _movementExtra(context, movement), false),
     };
     return Pressable(
@@ -131,10 +132,11 @@ class TxRow extends StatelessWidget {
   }
 
   /// «البنك · ملاحظة» — the currency only when it isn't the account's.
-  Widget _meta(BuildContext context, String wallet, String currency, String? note) {
+  /// The wallet, its currency when not the account's, the instrument it was made with (when one), and the note.
+  Widget _meta(BuildContext context, String wallet, String currency, String? note, {String? instrument}) {
     final p = context.palette;
     return Text(
-      [wallet, if (currency != 'EGP') currency, ?note].join(' · '),
+      [wallet, if (currency != 'EGP') currency, ?instrument, ?note].join(' · '),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextStyle(fontSize: 12, height: 1.4, color: p.textMuted),

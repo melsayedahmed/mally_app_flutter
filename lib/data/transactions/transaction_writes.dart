@@ -1,6 +1,7 @@
 import '../../core/api/api_client.dart';
 import '../../core/api/json.dart';
 import '../../core/money/money.dart';
+import '../wallets/payment_instruments.dart';
 import '../wallets/wallets_repository.dart';
 import 'demo_transactions.dart';
 import 'transaction_json.dart';
@@ -8,7 +9,7 @@ import 'transaction_models.dart';
 
 /// What an income or expense form sends (incomeCreateSchema / expenseCreateSchema and their updates).
 class TxDraft {
-  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const []});
+  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const [], this.instrumentId});
 
   final TxKind kind;
   final DateTime date;
@@ -28,7 +29,11 @@ class TxDraft {
   /// Saved with a second call (`PUT …/:id/tags`).
   final List<int> tagIds;
 
-  Json toJson() => {
+  /// The payment instrument (P1·S7), of the record's own wallet: optional, never part of a figure.
+  final int? instrumentId;
+
+  /// A new record leaves out "none"; an edit sends it ([forEdit]), so none removes the one it had.
+  Json toJson({bool forEdit = false}) => {
         'date': isoDay(date),
         'amount': amount,
         'walletId': walletId,
@@ -36,6 +41,7 @@ class TxDraft {
         'description': description.trim(),
         'notes': notes.trim(),
         if (kind == TxKind.expense && applyFee != null) 'applyFee': applyFee,
+        if (instrumentId != null || forEdit) 'instrumentId': instrumentId,
       };
 }
 
@@ -61,6 +67,10 @@ class Transfer {
     required this.rateQuote,
     required this.createdAt,
     required this.updatedAt,
+    this.fromInstrumentId,
+    this.toInstrumentId,
+    this.fromInstrumentName,
+    this.toInstrumentName,
   });
 
   factory Transfer.fromJson(Json j) => Transfer(
@@ -83,6 +93,10 @@ class Transfer {
         rateQuote: j.str('rateQuote'),
         createdAt: j.time('createdAt'),
         updatedAt: j.time('updatedAt'),
+        fromInstrumentId: j['fromInstrumentId'] as int?,
+        toInstrumentId: j['toInstrumentId'] as int?,
+        fromInstrumentName: j.str('fromInstrumentName'),
+        toInstrumentName: j.str('toInstrumentName'),
       );
 
   final int id;
@@ -111,12 +125,18 @@ class Transfer {
   final DateTime createdAt;
   final DateTime updatedAt;
 
+  /// Each side's payment instrument (P1·S7), each of its own wallet; null without one.
+  final int? fromInstrumentId;
+  final int? toInstrumentId;
+  final String? fromInstrumentName;
+  final String? toInstrumentName;
+
   bool get isConversion => fromCurrency != toCurrency;
 }
 
 /// What a transfer form sends (transferCreateSchema / transferUpdateSchema).
 class TransferDraft {
-  const TransferDraft({required this.date, required this.amount, required this.fromWalletId, required this.toWalletId, this.notes = '', this.applyFee = true, this.exchangeRate});
+  const TransferDraft({required this.date, required this.amount, required this.fromWalletId, required this.toWalletId, this.notes = '', this.applyFee = true, this.exchangeRate, this.fromInstrumentId, this.toInstrumentId});
 
   final DateTime date;
   final String amount;
@@ -130,7 +150,12 @@ class TransferDraft {
   /// Two currencies: the rate typed for this transfer (quoted as [ratePair]), sent as a 'custom' rate.
   final String? exchangeRate;
 
-  Json toJson() => {
+  /// Each side's payment instrument (P1·S7): the source's of the source wallet, the destination's of the destination.
+  final int? fromInstrumentId;
+  final int? toInstrumentId;
+
+  /// A new transfer leaves out "none"; an edit sends it ([forEdit]), so none removes the one it had.
+  Json toJson({bool forEdit = false}) => {
         'date': isoDay(date),
         'amount': amount,
         'fromWalletId': fromWalletId,
@@ -138,6 +163,8 @@ class TransferDraft {
         'notes': notes.trim(),
         'applyFee': applyFee,
         if (exchangeRate != null) ...{'exchangeRate': exchangeRate, 'rateSide': 'custom'},
+        if (fromInstrumentId != null || forEdit) 'fromInstrumentId': fromInstrumentId,
+        if (toInstrumentId != null || forEdit) 'toInstrumentId': toInstrumentId,
       };
 }
 
@@ -189,7 +216,7 @@ class ApiTransactionWrites implements TransactionWrites {
 
   @override
   Future<TxRecord> updateTx(int id, TxDraft d) => guardWrite(() async {
-        await _api.patch('/${d.kind.path}/$id', d.toJson());
+        await _api.patch('/${d.kind.path}/$id', d.toJson(forEdit: true));
         await _api.put('/${d.kind.path}/$id/tags', {'tagIds': d.tagIds});
         return txRecordFromJson(d.kind, await _api.get('/${d.kind.path}/$id') as Json);
       });
@@ -220,7 +247,7 @@ class ApiTransactionWrites implements TransactionWrites {
 
   @override
   Future<Transfer> updateTransfer(int id, TransferDraft d) => guardWrite(() async {
-        final body = d.toJson();
+        final body = d.toJson(forEdit: true);
         if (d.exchangeRate == null) body.remove('rateSide');
         return Transfer.fromJson(await _api.patch('/transfers/$id', body) as Json);
       });
@@ -231,10 +258,33 @@ class ApiTransactionWrites implements TransactionWrites {
 
 /// DEMO: saves into the demo months in memory (the lists then show it); never contacts the API.
 class DemoTransactionWrites implements TransactionWrites {
-  DemoTransactionWrites(this._data, {this.wallets = const {1: 'كاش', 2: 'البنك', 3: 'إنستاباي'}, this.refs = const {}});
+  DemoTransactionWrites(this._data, {this.wallets = const {1: 'كاش', 2: 'البنك', 3: 'إنستاباي'}, this.refs = const {}, this.instruments});
 
   final DemoMonthSource _data;
   final Map<int, String> wallets;
+
+  /// The demo instruments: a record's instrument is checked as the server checks it (the account's own, active,
+  /// of the record's own wallet), and named on the saved record.
+  final DemoInstrumentsRepository? instruments;
+
+  /// The server's refusal of an instrument that isn't of the wallet, or isn't active.
+  void _checkInstrument(int? id, int walletId, String field) {
+    if (id == null) return;
+    final i = instruments?.byId(id);
+    if (i == null) throw WriteFailure(message: 'وسيلة الدفع المحددة غير موجودة', fields: {field: 'وسيلة الدفع المحددة غير موجودة'});
+    if (i.walletId != walletId) {
+      final message = 'وسيلة الدفع «${i.name}» مربوطة بـ«${i.walletName}» وليست بـ«${wallets[walletId] ?? ''}» — اختر وسيلة من نفس المحفظة أو أزلها';
+      throw WriteFailure(message: message, fields: {field: message});
+    }
+    if (!i.isActive) {
+      final message = 'وسيلة الدفع «${i.name}» ${i.status == 'archived' ? 'مؤرشفة' : 'غير نشطة'} — فعّلها أو اختر وسيلة أخرى';
+      throw WriteFailure(message: message, fields: {field: message});
+    }
+  }
+
+  void _use(int? id) {
+    if (id != null && instruments != null) instruments!.usage[id] = (instruments!.usage[id] ?? 0) + 1;
+  }
 
   /// Income source / category names (and colours) by kind and id, for the saved record's labels.
   final Map<TxKind, Map<int, (String, int?)>> refs;
@@ -264,6 +314,9 @@ class DemoTransactionWrites implements TransactionWrites {
       linkedTo: null,
       createdAt: created ?? now,
       updatedAt: now,
+      instrumentId: d.instrumentId,
+      instrumentName: instruments?.nameOf(d.instrumentId),
+      instrumentKind: instruments?.byId(d.instrumentId)?.kind.api,
     );
   }
 
@@ -277,6 +330,7 @@ class DemoTransactionWrites implements TransactionWrites {
         amount: r.amount,
         description: r.description ?? r.notes,
         createdAt: r.createdAt,
+        instrumentName: r.instrumentName,
       );
 
   void _place(TxRecord r) {
@@ -285,6 +339,15 @@ class DemoTransactionWrites implements TransactionWrites {
     m.ledger
       ..add(_movement(r))
       ..sort((a, b) => b.date.compareTo(a.date) != 0 ? b.date.compareTo(a.date) : b.createdAt.compareTo(a.createdAt));
+  }
+
+  TxRecord? _find(TxKind kind, int id) {
+    for (final m in _data.months) {
+      for (final r in m.records) {
+        if (r.kind == kind && r.id == id) return r;
+      }
+    }
+    return null;
   }
 
   TxRecord? _remove(TxKind kind, int id) {
@@ -305,14 +368,19 @@ class DemoTransactionWrites implements TransactionWrites {
     // The same requestId again (a retried save) returns the first record, as the server does.
     final seen = _seen[requestId];
     if (seen != null) return seen;
+    _checkInstrument(d.instrumentId, d.walletId, 'instrumentId');
     final r = _record(d, ++_nextId);
     _place(r);
+    _use(d.instrumentId);
     return _seen[requestId] = r;
   }
 
   @override
   Future<TxRecord> updateTx(int id, TxDraft d) async {
     await _wait();
+    final kept = _find(d.kind, id);
+    // As the server: checked only when the instrument or the wallet changes (an older choice stays on its record).
+    if (d.instrumentId != null && (d.instrumentId != kept?.instrumentId || d.walletId != kept?.walletId)) _checkInstrument(d.instrumentId, d.walletId, 'instrumentId');
     final old = _remove(d.kind, id);
     if (old?.linkedTo != null) throw const WriteFailure(message: 'هذه العملية مرتبطة بوحدة أخرى وتُدار من هناك', code: 'LINKED_RECORD');
     final r = _record(d, id, created: old?.createdAt);
@@ -352,12 +420,16 @@ class DemoTransactionWrites implements TransactionWrites {
         rateQuote: null,
         createdAt: created ?? DateTime.now(),
         updatedAt: DateTime.now(),
+        fromInstrumentId: d.fromInstrumentId,
+        toInstrumentId: d.toInstrumentId,
+        fromInstrumentName: instruments?.nameOf(d.fromInstrumentId),
+        toInstrumentName: instruments?.nameOf(d.toInstrumentId),
       );
 
   void _placeTransfer(Transfer t) {
     final m = _data.month(t.date.year, t.date.month);
-    for (final (kind, wallet, name) in [(MovementKind.transferOut, t.fromWalletId, t.fromWalletName), (MovementKind.transferIn, t.toWalletId, t.toWalletName)]) {
-      m.ledger.add(LedgerMovement(kind: kind, sourceId: t.id, walletId: wallet, walletName: name, currency: 'EGP', date: t.date, amount: t.amount, description: t.notes, createdAt: t.createdAt));
+    for (final (kind, wallet, name, instrument) in [(MovementKind.transferOut, t.fromWalletId, t.fromWalletName, t.fromInstrumentName), (MovementKind.transferIn, t.toWalletId, t.toWalletName, t.toInstrumentName)]) {
+      m.ledger.add(LedgerMovement(kind: kind, sourceId: t.id, walletId: wallet, walletName: name, currency: 'EGP', date: t.date, amount: t.amount, description: t.notes, createdAt: t.createdAt, instrumentName: instrument));
     }
     m.ledger.sort((a, b) => b.date.compareTo(a.date) != 0 ? b.date.compareTo(a.date) : b.createdAt.compareTo(a.createdAt));
     _transfers[t.id] = t;
@@ -409,6 +481,9 @@ class DemoTransactionWrites implements TransactionWrites {
   Future<Transfer> createTransfer(TransferDraft d, {required String requestId}) async {
     await _wait();
     if (d.fromWalletId == d.toWalletId) throw const WriteFailure(message: 'لا يمكن التحويل إلى نفس المحفظة', fields: {'toWalletId': 'لا يمكن التحويل إلى نفس المحفظة'});
+    // Each side's instrument of its own wallet, each checked on its own.
+    _checkInstrument(d.fromInstrumentId, d.fromWalletId, 'fromInstrumentId');
+    _checkInstrument(d.toInstrumentId, d.toWalletId, 'toInstrumentId');
     final t = _transfer(d, ++_nextId);
     _placeTransfer(t);
     return t;
@@ -418,6 +493,8 @@ class DemoTransactionWrites implements TransactionWrites {
   Future<Transfer> updateTransfer(int id, TransferDraft d) async {
     await _wait();
     final old = _transfers[id];
+    if (d.fromInstrumentId != null && (d.fromInstrumentId != old?.fromInstrumentId || d.fromWalletId != old?.fromWalletId)) _checkInstrument(d.fromInstrumentId, d.fromWalletId, 'fromInstrumentId');
+    if (d.toInstrumentId != null && (d.toInstrumentId != old?.toInstrumentId || d.toWalletId != old?.toWalletId)) _checkInstrument(d.toInstrumentId, d.toWalletId, 'toInstrumentId');
     _removeTransfer(id);
     final t = _transfer(d, id, created: old?.createdAt);
     _placeTransfer(t);

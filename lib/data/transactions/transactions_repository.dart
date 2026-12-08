@@ -6,6 +6,7 @@ import 'demo_transactions.dart';
 import 'transaction_json.dart';
 import 'transaction_writes.dart' show DemoMonthSource;
 import 'transaction_models.dart';
+import '../wallets/payment_instruments.dart' show PaymentInstrument;
 
 /// Where «العمليات» gets its data. The real implementation calls the API
 /// endpoints named on each method and maps the JSON into the models; the
@@ -51,6 +52,9 @@ class DemoTransactionsRepository implements TransactionsRepository, DemoMonthSou
   final DateTime Function() _clock;
   final _months = <int, DemoMonth>{};
 
+  /// The demo instruments (set by the demo repositories): offered as a filter.
+  Future<List<PaymentInstrument>> Function()? instruments;
+
   @override
   bool get isDemo => true;
 
@@ -79,9 +83,10 @@ class DemoTransactionsRepository implements TransactionsRepository, DemoMonthSou
       if (q.walletId != null && r.walletId != q.walletId) return false;
       if (q.currency != null && r.currency != q.currency) return false;
       if (q.refId != null && r.refId != q.refId) return false;
+      if (q.instrumentId != null && r.instrumentId != q.instrumentId) return false;
       if (q.tagIds.isNotEmpty && !r.tags.any((t) => q.tagIds.contains(t.id))) return false;
       if (needle != null && needle.isNotEmpty) {
-        final haystack = [r.notes, r.description, r.walletName, r.refName, r.amount.formatAbs().replaceAll(',', '')];
+        final haystack = [r.notes, r.description, r.walletName, r.refName, r.instrumentName, r.amount.formatAbs().replaceAll(',', '')];
         if (!haystack.any((h) => h != null && h.toLowerCase().contains(needle))) return false;
       }
       return true;
@@ -140,7 +145,9 @@ class DemoTransactionsRepository implements TransactionsRepository, DemoMonthSou
   @override
   Future<FilterOptions> fetchFilterOptions() async {
     await _wait();
-    return scenario == DemoScenario.empty ? const FilterOptions(wallets: [], categories: [], incomeSources: [], tags: []) : demoFilterOptions;
+    if (scenario == DemoScenario.empty) return const FilterOptions(wallets: [], categories: [], incomeSources: [], tags: []);
+    final list = await instruments?.call() ?? const <PaymentInstrument>[];
+    return FilterOptions(wallets: demoFilterOptions.wallets, categories: demoFilterOptions.categories, incomeSources: demoFilterOptions.incomeSources, tags: demoFilterOptions.tags, instruments: [for (final i in list) i.option]);
   }
 }
 
@@ -180,15 +187,25 @@ class ApiTransactionsRepository implements TransactionsRepository {
         return MonthTotals(totalIncome: summary.money('totalIncome'), totalExpenses: summary.money('totalExpenses'), net: summary.money('net'));
       });
 
+  /// Every instrument, archived too. A server without them (or a failure) offers none: the rest still loads.
+  Future<List<Object?>> _instruments() async {
+    try {
+      return await _api.get('/instruments', query: {'status': 'all'}) as List;
+    } catch (_) {
+      return const [];
+    }
+  }
+
   @override
   Future<FilterOptions> fetchFilterOptions() => _guard(() async {
-        final results = await Future.wait([_api.get('/wallets'), _api.get('/categories'), _api.get('/income-sources'), _api.get('/transaction-tags')]);
+        final results = await Future.wait([_api.get('/wallets'), _api.get('/categories'), _api.get('/income-sources'), _api.get('/transaction-tags'), _instruments()]);
         bool active(Json j) => j['status'] == null || j['status'] == 'active';
         return FilterOptions(
           wallets: [for (final w in (results[0] as List).cast<Json>()) if (active(w)) walletOptionFromJson(w)],
           categories: [for (final c in (results[1] as List).cast<Json>()) if (active(c)) refOptionFromJson(c)],
           incomeSources: [for (final c in (results[2] as List).cast<Json>()) if (active(c)) refOptionFromJson(c)],
           tags: [for (final t in (results[3] as List).cast<Json>()) tagFromJson(t)],
+          instruments: [for (final i in (results[4] as List).cast<Json>()) PaymentInstrument.fromJson(i).option],
         );
       });
 }

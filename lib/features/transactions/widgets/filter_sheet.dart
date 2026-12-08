@@ -10,6 +10,7 @@ import '../../../ui/motion/pressable.dart';
 import '../../../ui/widgets/states.dart';
 import '../transactions_controller.dart';
 import 'tx_row.dart';
+import '../../../data/wallets/payment_instruments.dart' show instrumentOptionLabel;
 
 /// The filter sheet (web FilterSheet): wallet, currency (when the account has
 /// more than one), then source/category and tags for income or expenses.
@@ -70,6 +71,8 @@ class _FilterSheet extends StatelessWidget {
     final currencies = options.currencies;
     final kind = f.chip.txKind;
     final refs = kind == TxKind.income ? options.incomeSources : options.categories;
+    // Every instrument (archived too: their records stay), of the chosen wallet when there is one.
+    final instruments = [for (final i in options.instruments) if (f.walletId == null || i.walletId == f.walletId) i];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -89,6 +92,12 @@ class _FilterSheet extends StatelessWidget {
             FilterChoice(label: context.t(kind == TxKind.income ? 'كل المصادر' : 'كل التصنيفات'), selected: f.refId == null, onTap: () => controller.setRef(null)),
             for (final r in refs) FilterChoice(label: r.name, dot: r.color == null ? null : Color(r.color!), selected: f.refId == r.id, onTap: () => controller.setRef(r.id)),
           ]),
+          if (instruments.isNotEmpty)
+            _ChipGroup(label: context.t('وسيلة الدفع'), children: [
+              FilterChoice(label: context.t('كل وسائل الدفع'), selected: f.instrumentId == null, onTap: () => controller.setInstrument(null)),
+              for (final i in instruments)
+                FilterChoice(label: instrumentOptionLabel(i, context.t), selected: f.instrumentId == i.id, onTap: () => controller.setInstrument(i.id)),
+            ]),
           if (options.tags.isNotEmpty)
             _ChipGroup(label: context.t('الوسوم'), children: [
               for (final t in options.tags) FilterChoice(label: t.name, dot: tagDot(t.color), selected: f.tagIds.contains(t.id), onTap: () => controller.toggleTag(t.id)),

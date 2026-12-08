@@ -41,6 +41,9 @@ TxRecord txRecordFromJson(TxKind kind, Json j) {
     parentAmount: income ? null : j.moneyOrNull('parentAmount'),
     transferAmount: income ? null : j.moneyOrNull('transferAmount'),
     outgoingTotal: income ? null : j.moneyOrNull('outgoingTotal'),
+    instrumentId: j['instrumentId'] as int?,
+    instrumentName: j.str('instrumentName'),
+    instrumentKind: j.str('instrumentKind'),
   );
 }
 
@@ -69,6 +72,7 @@ LedgerMovement ledgerMovementFromJson(Json j) => LedgerMovement(
         _ => null,
       },
       expenseFee: j.moneyOrNull('expenseFee'),
+      instrumentName: j.str('instrumentName'),
     );
 
 /// Active wallets only are offered as filters (as the web's master list).

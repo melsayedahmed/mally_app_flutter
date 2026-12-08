@@ -3,12 +3,14 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/mally_app.dart';
+import '../../app/repositories.dart' show AppRepositories;
 import '../../core/api/api_client.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
 import '../../data/transactions/transaction_models.dart';
 import '../../data/transactions/transaction_writes.dart';
+import '../../data/wallets/payment_instruments.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/widgets/choices.dart';
@@ -18,6 +20,7 @@ import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_field.dart';
 import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
+import '../wallets/instruments.dart';
 import 'widgets/tx_row.dart' show tagDot;
 
 enum FormKind {
@@ -68,6 +71,13 @@ class _TxFormScreenState extends State<TxFormScreen> {
   bool _applyFee = true;
   final _tags = <int>{};
 
+  /// The payment instrument (expense, income, or a transfer's source) and a transfer's destination's (P1·S7).
+  int? _instrumentId;
+  int? _toInstrumentId;
+
+  /// Every instrument of the account (empty when none, or when they can't be loaded: the form still works).
+  List<PaymentInstrument> _instruments = const [];
+
   List<Wallet>? _wallets;
   FilterOptions? _options;
   String? _loadError;
@@ -94,6 +104,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _refId = r.refId;
       _applyFee = r.hasFee;
       _tags.addAll(r.tags.map((t) => t.id));
+      _instrumentId = r.instrumentId;
     } else if (t != null) {
       _amount.text = t.amount.formatAbs().replaceAll(',', '');
       _notes.text = t.notes ?? '';
@@ -102,6 +113,8 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _toWalletId = t.toWalletId;
       _applyFee = t.applyFee;
       _rate.text = t.exchangeRate ?? '';
+      _instrumentId = t.fromInstrumentId;
+      _toInstrumentId = t.toInstrumentId;
     } else {
       _walletId = widget.walletId;
       _applyFee = false;
@@ -122,11 +135,12 @@ class _TxFormScreenState extends State<TxFormScreen> {
     setState(() => _loadError = null);
     final repos = Repos.of(context);
     try {
-      final results = await Future.wait([repos.wallets.list(), repos.transactions.fetchFilterOptions()]);
+      final results = await Future.wait([repos.wallets.list(), repos.transactions.fetchFilterOptions(), _loadInstruments(repos)]);
       if (!mounted) return;
       setState(() {
         _wallets = [for (final w in results[0] as List<Wallet>) if (w.isActive && !w.isCreditCard || w.id == _walletId || w.id == _toWalletId) w];
         _options = results[1] as FilterOptions;
+        _instruments = results[2] as List<PaymentInstrument>;
         if (!_editing) _applyFee = _defaultFee();
       });
       if (!_editing) _amountFocus.requestFocus();
@@ -138,6 +152,24 @@ class _TxFormScreenState extends State<TxFormScreen> {
   }
 
   Wallet? _wallet(int? id) => _wallets?.where((w) => w.id == id).firstOrNull;
+
+  /// The instruments, or none when they can't be loaded (a record is saved without one then).
+  static Future<List<PaymentInstrument>> _loadInstruments(AppRepositories repos) async {
+    try {
+      return await repos.instruments.list();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  /// The record's own instrument stays offered on its own wallet (an edit), even if archived or moved since.
+  int? _keep(int? walletId, {bool destination = false}) {
+    final r = widget.record;
+    final t = widget.transfer;
+    if (r != null) return walletId == r.walletId ? r.instrumentId : null;
+    if (t != null) return destination ? (walletId == t.toWalletId ? t.toInstrumentId : null) : (walletId == t.fromWalletId ? t.fromInstrumentId : null);
+    return null;
+  }
 
   /// The wallet's own default: a transfer applies the source's fee rule (omitted = true on the server);
   /// an expense applies it only when asked.
@@ -158,6 +190,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _kind = kind;
       _refId = null;
       _tags.clear();
+      _toInstrumentId = null;
       _errors = const {};
       _applyFee = _defaultFee();
     });
@@ -209,7 +242,17 @@ class _TxFormScreenState extends State<TxFormScreen> {
     try {
       String message;
       if (_kind == FormKind.transfer) {
-        final draft = TransferDraft(date: _date, amount: amount, fromWalletId: _walletId!, toWalletId: _toWalletId!, notes: _notes.text, applyFee: _applyFee, exchangeRate: _conversion ? _rate.text.trim() : null);
+        final draft = TransferDraft(
+          date: _date,
+          amount: amount,
+          fromWalletId: _walletId!,
+          toWalletId: _toWalletId!,
+          notes: _notes.text,
+          applyFee: _applyFee,
+          exchangeRate: _conversion ? _rate.text.trim() : null,
+          fromInstrumentId: _instrumentId,
+          toInstrumentId: _toInstrumentId,
+        );
         if (widget.transfer != null) {
           await repos.writes.updateTransfer(widget.transfer!.id, draft);
           message = 'تم حفظ التعديلات';
@@ -230,6 +273,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
           notes: _notes.text,
           applyFee: kind == TxKind.expense && (hasFeeRule || (widget.record?.hasFee ?? false)) ? _applyFee : null,
           tagIds: _tags.toList(),
+          instrumentId: _instrumentId,
         );
         if (widget.record != null) {
           await repos.writes.updateTx(widget.record!.id, draft);
@@ -329,10 +373,28 @@ class _TxFormScreenState extends State<TxFormScreen> {
         _touch();
         setState(() {
           _walletId = id;
-          if (_toWalletId == id) _toWalletId = null;
+          // Another wallet keeps the instrument only if it is one of its own active ones.
+          _instrumentId = instrumentAfterWalletChange(_instruments, _instrumentId, id);
+          if (_toWalletId == id) {
+            _toWalletId = null;
+            _toInstrumentId = null;
+          }
           _applyFee = _editing ? _applyFee : _defaultFee();
         });
       })),
+      InstrumentPicker(
+        instruments: _instruments,
+        wallet: from,
+        value: _instrumentId,
+        keepId: _keep(_walletId),
+        label: _kind == FormKind.transfer ? 'وسيلة الدفع من «{0}»' : 'وسيلة الدفع',
+        labelArgs: _kind == FormKind.transfer ? [from?.name ?? ''] : const [],
+        error: _err(_kind == FormKind.transfer ? 'fromInstrumentId' : 'instrumentId'),
+        onChanged: (id) {
+          _touch();
+          setState(() => _instrumentId = id);
+        },
+      ),
       if (_kind == FormKind.transfer) ...[
         Center(
           child: Tooltip(
@@ -344,6 +406,10 @@ class _TxFormScreenState extends State<TxFormScreen> {
                   final t = _walletId;
                   _walletId = _toWalletId;
                   _toWalletId = t;
+                  // Each side's instrument follows its wallet.
+                  final i = _instrumentId;
+                  _instrumentId = _toInstrumentId;
+                  _toInstrumentId = i;
                 });
               },
               scale: 0.88,
@@ -361,8 +427,24 @@ class _TxFormScreenState extends State<TxFormScreen> {
         ),
         FormSection(top: 6, child: _walletGroup(context, label: 'إلى محفظة', value: _toWalletId, errorKey: 'toWalletId', exclude: _walletId, onChanged: (id) {
           _touch();
-          setState(() => _toWalletId = id);
+          setState(() {
+            _toWalletId = id;
+            _toInstrumentId = instrumentAfterWalletChange(_instruments, _toInstrumentId, id);
+          });
         })),
+        InstrumentPicker(
+          instruments: _instruments,
+          wallet: _wallet(_toWalletId),
+          value: _toInstrumentId,
+          keepId: _keep(_toWalletId, destination: true),
+          label: 'وسيلة الاستلام في «{0}»',
+          labelArgs: [_wallet(_toWalletId)?.name ?? ''],
+          error: _err('toInstrumentId'),
+          onChanged: (id) {
+            _touch();
+            setState(() => _toInstrumentId = id);
+          },
+        ),
         if (_conversion) ...[
           FormSection(
             child: Builder(builder: (context) {

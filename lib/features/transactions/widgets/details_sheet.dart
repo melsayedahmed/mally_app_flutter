@@ -16,6 +16,7 @@ import '../../../ui/widgets/feedback.dart';
 import '../../../ui/widgets/states.dart';
 import '../tx_form_screen.dart';
 import 'tx_row.dart';
+import '../../../data/wallets/payment_instruments.dart' show InstrumentKind;
 
 /// Why a linked record is managed elsewhere (web LINK_TEXT).
 String _linkText(TxRecord r) => switch (r.linkedTo!) {
@@ -145,6 +146,13 @@ class _Details extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [if (r.refColor != null) ...[ColorDot(color: Color(r.refColor!)), const SizedBox(width: 6)], Flexible(child: Text(r.refName))]),
           ),
           _Field(label: context.t('المحفظة'), child: Text(r.walletName)),
+          // How it was paid or received: a record made without one (every older record) says so.
+          _Field(
+            label: context.t('وسيلة الدفع'),
+            child: r.instrumentName == null
+                ? Text(context.t('بدون وسيلة دفع'), style: TextStyle(color: context.palette.textFaint))
+                : Text([r.instrumentName!, if (r.instrumentKind != null) context.t(InstrumentKind.fromApi(r.instrumentKind).label)].join(' · ')),
+          ),
           _Field(
             label: context.t('الوسوم'),
             child: r.tags.isEmpty ? Text(context.t('بدون وسوم'), style: TextStyle(color: p.textFaint)) : TagList(tags: r.tags),

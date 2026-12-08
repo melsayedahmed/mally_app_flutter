@@ -16,6 +16,7 @@ import '../planning/common.dart';
 import '../transactions/tx_form_screen.dart';
 import '../transactions/widgets/transfer_sheet.dart';
 import '../wealth/kit.dart';
+import '../../data/wallets/payment_instruments.dart';
 
 /// «التحويلات بين المحافظ» (web TransfersPage): every movement between your
 /// own wallets, month by month, by wallet. A transfer is neither income nor
@@ -37,18 +38,36 @@ class _TransfersScreenState extends State<TransfersScreen> {
   late int? _wallet = widget.walletId;
   List<Wallet>? _wallets;
 
+  /// Transfers made with this payment instrument on either side (P1·S7); its choices follow the chosen wallet.
+  int? _instrument;
+  List<PaymentInstrument> _instruments = const [];
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final repos = Repos.of(context);
       try {
-        final w = await Repos.of(context).wallets.list();
+        final w = await repos.wallets.list();
         if (mounted) setState(() => _wallets = w);
       } on WriteFailure {
         if (mounted) setState(() => _wallets = const []);
       }
+      try {
+        final list = await repos.instruments.list();
+        if (mounted) setState(() => _instruments = list);
+      } catch (_) {
+        // Without them the list is only not filtered by instrument.
+      }
     });
   }
+
+  /// A wallet drops a chosen instrument of another wallet.
+  void _chooseWallet(int? id) => setState(() {
+        _wallet = id;
+        final i = _instruments.where((x) => x.id == _instrument).firstOrNull;
+        if (id != null && i != null && i.walletId != id) _instrument = null;
+      });
 
   Future<void> _new() async {
     final message = await openTxForm(context, kind: FormKind.transfer, walletId: _wallet);
@@ -72,14 +91,23 @@ class _TransfersScreenState extends State<TransfersScreen> {
           SizedBox(
             height: 48,
             child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), children: [
-              ChoicePill(label: context.t('كل المحافظ'), selected: _wallet == null, onTap: () => setState(() => _wallet = null)),
-              for (final w in _wallets!) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: ChoicePill(label: w.name, icon: LucideIcons.wallet, selected: _wallet == w.id, onTap: () => setState(() => _wallet = w.id))),
+              ChoicePill(label: context.t('كل المحافظ'), selected: _wallet == null, onTap: () => _chooseWallet(null)),
+              for (final w in _wallets!) Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: ChoicePill(label: w.name, icon: LucideIcons.wallet, selected: _wallet == w.id, onTap: () => _chooseWallet(w.id))),
+            ]),
+          ),
+        if (instrumentFilterOptions(_instruments, walletId: _wallet).isNotEmpty)
+          SizedBox(
+            height: 48,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6), children: [
+              ChoicePill(label: context.t('كل وسائل الدفع'), selected: _instrument == null, onTap: () => setState(() => _instrument = null)),
+              for (final i in instrumentFilterOptions(_instruments, walletId: _wallet))
+                Padding(padding: const EdgeInsetsDirectional.only(start: 6), child: ChoicePill(label: instrumentLabel(i, context.t), icon: LucideIcons.creditCard, selected: _instrument == i.id, onTap: () => setState(() => _instrument = i.id))),
             ]),
           ),
         Expanded(
           child: ServerView<TransfersPage>(
-            reloadKey: '${_month.year}-${_month.month}-$_wallet',
-            load: () => repo.list(year: _month.year, month: _month.month, walletId: _wallet, pageSize: 100),
+            reloadKey: '${_month.year}-${_month.month}-$_wallet-$_instrument',
+            load: () => repo.list(year: _month.year, month: _month.month, walletId: _wallet, instrumentId: _instrument, pageSize: 100),
             builder: (context, page, _) {
               if (page.items.isEmpty) {
                 return ListView(padding: const EdgeInsets.all(16), children: [
@@ -138,6 +166,13 @@ class _TransferRow extends StatelessWidget {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text('${t.fromWalletName}  ${Directionality.of(context) == TextDirection.rtl ? '←' : '→'}  ${t.toWalletName}',maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: p.text)),
+              if (t.fromInstrumentName != null || t.toInstrumentName != null)
+                Text(
+                  [if (t.fromInstrumentName != null) '${t.fromWalletName}: ${t.fromInstrumentName}', if (t.toInstrumentName != null) '${t.toWalletName}: ${t.toInstrumentName}'].map((s) => context.t('عبر {0}', [s])).join(' · '),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 11.5, color: p.textMuted),
+                ),
               if ((t.notes ?? '').isNotEmpty) Text(t.notes!, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textFaint)),
               if (t.feeAmount.isPositive) Text(context.t('رسوم {0}', [moneyLabel(context, t.feeAmount, currency: t.fromCurrency)]), style: TextStyle(fontSize: 11.5, color: p.warning)),
             ]),

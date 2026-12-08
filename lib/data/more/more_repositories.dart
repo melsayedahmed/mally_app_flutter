@@ -29,8 +29,9 @@ class TransfersPage {
 class TransfersRepository extends ServerRepo {
   const TransfersRepository(super.api);
 
-  Future<TransfersPage> list({int? year, int? month, int? walletId, String? search, int page = 1, int pageSize = 30}) async =>
-      TransfersPage.fromJson(await fetchObj('/transfers', query: {'year': year, 'month': month, 'walletId': walletId, 'search': search, 'page': page, 'pageSize': pageSize}));
+  /// [instrumentId]: transfers made with this payment instrument on either side.
+  Future<TransfersPage> list({int? year, int? month, int? walletId, int? instrumentId, String? search, int page = 1, int pageSize = 30}) async =>
+      TransfersPage.fromJson(await fetchObj('/transfers', query: {'year': year, 'month': month, 'walletId': walletId, 'instrumentId': instrumentId, 'search': search, 'page': page, 'pageSize': pageSize}));
 }
 
 // ---------------------------------------------------------------- activity, what's new

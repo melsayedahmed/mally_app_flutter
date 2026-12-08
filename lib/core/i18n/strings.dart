@@ -3179,6 +3179,11 @@ const Map<String, String> _en = {
   'أرصدة باسم تنمو بعائد سنوي تحدده': 'Named balances growing at an annual return you set', // web-only pages in the app
   'أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات': 'Bonus shares, splits, rights issues and spin-offs', // web-only pages in the app
   'مصدر الأسعار والمؤشرات وحدود التركّز': 'Price source, indicators and concentration limits', // web-only pages in the app
+  // P1·S7 — payment instruments (the rest come from en.ts through assets/en.json)
+  'اكتب آخر 4 أرقام فقط': 'Enter the last 4 digits only', // not in en.ts
+  'هذه الخاصية غير متاحة حالياً': "This feature isn't available right now", // not in en.ts
+  'وسيلة الدفع غير موجودة': 'Payment method not found', // not in en.ts
+  'وسيلة الدفع المحددة غير موجودة': "The chosen payment method doesn't exist", // not in en.ts
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

@@ -12,6 +12,7 @@ import '../../../ui/widgets/feedback.dart';
 import '../../../ui/widgets/money_text.dart';
 import '../../../ui/widgets/states.dart';
 import '../tx_form_screen.dart';
+import '../../wallets/instruments.dart' show instrumentLine;
 
 /// A transfer's details (web TransferDetails): the two wallets, the amount,
 /// the fee the server worked out and who paid it, a conversion's rate, notes —
@@ -87,12 +88,14 @@ class _TransferBody extends StatelessWidget {
     final p = context.palette;
     final t = transfer;
     final muted = TextStyle(fontSize: 12.5, color: p.textMuted);
-    Widget wallet(String label, String name) => Expanded(
+    // Each side's wallet, and the payment instrument used on that side (when one).
+    Widget wallet(String label, String name, String? instrument) => Expanded(
           child: Column(
             children: [
               Text(context.t(label), style: muted),
               const SizedBox(height: 2),
               Text(name, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textStrong)),
+              if (instrumentLine(context, instrument) case final line?) Text(line, textAlign: TextAlign.center, maxLines: 2, overflow: TextOverflow.ellipsis, style: muted),
             ],
           ),
         );
@@ -124,9 +127,9 @@ class _TransferBody extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    wallet('من', t.fromWalletName),
+                    wallet('من', t.fromWalletName, t.fromInstrumentName),
                     Padding(padding: const EdgeInsets.only(top: 10), child: Icon(Directionality.of(context) == TextDirection.rtl ? LucideIcons.arrowLeft : LucideIcons.arrowRight, size: 20, color: p.brandText)),
-                    wallet('إلى', t.toWalletName),
+                    wallet('إلى', t.toWalletName, t.toInstrumentName),
                   ],
                 ),
                 const SizedBox(height: 10),

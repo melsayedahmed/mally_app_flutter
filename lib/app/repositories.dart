@@ -22,6 +22,7 @@ import '../data/transactions/transaction_models.dart';
 import '../data/transactions/transaction_writes.dart';
 import '../data/transactions/transactions_repository.dart';
 import '../data/wallets/demo_wallets.dart';
+import '../data/wallets/payment_instruments.dart';
 import '../data/wallets/wallets_repository.dart';
 import '../data/calendar/calendar_repository.dart';
 import '../data/planning/planning_repository.dart';
@@ -50,7 +51,7 @@ const apiBaseUrl = _apiFromBuild != '' ? _apiFromBuild : (kReleaseMode ? 'https:
 
 /// Every repository the screens use, built once at launch.
 class AppRepositories {
-  AppRepositories({required this.auth, required this.dashboard, required this.transactions, required this.onboarding, required this.notifications, required this.wallets, required this.writes, required this.search, required this.settlements, required this.cards, required this.installments, required this.associations, required this.recurring, this.planning = const UnavailablePlanningRepository(), this.salary = const UnavailableSalaryRepository(), this.calendar = const UnavailableCalendarRepository(), this.reports = const UnavailableReportsRepository(), this.wealth = const UnavailableWealthRepository(), this.investments = const UnavailableInvestmentsRepository(), this.insights = const UnavailableInsightsRepository(), this.api, ParityRepos? parity}) : parity = parity ?? ParityRepos(api);
+  AppRepositories({required this.auth, required this.dashboard, required this.transactions, required this.onboarding, required this.notifications, required this.wallets, required this.writes, required this.search, required this.settlements, required this.cards, required this.installments, required this.associations, required this.recurring, this.planning = const UnavailablePlanningRepository(), this.salary = const UnavailableSalaryRepository(), this.calendar = const UnavailableCalendarRepository(), this.reports = const UnavailableReportsRepository(), this.wealth = const UnavailableWealthRepository(), this.investments = const UnavailableInvestmentsRepository(), this.insights = const UnavailableInsightsRepository(), this.instruments = const UnavailableInstrumentsRepository(), this.api, ParityRepos? parity}) : parity = parity ?? ParityRepos(api);
 
   /// The server, through one client (one cookie jar for every call).
   factory AppRepositories.api({Uri? baseUrl, CookiePersistence persistence = const SecureCookiePersistence(), OfflineStore? offline = const VaultOfflineStore()}) {
@@ -78,21 +79,27 @@ class AppRepositories {
       wealth: ApiWealthRepository(api),
       investments: ApiInvestmentsRepository(api),
       insights: ApiInsightsRepository(api),
+      instruments: ApiInstrumentsRepository(api),
     );
   }
 
   /// Invented data for design review: [scenario] picks figures, an empty account, or a failure.
   factory AppRepositories.demo({DemoScenario scenario = DemoScenario.data, Duration? latency, Duration? dashboardLatency}) {
     final transactions = latency == null ? DemoTransactionsRepository(scenario: scenario) : DemoTransactionsRepository(scenario: scenario, latency: latency);
+    final wallets = DemoWalletsRepository(transactions);
+    final instruments = DemoInstrumentsRepository(wallets: wallets.list, seed: scenario == DemoScenario.empty ? const [] : null);
+    transactions.instruments = instruments.list;
     return AppRepositories(
       auth: DemoAuthRepository(),
       dashboard: dashboardLatency == null ? DemoDashboardRepository(scenario: scenario) : DemoDashboardRepository(scenario: scenario, latency: dashboardLatency),
       transactions: transactions,
       onboarding: DemoOnboardingRepository(),
       notifications: DemoNotificationsRepository(),
-      wallets: DemoWalletsRepository(transactions),
+      wallets: wallets,
+      instruments: instruments,
       writes: DemoTransactionWrites(
         transactions,
+        instruments: instruments,
         refs: {
           TxKind.income: {for (final r in demoFilterOptions.incomeSources) r.id: (r.name, r.color)},
           TxKind.expense: {for (final r in demoFilterOptions.categories) r.id: (r.name, r.color)},
@@ -132,6 +139,9 @@ class AppRepositories {
   final WealthRepository wealth;
   final InvestmentsRepository investments;
   final InsightsRepository insights;
+
+  /// Payment instruments (P1·S7): how each wallet's money is reached; no balance of their own.
+  final InstrumentsRepository instruments;
 
   /// The web parity modules (account & security, transfers, freelance, AI, imports, advanced investments…). Server only.
   final ParityRepos parity;
