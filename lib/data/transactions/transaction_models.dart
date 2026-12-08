@@ -44,7 +44,9 @@ enum MovementKind {
   /// Closing a wallet merged into an account (P1·S8): the same money recorded twice leaves the net worth. Never
   /// income or expense; `_in` is reserved.
   consolidationAdjustmentOut('consolidation_adjustment_out', -1, MovementClass.adjustment, 'تسوية دمج حسابات'),
-  consolidationAdjustmentIn('consolidation_adjustment_in', 1, MovementClass.adjustment, 'تسوية دمج حسابات');
+  consolidationAdjustmentIn('consolidation_adjustment_in', 1, MovementClass.adjustment, 'تسوية دمج حسابات'),
+  /// Money given back for an expense (P1·S10): spending given back in the month it came, never income.
+  expenseRefund('expense_refund', 1, MovementClass.expense, 'استرداد مصروف');
 
   const MovementKind(this.api, this.effect, this.movementClass, this.label);
 

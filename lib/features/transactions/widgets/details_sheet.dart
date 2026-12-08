@@ -15,6 +15,7 @@ import '../../../data/wallets/wallets_repository.dart';
 import '../../../ui/widgets/feedback.dart';
 import '../../../ui/widgets/states.dart';
 import '../tx_form_screen.dart';
+import 'refunds_section.dart';
 import 'tx_row.dart';
 import '../../../data/wallets/payment_instruments.dart' show InstrumentKind;
 
@@ -160,6 +161,8 @@ class _Details extends StatelessWidget {
           _Field(label: context.t('ملاحظات'), child: Text(r.notes ?? r.description ?? '—')),
           _Field(label: context.t('تاريخ التسجيل'), child: Text(context.timestamp(r.createdAt), style: const TextStyle(fontSize: 12.5))),
           if (r.updatedAt != r.createdAt) _Field(label: context.t('آخر تعديل'), last: true, child: Text(context.timestamp(r.updatedAt), style: const TextStyle(fontSize: 12.5))),
+          // Refunds of an ordinary expense (P1·S11): what came back, and recording one.
+          if (!income && r.linkedTo == null) ExpenseRefundsSection(key: ValueKey('refunds-${r.id}'), record: r),
           if (r.linkedTo != null)
             Container(
               margin: const EdgeInsets.only(top: 12),
