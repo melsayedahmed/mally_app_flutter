@@ -56,7 +56,8 @@ TxPage txPageFromJson(TxKind kind, Json j) => TxPage(
     );
 
 LedgerMovement ledgerMovementFromJson(Json j) => LedgerMovement(
-      kind: MovementKind.fromApi(j['kind'] as String),
+      kind: MovementKind.fromApi(j['kind'] as String?),
+      serverKind: j['kind'] as String?,
       sourceId: j['sourceId'] as int,
       walletId: j['walletId'] as int,
       walletName: j['walletName'] as String,

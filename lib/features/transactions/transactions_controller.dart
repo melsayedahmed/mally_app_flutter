@@ -115,7 +115,7 @@ class MovementItem extends TxListItem {
   @override
   String get currency => movement.currency;
   @override
-  Money get signedAmount => inflow ? movement.amount : -movement.amount;
+  Money get signedAmount => kind == MovementKind.unknown ? movement.amount : (inflow ? movement.amount : -movement.amount);
 }
 
 /// A day of the list, newest day first; each day keeps the order its items came in.

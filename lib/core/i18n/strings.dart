@@ -3185,6 +3185,9 @@ const Map<String, String> _en = {
   'وسيلة الدفع غير موجودة': 'Payment method not found', // not in en.ts
   'وسيلة الدفع المحددة غير موجودة': "The chosen payment method doesn't exist", // not in en.ts
   'تحويل دمج — يتعدّل أو يتحذف بالتراجع عن الدمج فقط': 'Merge transfer — changed or removed only by undoing the merge', // not in en.ts
+  'حركة أخرى': 'Other movement', // not in en.ts
+  'دمج المحافظ غير متاح في وضع التجربة': 'Merging wallets isn’t available in the demo', // not in en.ts
+  'الاسترداد غير متاح في وضع التجربة': 'Refunds aren’t available in the demo', // not in en.ts
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

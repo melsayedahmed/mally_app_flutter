@@ -64,7 +64,8 @@ class ApiClient {
   /// Null when online (any answer from the server clears it).
   final offlineSince = ValueNotifier<DateTime?>(null);
 
-  static const _userAgent = 'Mally/1.0 (Android; Flutter)';
+  /// 1.1: reads movement kinds it doesn't know (P1·S12). The server sends «Mally/1.0» builds only the kinds they know.
+  static const _userAgent = 'Mally/1.1 (Android; Flutter)';
 
   /// Larger bodies are decoded on a background isolate, off the UI thread.
   static const _isolateThreshold = 48 * 1024;

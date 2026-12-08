@@ -237,7 +237,7 @@ class _LedgerRow extends StatelessWidget {
       title: e.description ?? kind,
       // The day is the heading above; the row says what and where.
       subtitle: Text('${e.description == null ? '' : '$kind · '}${e.walletName}', maxLines: 1, overflow: TextOverflow.ellipsis),
-      trailing: MoneyText(e.kind.isInflow ? e.amount : -e.amount, signed: true, currency: e.currency, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: e.kind.isInflow ? p.income : p.text)),
+      trailing: MoneyText(e.kind.isInflow || e.kind == MovementKind.unknown ? e.amount : -e.amount, signed: e.kind != MovementKind.unknown, currency: e.currency, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: e.kind.isInflow ? p.income : p.text)),
     );
   }
 }

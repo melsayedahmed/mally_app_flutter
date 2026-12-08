@@ -16,8 +16,8 @@ enum TxKind {
   final String path;
 }
 
-/// How a movement counts in reports (WALLET_MOVEMENT_CLASS).
-enum MovementClass { income, expense, transfer, receivable, liability, investment, savings, adjustment }
+/// How a movement counts in reports (WALLET_MOVEMENT_CLASS); [other] is a kind this build doesn't know yet.
+enum MovementClass { income, expense, transfer, receivable, liability, investment, savings, adjustment, other }
 
 /// Every kind of wallet movement (WALLET_MOVEMENT_KINDS), with its effect on
 /// the wallet (+1 / −1, WALLET_MOVEMENT_EFFECT), class and Arabic label.
@@ -46,7 +46,12 @@ enum MovementKind {
   consolidationAdjustmentOut('consolidation_adjustment_out', -1, MovementClass.adjustment, 'تسوية دمج حسابات'),
   consolidationAdjustmentIn('consolidation_adjustment_in', 1, MovementClass.adjustment, 'تسوية دمج حسابات'),
   /// Money given back for an expense (P1·S10): spending given back in the month it came, never income.
-  expenseRefund('expense_refund', 1, MovementClass.expense, 'استرداد مصروف');
+  expenseRefund('expense_refund', 1, MovementClass.expense, 'استرداد مصروف'),
+
+  /// A kind added to the server after this build (P1·S12): shown as «حركة أخرى», never as income or expense, its
+  /// direction unknown here (0). Balances and running balances always come from the server, so nothing is counted
+  /// from it; the movement's own kind is kept in [LedgerMovement.rawKind].
+  unknown('', 0, MovementClass.other, 'حركة أخرى');
 
   const MovementKind(this.api, this.effect, this.movementClass, this.label);
 
@@ -59,7 +64,8 @@ enum MovementKind {
 
   bool get isInflow => effect == 1;
 
-  static MovementKind fromApi(String value) => values.firstWhere((k) => k.api == value);
+  /// Never fails: a kind this build doesn't know is [unknown] (an older build failed the whole list on one).
+  static MovementKind fromApi(String? value) => value == null || value.isEmpty ? unknown : values.firstWhere((k) => k.api == value, orElse: () => unknown);
 }
 
 /// The tag colours (TAG_COLORS).
@@ -200,9 +206,16 @@ class LedgerMovement {
     this.transferFeePayer,
     this.expenseFee,
     this.instrumentName,
+    this.serverKind,
   });
 
   final MovementKind kind;
+
+  /// The kind exactly as the server sent it (null for movements made on the phone).
+  final String? serverKind;
+
+  /// The movement's own kind, kept even when this build doesn't know it ([MovementKind.unknown]).
+  String get rawKind => serverKind ?? kind.api;
 
   /// The id of the record behind it (an income, an expense, a transfer…).
   final int sourceId;

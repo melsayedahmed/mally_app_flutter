@@ -21,6 +21,7 @@ IconData classIcon(MovementClass c) => switch (c) {
       MovementClass.investment => LucideIcons.gem,
       MovementClass.savings => LucideIcons.piggyBank,
       MovementClass.adjustment => LucideIcons.gitMerge,
+      MovementClass.other => LucideIcons.circleDashed,
     };
 
 /// The tinted icon tile of a movement: green for income, rose for expenses, neutral for the rest.
@@ -93,7 +94,8 @@ class TxRow extends StatelessWidget {
               const SizedBox(width: 10),
               MoneyText(
                 item.signedAmount,
-                signed: true,
+                // A kind this build doesn't know: its direction is unknown here, so no sign.
+                signed: item.kind != MovementKind.unknown,
                 currency: item.currency,
                 style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: item.inflow ? p.income : p.text),
               ),

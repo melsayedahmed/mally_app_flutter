@@ -40,7 +40,11 @@ class _ExpenseRefundsSectionState extends State<ExpenseRefundsSection> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
+  /// The demo has no refunds: the section says so, with nothing to press.
+  late final bool _demo = _repos.refunds is UnavailableRefundsRepository;
+
   Future<void> _load() async {
+    if (_demo) return;
     try {
       final data = await _repos.refunds.list(widget.record.id);
       if (mounted) setState(() => _data = data);
@@ -82,6 +86,7 @@ class _ExpenseRefundsSectionState extends State<ExpenseRefundsSection> {
 
   @override
   Widget build(BuildContext context) {
+    if (_demo) return const RefundsUnavailableCard();
     final data = _data;
     if (data == null) return const SizedBox.shrink();
     return RefundsCard(data: data, currency: widget.record.currency, busy: _busy, onAdd: _add, onRemove: _remove);
@@ -131,6 +136,26 @@ class RefundsCard extends StatelessWidget {
               IconButton(tooltip: context.t('حذف الاسترداد'), onPressed: busy ? null : () => onRemove(r), icon: Icon(LucideIcons.trash2, size: 16, color: p.textMuted)),
             ]),
         ],
+      ]),
+    );
+  }
+}
+
+/// The demo's refunds section: «الاسترداد غير متاح في وضع التجربة», nothing to press.
+class RefundsUnavailableCard extends StatelessWidget {
+  const RefundsUnavailableCard({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+      decoration: BoxDecoration(borderRadius: BorderRadius.circular(16), border: Border.all(color: p.divider)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(context.t('الاستردادات'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.textStrong)),
+        const SizedBox(height: 4),
+        Text(context.t('الاسترداد غير متاح في وضع التجربة'), style: TextStyle(fontSize: 12, height: 1.5, color: p.textMuted)),
       ]),
     );
   }

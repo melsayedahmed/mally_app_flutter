@@ -269,7 +269,7 @@ class _RecurringDetailScreenState extends State<RecurringDetailScreen> {
                     HeroSurface(
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                         Row(children: [
-                          Expanded(child: Text('${context.t(MovementKind.values.firstWhere((k) => k.api == r.kind, orElse: () => MovementKind.expense).label)} · ${recurrenceLabel(context, r.frequency, r.interval)}', style: TextStyle(fontSize: 13, color: p.textMuted))),
+                          Expanded(child: Text('${context.t(MovementKind.values.firstWhere((k) => k.api == r.kind, orElse: () => MovementKind.unknown).label)} · ${recurrenceLabel(context, r.frequency, r.interval)}', style: TextStyle(fontSize: 13, color: p.textMuted))),
                           DotBadge(label: context.t(_statusLabels[r.status] ?? r.status), background: r.status == 'active' ? p.incomeSoft : p.neutralSoft, foreground: r.status == 'active' ? p.income : p.textMuted),
                         ]),
                         FittedBox(fit: BoxFit.scaleDown, alignment: AlignmentDirectional.centerStart, child: MoneyText(r.amount, currency: r.currency, style: TextStyle(fontSize: 32, fontWeight: FontWeight.w800, color: p.textStrong))),

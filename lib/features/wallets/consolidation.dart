@@ -91,7 +91,9 @@ class _WalletConsolidationsSectionState extends State<WalletConsolidationsSectio
   @override
   Widget build(BuildContext context) {
     if (!_shown || _list == null) return const SizedBox.shrink();
-    return ConsolidationsCard(wallet: widget.wallet, consolidations: _list!, busy: _busy, onMerge: _merge, onUndo: _undo);
+    // The demo has no merges: the card says so, with nothing to press (never a merge that only seems to happen).
+    final demo = _repos.consolidations is UnavailableConsolidationsRepository;
+    return ConsolidationsCard(wallet: widget.wallet, consolidations: _list!, busy: _busy, onMerge: _merge, onUndo: _undo, available: !demo);
   }
 }
 
@@ -103,13 +105,16 @@ String undoMessage(BuildContext context, WalletConsolidation c) => context.t(
 
 /// The section's content (no loading): nothing for a credit card, or for an archived wallet never merged.
 class ConsolidationsCard extends StatelessWidget {
-  const ConsolidationsCard({super.key, required this.wallet, required this.consolidations, required this.onMerge, required this.onUndo, this.busy = false});
+  const ConsolidationsCard({super.key, required this.wallet, required this.consolidations, required this.onMerge, required this.onUndo, this.busy = false, this.available = true});
 
   final Wallet wallet;
   final List<WalletConsolidation> consolidations;
   final VoidCallback onMerge;
   final ValueChanged<WalletConsolidation> onUndo;
   final bool busy;
+
+  /// False in the demo: «غير متاح في وضع التجربة», no merge button.
+  final bool available;
 
   @override
   Widget build(BuildContext context) {
@@ -131,8 +136,12 @@ class ConsolidationsCard extends StatelessWidget {
                 Text(context.t('محفظة كانت طريقة للوصول لفلوس حساب تاني تتحول لوسيلة دفع عليه، وتاريخها يفضل زي ما هو'), style: muted),
               ]),
             ),
-            if (mergeable) TextButton.icon(onPressed: busy ? null : onMerge, icon: const Icon(LucideIcons.gitMerge, size: 16), label: Text(context.t('دمج في حساب'))),
+            if (mergeable && available) TextButton.icon(onPressed: busy ? null : onMerge, icon: const Icon(LucideIcons.gitMerge, size: 16), label: Text(context.t('دمج في حساب'))),
           ]),
+          if (!available) ...[
+            const SizedBox(height: 8),
+            Text(context.t('دمج المحافظ غير متاح في وضع التجربة'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.text)),
+          ],
           if (into != null) ...[
             const SizedBox(height: 8),
             Text(context.t('تم دمجها في «{0}» يوم {1} — سجلها كله محفوظ هنا', [into.targetWalletName, context.shortDate(into.date)]), style: TextStyle(fontSize: 13, color: p.text)),
