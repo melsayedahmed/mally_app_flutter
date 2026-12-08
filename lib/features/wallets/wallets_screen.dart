@@ -23,6 +23,7 @@ import '../../data/more/more_repositories.dart' show WalletTrend;
 import '../../data/server_repo.dart';
 import '../../ui/widgets/choices.dart' show ToggleRow;
 import '../../ui/widgets/form_controls.dart';
+import '../../data/wallets/payment_instruments.dart';
 import 'wallet_card.dart';
 import 'wallet_detail_screen.dart';
 import 'wallet_form_screen.dart';
@@ -67,6 +68,9 @@ class _WalletsScreenState extends State<WalletsScreen> {
   // The web's extras: the 30-day trends, the saved order (mode + custom ids) and a reorder draft.
   Map<int, WalletTrend> _trends = const {};
   bool _trendsLoading = true;
+
+  /// Each wallet's active payment methods (labels), for its card; none when they can't be loaded.
+  Map<int, List<String>> _instruments = const {};
   String _mode = 'custom';
   List<int>? _draft;
   bool _savingOrder = false;
@@ -100,6 +104,14 @@ class _WalletsScreenState extends State<WalletsScreen> {
       try {
         final order = await repos.parity.walletExtras.order();
         if (mounted && request == _request) setState(() => _mode = order.text('mode', 'custom'));
+      } catch (_) {}
+      try {
+        final all = await repos.instruments.list();
+        final byWallet = <int, List<String>>{};
+        for (final i in all.where((i) => i.isActive)) {
+          (byWallet[i.walletId] ??= []).add(instrumentLabel(i));
+        }
+        if (mounted && request == _request) setState(() => _instruments = byWallet);
       } catch (_) {}
       try {
         final trends = await repos.parity.walletExtras.trends();
@@ -298,7 +310,7 @@ class _WalletsScreenState extends State<WalletsScreen> {
         for (final currency in {for (final w in shown) w.currency}) ...[
           if (shown.map((w) => w.currency).toSet().length > 1) Padding(padding: const EdgeInsets.fromLTRB(4, 4, 4, 6), child: Text(currency, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: p.textMuted))),
           for (final w in shown.where((w) => w.currency == currency))
-            Padding(padding: const EdgeInsets.only(bottom: 12), child: Entrance(index: 1, child: WalletCard(wallet: w, trend: _trends[w.id], trendsLoading: _trendsLoading, onTap: () => _open(w)))),
+            Padding(padding: const EdgeInsets.only(bottom: 12), child: Entrance(index: 1, child: WalletCard(wallet: w, trend: _trends[w.id], trendsLoading: _trendsLoading, instruments: _instruments[w.id] ?? const [], onTap: () => _open(w)))),
         ],
         if (cards.isNotEmpty) ...[
           const SizedBox(height: 6),

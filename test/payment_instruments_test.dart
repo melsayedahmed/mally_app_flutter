@@ -16,6 +16,7 @@ import 'package:mally/data/wallets/wallets_repository.dart';
 import 'package:mally/features/transactions/transactions_controller.dart';
 import 'package:mally/features/transactions/tx_form_screen.dart';
 import 'package:mally/features/wallets/instruments.dart';
+import 'package:mally/ui/widgets/choices.dart';
 import 'package:mally/ui/widgets/form_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -289,31 +290,25 @@ void main() {
       expect(find.text('The wallet is archived — no new payment methods can be added to it.'), findsOneWidget);
     });
 
-    testWidgets('an expense on the bank account, paid by its card: saved with it; the wallet’s money only', (tester) async {
+    testWidgets('an expense paid by the bank’s card: one list, the card chooses its wallet with it; the wallet’s money only', (tester) async {
       final repos = demoRepos(transactionsLatency: Duration.zero);
-      await host(tester, const TxFormScreen(walletId: 2), repos: repos, settle: false);
+      // No wallet chosen yet.
+      await host(tester, const TxFormScreen(), repos: repos, settle: false);
       await steps(tester, 12);
       await tester.enterText(find.byType(TextField).first, '125');
       final category = demoFilterOptions.categories.first.name;
       await tester.ensureVisible(find.text(category).first);
       await tester.tap(find.text(category).first);
       await steps(tester);
-      // The bank account offers its own active instruments (not the archived one).
-      expect(find.text('كارت قديم •••• 1100'), findsNothing);
-      await tester.ensureVisible(find.text('كارت البنك •••• 4821'));
-      await tester.tap(find.text('كارت البنك •••• 4821'));
-      await steps(tester);
-      // Another wallet without instruments: the choice is let go and no picker is shown.
-      await tester.ensureVisible(find.text('كاش').first);
-      await tester.tap(find.text('كاش').first);
-      await steps(tester);
+      // «دفعت من»: each wallet, then its own active cards / apps (never the archived one).
+      expect(find.text('دفعت من'), findsOneWidget);
+      expect(find.text('البنك · كارت قديم •••• 1100'), findsNothing);
       expect(find.text('بدون وسيلة دفع'), findsNothing);
-      await tester.ensureVisible(find.text('البنك').first);
-      await tester.tap(find.text('البنك').first);
+      // Tapping the card chooses the bank account with it.
+      await tester.ensureVisible(find.text('البنك · كارت البنك •••• 4821'));
+      await tester.tap(find.text('البنك · كارت البنك •••• 4821'));
       await steps(tester);
-      expect(find.text('كارت البنك •••• 4821'), findsOneWidget);
-      await tester.tap(find.text('كارت البنك •••• 4821'));
-      await steps(tester);
+      expect(find.textContaining('الرصيد الحالي'), findsOneWidget);
       await tester.ensureVisible(find.byType(PrimaryButton).last);
       await tester.tap(find.byType(PrimaryButton).last);
       await steps(tester, 15);
@@ -323,21 +318,35 @@ void main() {
       expect(page.items.map((r) => (r.amount, r.walletId, r.instrumentName)), [(Money.parse('125'), 2, 'كارت البنك')]);
     });
 
-    testWidgets('a transfer: each side offers its own wallet’s instruments; the destination without any shows none', (tester) async {
+    testWidgets('tapping the wallet itself lets the card go; another wallet without any offers the wallet alone', (tester) async {
+      final repos = demoRepos(transactionsLatency: Duration.zero);
+      await host(tester, const TxFormScreen(walletId: 2), repos: repos, settle: false);
+      await steps(tester, 12);
+      await tester.ensureVisible(find.text('البنك · كارت البنك •••• 4821'));
+      await tester.tap(find.text('البنك · كارت البنك •••• 4821'));
+      await steps(tester);
+      expect(tester.widget<ChoicePill>(find.widgetWithText(ChoicePill, 'البنك · كارت البنك •••• 4821')).selected, isTrue);
+      await tester.ensureVisible(find.widgetWithText(ChoicePill, 'البنك'));
+      await tester.tap(find.widgetWithText(ChoicePill, 'البنك'));
+      await steps(tester);
+      expect(tester.widget<ChoicePill>(find.widgetWithText(ChoicePill, 'البنك · كارت البنك •••• 4821')).selected, isFalse);
+      expect(tester.widget<ChoicePill>(find.widgetWithText(ChoicePill, 'البنك')).selected, isTrue);
+      expect(find.textContaining('كاش ·'), findsNothing);
+    });
+
+    testWidgets('a transfer: each side lists its wallets with their cards / apps; the destination never the source', (tester) async {
       final repos = demoRepos(transactionsLatency: Duration.zero);
       await host(tester, const TxFormScreen(kind: FormKind.transfer, walletId: 2), repos: repos, settle: false);
       await steps(tester, 12);
-      expect(find.text('وسيلة الدفع من «البنك»'), findsOneWidget);
-      // The destination (cash) has no instruments: no destination picker.
+      // The bank (the source) is offered with its card on the source side only.
+      expect(find.text('البنك · كارت البنك •••• 4821'), findsOneWidget);
       await tester.ensureVisible(find.text('كاش').last);
       await tester.tap(find.text('كاش').last);
       await steps(tester);
-      expect(find.textContaining('وسيلة الاستلام في'), findsNothing);
-      // Swapped: the source is now cash (no picker), the destination the bank account (its own instruments).
+      // Swapped: cash is the source, the bank the destination — now offered on both sides.
       await tester.tap(find.byTooltip('تبديل المحفظتين'));
       await steps(tester);
-      expect(find.textContaining('وسيلة الدفع من'), findsNothing);
-      expect(find.text('وسيلة الاستلام في «البنك»'), findsOneWidget);
+      expect(find.text('البنك · كارت البنك •••• 4821'), findsNWidgets(2));
     });
   });
 }

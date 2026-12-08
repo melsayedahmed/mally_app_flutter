@@ -20,7 +20,6 @@ import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_field.dart';
 import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
-import '../wallets/instruments.dart';
 import 'widgets/tx_row.dart' show tagDot;
 
 enum FormKind {
@@ -369,12 +368,19 @@ class _TxFormScreenState extends State<TxFormScreen> {
             ],
           ),
         ),
-      FormSection(child: _walletGroup(context, label: _kind == FormKind.transfer ? 'من محفظة' : 'المحفظة', value: _walletId, errorKey: 'walletId', onChanged: (id) {
+      // One list: each wallet, then the cards / apps that reach its money (choosing the card chooses its wallet).
+      FormSection(
+          child: _walletGroup(context,
+              label: switch (_kind) { FormKind.transfer => 'من محفظة', FormKind.expense => 'دفعت من', FormKind.income => 'استلمت في' },
+              value: _walletId,
+              instrumentId: _instrumentId,
+              keepId: (w) => _keep(w),
+              errorKey: 'walletId',
+              instrumentErrorKey: _kind == FormKind.transfer ? 'fromInstrumentId' : 'instrumentId', onChanged: (id, instrument) {
         _touch();
         setState(() {
           _walletId = id;
-          // Another wallet keeps the instrument only if it is one of its own active ones.
-          _instrumentId = instrumentAfterWalletChange(_instruments, _instrumentId, id);
+          _instrumentId = instrument;
           if (_toWalletId == id) {
             _toWalletId = null;
             _toInstrumentId = null;
@@ -382,19 +388,6 @@ class _TxFormScreenState extends State<TxFormScreen> {
           _applyFee = _editing ? _applyFee : _defaultFee();
         });
       })),
-      InstrumentPicker(
-        instruments: _instruments,
-        wallet: from,
-        value: _instrumentId,
-        keepId: _keep(_walletId),
-        label: _kind == FormKind.transfer ? 'وسيلة الدفع من «{0}»' : 'وسيلة الدفع',
-        labelArgs: _kind == FormKind.transfer ? [from?.name ?? ''] : const [],
-        error: _err(_kind == FormKind.transfer ? 'fromInstrumentId' : 'instrumentId'),
-        onChanged: (id) {
-          _touch();
-          setState(() => _instrumentId = id);
-        },
-      ),
       if (_kind == FormKind.transfer) ...[
         Center(
           child: Tooltip(
@@ -425,26 +418,22 @@ class _TxFormScreenState extends State<TxFormScreen> {
             ),
           ),
         ),
-        FormSection(top: 6, child: _walletGroup(context, label: 'إلى محفظة', value: _toWalletId, errorKey: 'toWalletId', exclude: _walletId, onChanged: (id) {
+        FormSection(
+            top: 6,
+            child: _walletGroup(context,
+                label: 'إلى محفظة',
+                value: _toWalletId,
+                instrumentId: _toInstrumentId,
+                keepId: (w) => _keep(w, destination: true),
+                errorKey: 'toWalletId',
+                instrumentErrorKey: 'toInstrumentId',
+                exclude: _walletId, onChanged: (id, instrument) {
           _touch();
           setState(() {
             _toWalletId = id;
-            _toInstrumentId = instrumentAfterWalletChange(_instruments, _toInstrumentId, id);
+            _toInstrumentId = instrument;
           });
         })),
-        InstrumentPicker(
-          instruments: _instruments,
-          wallet: _wallet(_toWalletId),
-          value: _toInstrumentId,
-          keepId: _keep(_toWalletId, destination: true),
-          label: 'وسيلة الاستلام في «{0}»',
-          labelArgs: [_wallet(_toWalletId)?.name ?? ''],
-          error: _err('toInstrumentId'),
-          onChanged: (id) {
-            _touch();
-            setState(() => _toInstrumentId = id);
-          },
-        ),
         if (_conversion) ...[
           FormSection(
             child: Builder(builder: (context) {
@@ -499,20 +488,52 @@ class _TxFormScreenState extends State<TxFormScreen> {
     return rule || (_editing && _applyFee);
   }
 
-  Widget _walletGroup(BuildContext context, {required String label, required int? value, required String errorKey, required ValueChanged<int> onChanged, int? exclude}) {
+  /// A side's wallets, each followed by its cards / apps (InstaPay, then «InstaPay · البنك الأهلي»): tapping the card
+  /// chooses its wallet with it; tapping the wallet chooses no instrument. Without instruments, the wallets as before.
+  Widget _walletGroup(
+    BuildContext context, {
+    required String label,
+    required int? value,
+    required int? instrumentId,
+    required int? Function(int walletId) keepId,
+    required String errorKey,
+    required String instrumentErrorKey,
+    required void Function(int walletId, int? instrumentId) onChanged,
+    int? exclude,
+  }) {
     final p = context.palette;
     final selected = _wallet(value);
+    final choices = payFromChoices([for (final w in _wallets!) if (w.id != exclude) w], _instruments, keepId: keepId);
+    final withInstruments = choices.any((c) => c.instrument != null);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ChoiceGroup(
-          label: context.t(label),
-          error: _err(errorKey),
+          label: context.t(withInstruments || _kind == FormKind.transfer ? label : 'المحفظة'),
+          error: _err(errorKey) ?? _err(instrumentErrorKey),
           children: [
-            for (final w in _wallets!)
-              if (w.id != exclude) ChoicePill(label: w.currency == 'EGP' ? w.name : '${w.name} · ${w.currency}', dot: Color(w.color), selected: value == w.id, onTap: () => onChanged(w.id)),
+            for (final c in choices)
+              if (c.instrument case final i?)
+                ChoicePill(
+                  label: '${c.wallet.name} · ${instrumentLabel(i, context.t)}',
+                  icon: LucideIcons.creditCard,
+                  selected: value == c.wallet.id && instrumentId == i.id,
+                  onTap: () => onChanged(c.wallet.id, i.id),
+                )
+              else
+                ChoicePill(
+                  label: c.wallet.currency == 'EGP' ? c.wallet.name : '${c.wallet.name} · ${c.wallet.currency}',
+                  dot: Color(c.wallet.color),
+                  selected: value == c.wallet.id && instrumentId == null,
+                  onTap: () => onChanged(c.wallet.id, null),
+                ),
           ],
         ),
+        if (withInstruments)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(context.t('الكارت أو التطبيق يختار محفظته معه — الرصيد يتغير في المحفظة وحدها.'), style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+          ),
         if (selected != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),

@@ -40,7 +40,8 @@ class ChoicePill extends StatelessWidget {
             children: [
               if (dot != null) ...[SizedBox.square(dimension: 9, child: DecoratedBox(decoration: BoxDecoration(color: dot, shape: BoxShape.circle))), const SizedBox(width: 7)],
               if (icon != null) ...[Icon(icon, size: 15, color: selected ? p.brandText : p.textMuted), const SizedBox(width: 6)],
-              ExcludeSemantics(child: Text(label, style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? p.brandText : p.text))),
+              // A long label («InstaPay · البنك الأهلي المصري •••• 4821») ends in «…» within the screen's width.
+              Flexible(child: ExcludeSemantics(child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: selected ? FontWeight.w800 : FontWeight.w600, color: selected ? p.brandText : p.text)))),
               if (selected) ...[const SizedBox(width: 6), Icon(LucideIcons.check, size: 15, color: p.brandText)],
             ],
           ),

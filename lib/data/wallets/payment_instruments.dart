@@ -137,6 +137,18 @@ int? instrumentAfterWalletChange(List<PaymentInstrument> list, int? instrumentId
   return i != null && i.walletId == walletId && i.isActive ? instrumentId : null;
 }
 
+/// One entry of the «دفعت من» / «استلمت في» list: a wallet, or one of its cards / apps (choosing the card chooses its
+/// wallet with it). The balance changes in the wallet only.
+typedef PayFrom = ({Wallet wallet, PaymentInstrument? instrument});
+
+/// Each wallet, then the instruments a record on it can name (its active ones; an edit's own kept on its own wallet).
+List<PayFrom> payFromChoices(List<Wallet> wallets, List<PaymentInstrument> instruments, {int? Function(int walletId)? keepId}) => [
+      for (final w in wallets) ...[
+        (wallet: w, instrument: null),
+        for (final i in instrumentChoices(instruments, w, keepId: keepId?.call(w.id))) (wallet: w, instrument: i),
+      ],
+    ];
+
 /// The list filter's choices: every instrument (archived ones too: their records stay), of one wallet when chosen.
 List<PaymentInstrument> instrumentFilterOptions(List<PaymentInstrument> list, {int? walletId}) => [for (final i in list) if (walletId == null || i.walletId == walletId) i];
 

@@ -3186,6 +3186,7 @@ const Map<String, String> _en = {
   'وسيلة الدفع المحددة غير موجودة': "The chosen payment method doesn't exist", // not in en.ts
   'تحويل دمج — يتعدّل أو يتحذف بالتراجع عن الدمج فقط': 'Merge transfer — changed or removed only by undoing the merge', // not in en.ts
   'حركة أخرى': 'Other movement', // not in en.ts
+  'الكارت أو التطبيق يختار محفظته معه — الرصيد يتغير في المحفظة وحدها.': 'A card or app chooses its wallet with it — only the wallet’s balance changes.', // not in en.ts
   'دمج المحافظ غير متاح في وضع التجربة': 'Merging wallets isn’t available in the demo', // not in en.ts
   'الاسترداد غير متاح في وضع التجربة': 'Refunds aren’t available in the demo', // not in en.ts
 };

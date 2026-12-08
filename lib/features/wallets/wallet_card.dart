@@ -23,7 +23,7 @@ IconData walletTypeIcon(WalletType t) => switch (t) {
     };
 
 class WalletCard extends StatelessWidget {
-  const WalletCard({super.key, required this.wallet, required this.trend, required this.trendsLoading, required this.onTap, this.trailing});
+  const WalletCard({super.key, required this.wallet, required this.trend, required this.trendsLoading, required this.onTap, this.trailing, this.instruments = const []});
 
   final Wallet wallet;
   final WalletTrend? trend;
@@ -32,6 +32,10 @@ class WalletCard extends StatelessWidget {
 
   /// Replaces the chevron (the reorder arrows).
   final Widget? trailing;
+
+  /// The cards and apps that reach this wallet's money (its active payment methods' labels), shown under the
+  /// balance so a payment method is seen where its wallet is; the balance is the wallet's alone.
+  final List<String> instruments;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +102,18 @@ class WalletCard extends StatelessWidget {
                   Text('${context.t('افتتاحي')} ', style: TextStyle(fontSize: 12, color: p.textMuted)),
                   MoneyText(w.openingBalance, currency: w.currency, style: TextStyle(fontSize: 12, color: p.textMuted)),
                 ]),
+                if (instruments.isNotEmpty) ...[
+                  const SizedBox(height: 4),
+                  Semantics(
+                    label: '${context.t('وسائل الدفع')}: ${instruments.join('، ')}',
+                    excludeSemantics: true,
+                    child: Row(children: [
+                      Icon(LucideIcons.creditCard, size: 13, color: p.textMuted),
+                      const SizedBox(width: 4),
+                      Expanded(child: Text(instruments.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textMuted))),
+                    ]),
+                  ),
+                ],
                 const SizedBox(height: 6),
                 Divider(height: 1, thickness: 1, color: p.divider),
                 const SizedBox(height: 6),
