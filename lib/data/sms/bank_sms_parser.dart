@@ -66,7 +66,7 @@ final _code = RegExp(r'\b(otp|one[- ]time|verification|passcode|password|pin)\b|
 final _balance = RegExp(r'(available balance|avail(?:able)?\.? ?bal(?:ance)?|avl\.? ?bal|current balance|\bbalance\b|\bbal\b|الرصيد|رصيدك|رصيد متاح|رصيدكم)[^.\n]*', caseSensitive: false);
 
 final _credit = RegExp(
-  r'\b(credited|received|deposit(?:ed)?|refund(?:ed)?|reversal|incoming|added to)\b|إيداع|ايداع|إضافة|اضافة|أضيف|اضيف|استلام|استلمت|وارد|إلى حسابك|الى حسابك|لحسابك|في حسابك|استرداد',
+  r'\b(credited|received|deposit(?:ed)?|refund(?:ed)?|reversal|incoming|added to)\b|إيداع|ايداع|إضافة|اضافة|أضيف|اضيف|استلام|استلمت|وارد|إلى حسابك|الى حسابك|لحسابك|في حسابك|استرداد|راتب',
   caseSensitive: false,
 );
 final _debit = RegExp(
@@ -75,8 +75,8 @@ final _debit = RegExp(
 );
 
 /// Money that came to the user's own account / card / wallet: in, whatever word moved it («تحويل إلى حسابك»).
-final _toYou = RegExp(r'(?:إلى|الى|ل|في) ?(?:حسابك|حسابكم|بطاقتك|محفظتك)|\bto your (?:account|card|wallet)\b', caseSensitive: false);
-final _fromYou = RegExp(r'من (?:حسابك|حسابكم|بطاقتك|بطاقتكم|محفظتك)|\bfrom your (?:account|card|wallet)\b', caseSensitive: false);
+final _toYou = RegExp(r'(?:إلى|الى|ل|في|على) ?(?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bto your (?:account|card|wallet)\b', caseSensitive: false);
+final _fromYou = RegExp(r'من (?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bfrom your (?:account|card|wallet)\b', caseSensitive: false);
 
 const _currency = r'(EGP|L\.?E\.?|E\.?G\.?P\.?|USD|US\$|\$|EUR|SAR|AED|GBP|جنيه(?: مصري)?|جنيها|جم|ج\.م\.?|دولار|يورو|ريال|درهم)';
 const _number = r'(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)';
@@ -89,7 +89,7 @@ final _lastFour = RegExp(
   caseSensitive: false,
 );
 // (Dart's \b knows Latin letters only: an Arabic word ends at a space.)
-final _merchant = RegExp(r'(?:\bat\b|لدى|لدي|عند)\s+(.+?)(?=\s+(?:on\b|at\b|في |بتاريخ|يوم )|\s+\d|[,;\n]|\.(?:\s|$)|$)', caseSensitive: false);
+final _merchant = RegExp(r'(?:\bat\b|لدى|لدي|عند)\s+(.+?)(?=\s+(?:on\b|at\b|في |بتاريخ|يوم )|\s+\d{1,2}[/-]\d|[,;\n]|\.(?:\s|$)|$)', caseSensitive: false);
 
 String _currencyOf(String s) {
   final c = s.toUpperCase().replaceAll('.', '');

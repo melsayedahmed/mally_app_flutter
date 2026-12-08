@@ -22,6 +22,7 @@ import 'repositories.dart';
 import '../ui/widgets/feedback.dart';
 import '../ui/widgets/member_photo.dart';
 import '../data/sms/bank_sms_service.dart';
+import '../data/sms/sms_templates.dart';
 import 'mally_app.dart';
 
 /// The signed-in app: the bottom bar, the centre «+», and the four tabs
@@ -55,8 +56,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _repos.changes.addListener(_refreshUnread);
       final api = _repos.api;
       if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice);
-      // Bank messages (direct-download Android build, when the user turned it on): a look each time the app opens.
-      if (api != null) BankSms.instance.scan().catchError((_) {});
+      // Bank messages (direct-download Android build, when the user turned it on): a look each time the app opens,
+      // with the bank formats the administrator taught.
+      if (api != null) {
+        BankSms.instance.templatesSource = () async => [for (final j in (await api.get('/sms-templates') as List).cast<Map<String, dynamic>>()) SmsTemplateRule.fromJson(j)];
+        BankSms.instance.scan().catchError((_) {});
+      }
     });
   }
 

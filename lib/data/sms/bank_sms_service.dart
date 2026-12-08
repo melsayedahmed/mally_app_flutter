@@ -6,6 +6,7 @@ import 'package:mally_sms/mally_sms.dart';
 
 import '../wallets/payment_instruments.dart';
 import 'bank_sms_parser.dart';
+import 'sms_templates.dart';
 
 /// «قراءة رسائل البنك» (P2): off until the user turns it on and the phone allows it; the direct-download Android build
 /// only. When on, each time the app opens it reads the messages of known bank and wallet senders received since its
@@ -66,6 +67,22 @@ class MemorySmsStateStore implements SmsStateStore {
   Future<void> delete() async => value = null;
 }
 
+/// A message read by the administrator's templates first (the sender's own first), else by the general reading.
+SmsTransaction? readSms(PhoneSms m, List<SmsTemplateRule> templates) {
+  final r = readWithTemplates(templates, m.body, sender: m.sender);
+  if (r == null) return parseBankSms(id: m.id, sender: m.sender, body: m.body, date: m.date);
+  return SmsTransaction(
+    smsId: m.id,
+    sender: m.sender,
+    date: m.date,
+    direction: r.rule.direction == 'credit' ? SmsDirection.credit : SmsDirection.debit,
+    amount: r.read.amount,
+    currency: r.rule.currency,
+    lastFour: r.read.card,
+    merchant: r.read.merchant,
+  );
+}
+
 /// Where a suggestion's money is: the wallet of the active payment method whose last four digits the message names.
 PaymentInstrument? instrumentForSms(SmsTransaction s, List<PaymentInstrument> instruments) {
   final four = s.lastFour;
@@ -99,6 +116,12 @@ class BankSms {
   final lastScan = ValueNotifier<DateTime?>(null);
 
   List<String> _handled = [];
+
+  /// How each bank writes its messages, taught by the administrator (the last downloaded, kept for offline looks).
+  List<SmsTemplateRule> _templates = const [];
+
+  /// Downloads the active templates (set by the app once signed in; none in tests or the demo).
+  Future<List<SmsTemplateRule>> Function()? templatesSource;
   bool _loaded = false;
   Future<void>? _scanning;
 
@@ -114,6 +137,7 @@ class BankSms {
       lastScan.value = j['lastScan'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastScan'] as int);
       _handled = [for (final k in j['handled'] as List? ?? const []) k as String];
       pending.value = [for (final p in j['pending'] as List? ?? const []) SmsTransaction.fromJson(Map<String, dynamic>.from(p as Map))];
+      _templates = [for (final t in j['templates'] as List? ?? const []) SmsTemplateRule.fromJson(Map<String, dynamic>.from(t as Map))];
     } catch (_) {
       await store.delete();
     }
@@ -124,6 +148,7 @@ class BankSms {
         'lastScan': lastScan.value?.millisecondsSinceEpoch,
         'handled': _handled,
         'pending': [for (final p in pending.value) p.toJson()],
+        'templates': [for (final t in _templates) t.toJson()],
       }));
 
   /// Turns it on: asks the phone (once), then looks at the last [firstLook]. False when not allowed.
@@ -152,13 +177,22 @@ class BankSms {
     await load();
     if (!enabled.value || supported.value != true) return;
     if (!await source.granted().catchError((_) => false)) return; // Taken back in the phone's settings.
+    final fetch = templatesSource;
+    if (fetch != null) {
+      try {
+        _templates = await fetch();
+      } catch (_) {
+        // Offline or an older server: the last downloaded templates.
+      }
+    }
     final now = _clock();
     final since = lastScan.value ?? now.subtract(firstLook);
-    final messages = await source.inbox(since: since, senders: kBankSmsSenders);
+    final senders = {...kBankSmsSenders, for (final t in _templates) t.sender}.toList();
+    final messages = await source.inbox(since: since, senders: senders);
     final known = {..._handled, for (final p in pending.value) p.key};
     final found = <SmsTransaction>[];
     for (final m in messages) {
-      final t = parseBankSms(id: m.id, sender: m.sender, body: m.body, date: m.date);
+      final t = readSms(m, _templates);
       if (t == null || known.contains(t.key)) continue;
       known.add(t.key);
       found.add(t);
@@ -183,6 +217,7 @@ class BankSms {
     pending.value = const [];
     lastScan.value = null;
     _handled = [];
+    _templates = const [];
     await store.delete().catchError((_) {});
   }
 }

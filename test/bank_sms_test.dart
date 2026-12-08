@@ -52,6 +52,21 @@ void main() {
       expect((atm.direction, atm.amount, atm.lastFour), (SmsDirection.debit, '500', '4821'));
     });
 
+    test('Egyptian formats seen on phones (invented values): instant transfers in and out, a top-up, a debit card, a wallet withdrawal, a salary', () {
+      final inTransfer = read('تم إضافة تحويل لحظي لحسابكم رقم 1111 بمبلغ 300.00 جم من شخص ما رقم مرجعي 123456789012 يوم 01-01 الساعة 10:00 للمزيد اتصل بـ 10000')!;
+      expect((inTransfer.direction, inTransfer.amount, inTransfer.lastFour), (SmsDirection.credit, '300.00', '1111'));
+      final outTransfer = read('تم تنفيذ تحويل لحظي من حسابكم رقم 1111 بمبلغ 450.00 جم إلى X*** Y**** رقم مرجعي 123456789012 يوم 01-01 الساعة 10:05 للمزيد اتصل بـ 10000')!;
+      expect((outTransfer.direction, outTransfer.amount), (SmsDirection.debit, '450.00'));
+      final topUp = read('تم خصم مبلغ 50.25 جم لحظيا باستخدام (شبكة المدفوعات اللحظية) من حسابكم رقم 1111 عند شحن موبايل يوم 01-02 الساعة23:32 مرجع التاجر 1234567890 للمزيد اتصل بـ 10000.')!;
+      expect((topUp.direction, topUp.amount, topUp.merchant), (SmsDirection.debit, '50.25', 'شحن موبايل'));
+      final card = read('تم خصم 75 EGP  من بطاقة الخصم المباشر رقم 2222  عند FUEL STATION 6 OF OCTOBER  يوم 02/01/27  الساعه 22:18  المتاح 999.99EGP  للمزيد إتصل ب ١٠٠٠٠')!;
+      expect((card.direction, card.amount, card.lastFour, card.merchant), (SmsDirection.debit, '75', '2222', 'FUEL STATION 6 OF OCTOBER'));
+      final wallet = read('تم سحب مبلغ 200.00 ج.م من محفظتك. رسوم العملية 2.00  ج.م.\nرصيد محفظتك الحالي 10.00 ج.م\n عرض ترويجي http://example.com')!;
+      expect((wallet.direction, wallet.amount), (SmsDirection.debit, '200.00'));
+      final salary = read('.عميلنا العزيز، تم تحويل راتبكم بمبلغ 1500.00 على كارتك')!;
+      expect((salary.direction, salary.amount, salary.currency), (SmsDirection.credit, '1500.00', 'EGP'));
+    });
+
     test('never a code, an offer, a balance alone or a message without an amount', () {
       expect(read('كود التحقق الخاص بك هو 482193 لعملية شراء بمبلغ 500 جنيه'), isNull);
       expect(read('Your OTP for the purchase of EGP 100 is 553201'), isNull);
