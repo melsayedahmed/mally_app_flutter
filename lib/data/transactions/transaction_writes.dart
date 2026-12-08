@@ -71,6 +71,7 @@ class Transfer {
     this.toInstrumentId,
     this.fromInstrumentName,
     this.toInstrumentName,
+    this.consolidationId,
   });
 
   factory Transfer.fromJson(Json j) => Transfer(
@@ -97,6 +98,7 @@ class Transfer {
         toInstrumentId: j['toInstrumentId'] as int?,
         fromInstrumentName: j.str('fromInstrumentName'),
         toInstrumentName: j.str('toInstrumentName'),
+        consolidationId: j['consolidationId'] as int?,
       );
 
   final int id;
@@ -130,6 +132,9 @@ class Transfer {
   final int? toInstrumentId;
   final String? fromInstrumentName;
   final String? toInstrumentName;
+
+  /// Made by merging a wallet into an account (P1·S8): changed or removed only by undoing the merge.
+  final int? consolidationId;
 
   bool get isConversion => fromCurrency != toCurrency;
 }

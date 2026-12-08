@@ -17,7 +17,7 @@ enum TxKind {
 }
 
 /// How a movement counts in reports (WALLET_MOVEMENT_CLASS).
-enum MovementClass { income, expense, transfer, receivable, liability, investment, savings }
+enum MovementClass { income, expense, transfer, receivable, liability, investment, savings, adjustment }
 
 /// Every kind of wallet movement (WALLET_MOVEMENT_KINDS), with its effect on
 /// the wallet (+1 / −1, WALLET_MOVEMENT_EFFECT), class and Arabic label.
@@ -40,7 +40,11 @@ enum MovementKind {
   cloudFunding('cloud_funding', -1, MovementClass.investment, 'إيداع في سحابة ادخار'),
   cloudReturn('cloud_return', 1, MovementClass.investment, 'سحب من سحابة ادخار'),
   cardExternalPayment('card_external_payment', 1, MovementClass.liability, 'سداد قسط بدون محفظة'),
-  assetPayment('asset_payment', -1, MovementClass.investment, 'قسط أصل');
+  assetPayment('asset_payment', -1, MovementClass.investment, 'قسط أصل'),
+  /// Closing a wallet merged into an account (P1·S8): the same money recorded twice leaves the net worth. Never
+  /// income or expense; `_in` is reserved.
+  consolidationAdjustmentOut('consolidation_adjustment_out', -1, MovementClass.adjustment, 'تسوية دمج حسابات'),
+  consolidationAdjustmentIn('consolidation_adjustment_in', 1, MovementClass.adjustment, 'تسوية دمج حسابات');
 
   const MovementKind(this.api, this.effect, this.movementClass, this.label);
 

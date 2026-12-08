@@ -151,13 +151,21 @@ class _TransferBody extends StatelessWidget {
           row('ملاحظات', Text(t.notes ?? '—', textAlign: TextAlign.end, style: valueStyle)),
           row('تاريخ التسجيل', Text(context.timestamp(t.createdAt), style: valueStyle.copyWith(fontSize: 12.5))),
           const SizedBox(height: 18),
-          Row(
-            children: [
-              Expanded(child: SheetButton(icon: LucideIcons.trash2, label: context.t('حذف'), onTap: () => _delete(context))),
-              const SizedBox(width: 10),
-              Expanded(child: SheetButton(icon: LucideIcons.pencil, label: context.t('تعديل'), color: MallyColors.brand600, onTap: () => _edit(context))),
-            ],
-          ),
+          // A merge's transfer (P1·S8) is changed or removed only by undoing the merge, from the account's screen.
+          if (t.consolidationId != null)
+            Row(children: [
+              Icon(LucideIcons.gitMerge, size: 16, color: context.palette.textMuted),
+              const SizedBox(width: 6),
+              Expanded(child: Text(context.t('تحويل دمج — يتعدّل أو يتحذف بالتراجع عن الدمج فقط'), style: muted)),
+            ])
+          else
+            Row(
+              children: [
+                Expanded(child: SheetButton(icon: LucideIcons.trash2, label: context.t('حذف'), onTap: () => _delete(context))),
+                const SizedBox(width: 10),
+                Expanded(child: SheetButton(icon: LucideIcons.pencil, label: context.t('تعديل'), color: MallyColors.brand600, onTap: () => _edit(context))),
+              ],
+            ),
         ],
       ),
     );

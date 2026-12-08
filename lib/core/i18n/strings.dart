@@ -3184,6 +3184,7 @@ const Map<String, String> _en = {
   'هذه الخاصية غير متاحة حالياً': "This feature isn't available right now", // not in en.ts
   'وسيلة الدفع غير موجودة': 'Payment method not found', // not in en.ts
   'وسيلة الدفع المحددة غير موجودة': "The chosen payment method doesn't exist", // not in en.ts
+  'تحويل دمج — يتعدّل أو يتحذف بالتراجع عن الدمج فقط': 'Merge transfer — changed or removed only by undoing the merge', // not in en.ts
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

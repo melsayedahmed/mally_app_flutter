@@ -22,6 +22,7 @@ import '../data/transactions/transaction_models.dart';
 import '../data/transactions/transaction_writes.dart';
 import '../data/transactions/transactions_repository.dart';
 import '../data/wallets/demo_wallets.dart';
+import '../data/wallets/consolidations.dart';
 import '../data/wallets/payment_instruments.dart';
 import '../data/wallets/wallets_repository.dart';
 import '../data/calendar/calendar_repository.dart';
@@ -51,7 +52,7 @@ const apiBaseUrl = _apiFromBuild != '' ? _apiFromBuild : (kReleaseMode ? 'https:
 
 /// Every repository the screens use, built once at launch.
 class AppRepositories {
-  AppRepositories({required this.auth, required this.dashboard, required this.transactions, required this.onboarding, required this.notifications, required this.wallets, required this.writes, required this.search, required this.settlements, required this.cards, required this.installments, required this.associations, required this.recurring, this.planning = const UnavailablePlanningRepository(), this.salary = const UnavailableSalaryRepository(), this.calendar = const UnavailableCalendarRepository(), this.reports = const UnavailableReportsRepository(), this.wealth = const UnavailableWealthRepository(), this.investments = const UnavailableInvestmentsRepository(), this.insights = const UnavailableInsightsRepository(), this.instruments = const UnavailableInstrumentsRepository(), this.api, ParityRepos? parity}) : parity = parity ?? ParityRepos(api);
+  AppRepositories({required this.auth, required this.dashboard, required this.transactions, required this.onboarding, required this.notifications, required this.wallets, required this.writes, required this.search, required this.settlements, required this.cards, required this.installments, required this.associations, required this.recurring, this.planning = const UnavailablePlanningRepository(), this.salary = const UnavailableSalaryRepository(), this.calendar = const UnavailableCalendarRepository(), this.reports = const UnavailableReportsRepository(), this.wealth = const UnavailableWealthRepository(), this.investments = const UnavailableInvestmentsRepository(), this.insights = const UnavailableInsightsRepository(), this.instruments = const UnavailableInstrumentsRepository(), this.consolidations = const UnavailableConsolidationsRepository(), this.api, ParityRepos? parity}) : parity = parity ?? ParityRepos(api);
 
   /// The server, through one client (one cookie jar for every call).
   factory AppRepositories.api({Uri? baseUrl, CookiePersistence persistence = const SecureCookiePersistence(), OfflineStore? offline = const VaultOfflineStore()}) {
@@ -80,6 +81,7 @@ class AppRepositories {
       investments: ApiInvestmentsRepository(api),
       insights: ApiInsightsRepository(api),
       instruments: ApiInstrumentsRepository(api),
+      consolidations: ApiConsolidationsRepository(api),
     );
   }
 
@@ -142,6 +144,9 @@ class AppRepositories {
 
   /// Payment instruments (P1·S7): how each wallet's money is reached; no balance of their own.
   final InstrumentsRepository instruments;
+
+  /// Merging a wallet into an account (P1·S9): the demo has none (an empty list; a preview says it isn't available).
+  final ConsolidationsRepository consolidations;
 
   /// The web parity modules (account & security, transfers, freelance, AI, imports, advanced investments…). Server only.
   final ParityRepos parity;

@@ -20,6 +20,7 @@ import '../transactions/tx_form_screen.dart';
 import '../transactions/widgets/details_sheet.dart';
 import '../transactions/widgets/transfer_sheet.dart';
 import '../transactions/widgets/tx_row.dart' show MovementIcon;
+import 'consolidation.dart';
 import 'instruments.dart';
 import 'wallet_form_screen.dart';
 import '../../data/more/more_repositories.dart' show WalletTrend;
@@ -230,7 +231,12 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                     ]),
                   ),
                   // The cards and apps that reach this wallet's money (no balance of their own; none on a credit card).
-                  if (!w.isCreditCard) ...[const SizedBox(height: 12), WalletInstrumentsSection(key: ValueKey('instruments-${w.id}'), wallet: w)],
+                  if (!w.isCreditCard) ...[
+                    const SizedBox(height: 12),
+                    WalletInstrumentsSection(key: ValueKey('instruments-${w.id}'), wallet: w),
+                    const SizedBox(height: 12),
+                    WalletConsolidationsSection(key: ValueKey('merges-${w.id}'), wallet: w),
+                  ],
                   const SizedBox(height: 16),
                   MonthSwipe(
                     onStep: _step,

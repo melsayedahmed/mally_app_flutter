@@ -20,6 +20,7 @@ IconData classIcon(MovementClass c) => switch (c) {
       MovementClass.liability => LucideIcons.landmark,
       MovementClass.investment => LucideIcons.gem,
       MovementClass.savings => LucideIcons.piggyBank,
+      MovementClass.adjustment => LucideIcons.gitMerge,
     };
 
 /// The tinted icon tile of a movement: green for income, rose for expenses, neutral for the rest.

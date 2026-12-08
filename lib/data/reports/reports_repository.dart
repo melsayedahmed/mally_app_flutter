@@ -167,6 +167,7 @@ const cashFlowLineLabels = {
   'association_contribution': 'أقساط الجمعيات',
   'association_payout': 'استلام الجمعيات',
   'unclassified_expense': 'مصروفات غير مصنّفة',
+  'consolidation_adjustment': 'تسوية دمج حسابات',
 };
 const financingCostLabels = {
   'debt_interest': 'فوائد الديون',
