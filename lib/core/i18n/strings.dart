@@ -3186,6 +3186,20 @@ const Map<String, String> _en = {
   'وسيلة الدفع المحددة غير موجودة': "The chosen payment method doesn't exist", // not in en.ts
   'تحويل دمج — يتعدّل أو يتحذف بالتراجع عن الدمج فقط': 'Merge transfer — changed or removed only by undoing the merge', // not in en.ts
   'حركة أخرى': 'Other movement', // not in en.ts
+  "رسائل البنك": "Bank messages", // not in en.ts
+  "اقتراح العمليات من رسائل البنوك والمحافظ": "Records suggested from bank and wallet messages", // not in en.ts
+  "قراءة رسائل البنك": "Read bank messages", // not in en.ts
+  "لما تشغّلها، كل ما تفتح التطبيق بيقرأ رسائل البنوك والمحافظ المعروفة بس (زي الأهلي ومصر وCIB وإنستاباي وفودافون كاش) ويقترح عليك العملية: المبلغ، والكارت ومحفظته من وسائل الدفع، والتاجر. مفيش حاجة بتتسجل غير لما تأكدها بنفسك.": "When it’s on, each time you open the app it reads only messages from known banks and wallets (such as Al Ahly, Banque Misr, CIB, InstaPay and Vodafone Cash) and suggests the record: the amount, the card and its wallet from your payment methods, and the shop. Nothing is recorded until you confirm it yourself.", // not in en.ts
+  "الرسائل بتتقري على موبايلك بس: نصها مش بيتبعت لمالي ولا بيتحفظ، وباقي رسائلك مش بتتقري خالص. لما تقفلها القراءة بتقف والاقتراحات بتتمسح.": "Messages are read on your phone only: their text is never sent to Mally or kept, and your other messages are never read. Turning it off stops the reading and clears the suggestions.", // not in en.ts
+  "الموبايل مانع قراءة الرسائل — اسمح بها لمالي من إعدادات الموبايل ← التطبيقات ← مالي ← الأذونات، ثم شغّلها هنا.": "Your phone doesn’t let Mally read messages — allow it in the phone’s Settings → Apps → Mally → Permissions, then turn it on here.", // not in en.ts
+  "{0} عملية جديدة من رسائل البنك": "{0} new records from bank messages", // not in en.ts
+  "مفيش رسائل بنك جديدة": "No new bank messages", // not in en.ts
+  "افحص الرسائل الآن": "Check messages now", // not in en.ts
+  "عمليات مقترحة": "Suggested records", // not in en.ts
+  "مفيش عمليات مستنية. أي رسالة بنك جديدة هتظهر هنا لما تفتح التطبيق.": "Nothing waiting. Any new bank message shows here when you open the app.", // not in en.ts
+  "كارت ينتهي بـ {0} — اختار محفظته": "Card ending in {0} — choose its wallet", // not in en.ts
+  "اختار المحفظة": "Choose the wallet", // not in en.ts
+  "{0} عملية من رسائل البنك مستنية تأكيدك": "{0} records from bank messages are waiting for you", // not in en.ts
   'الكارت أو التطبيق يختار محفظته معه — الرصيد يتغير في المحفظة وحدها.': 'A card or app chooses its wallet with it — only the wallet’s balance changes.', // not in en.ts
   'دمج المحافظ غير متاح في وضع التجربة': 'Merging wallets isn’t available in the demo', // not in en.ts
   'الاسترداد غير متاح في وضع التجربة': 'Refunds aren’t available in the demo', // not in en.ts

@@ -42,7 +42,7 @@ Future<String?> openTxForm(BuildContext context, {FormKind kind = FormKind.expen
 /// whole time the form is open, so a retry after a dropped connection can never
 /// record it twice. Fees are the server's: the form only says whether to apply them.
 class TxFormScreen extends StatefulWidget {
-  const TxFormScreen({super.key, this.kind = FormKind.expense, this.record, this.transfer, this.walletId});
+  const TxFormScreen({super.key, this.kind = FormKind.expense, this.record, this.transfer, this.walletId, this.prefill});
 
   final FormKind kind;
   final TxRecord? record;
@@ -51,8 +51,22 @@ class TxFormScreen extends StatefulWidget {
   /// Start with this wallet (opened from a wallet).
   final int? walletId;
 
+  /// A new record started from what something else read (a bank message): every field stays editable.
+  final TxPrefill? prefill;
+
   @override
   State<TxFormScreen> createState() => _TxFormScreenState();
+}
+
+/// What a new record starts with (a bank message's amount, day, wallet and card); the user checks and saves it.
+class TxPrefill {
+  const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description});
+
+  final String amount;
+  final DateTime date;
+  final int? walletId;
+  final int? instrumentId;
+  final String? description;
 }
 
 class _TxFormScreenState extends State<TxFormScreen> {
@@ -117,6 +131,14 @@ class _TxFormScreenState extends State<TxFormScreen> {
     } else {
       _walletId = widget.walletId;
       _applyFee = false;
+      final f = widget.prefill;
+      if (f != null) {
+        _amount.text = f.amount;
+        _date = DateTime(f.date.year, f.date.month, f.date.day);
+        _walletId = f.walletId ?? _walletId;
+        _instrumentId = f.instrumentId;
+        _description.text = f.description ?? '';
+      }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }

@@ -94,22 +94,35 @@ jobs:
           echo "tag=v$name-$code" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
-        run: flutter build apk --release --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
+        # The direct-download build (it may read bank SMS when the user turns it on).
+        run: flutter build apk --flavor direct --release --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
 
       - name: Build App Bundle
-        run: flutter build appbundle --release --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
+        # The Google Play build: never any SMS permission.
+        run: flutter build appbundle --flavor play --release --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
 
       - name: Check the signature
         run: |
           apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
           echo "$apksigner"
           # The certificate is public; printing it shows what signed the APK.
-          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-release.apk 2>&1 | tee certs.txt
+          "$apksigner" verify --print-certs build/app/outputs/flutter-apk/app-direct-release.apk 2>&1 | tee certs.txt
           sha=$(grep -i 'certificate SHA-256 digest' certs.txt | head -1 | awk '{print $NF}' | tr -d ':' | tr 'A-F' 'a-f')
           if [ "$sha" != "$UPLOAD_CERT_SHA256" ]; then echo "::error::APK signed with $sha, not the upload key"; exit 1; fi
-          keytool -printcert -jarfile build/app/outputs/bundle/release/app-release.aab | grep -qi "SHA256: *$(echo "$UPLOAD_CERT_SHA256" | sed 's/../&:/g; s/:$//')" \
+          keytool -printcert -jarfile build/app/outputs/bundle/playRelease/app-play-release.aab | grep -qi "SHA256: *$(echo "$UPLOAD_CERT_SHA256" | sed 's/../&:/g; s/:$//')" \
             || { echo "::error::App bundle not signed with the upload key"; exit 1; }
           echo "Signed with the upload key ($sha)"
+
+      - name: Check the SMS permission (direct APK only, never the Play bundle)
+        run: |
+          aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
+          "$aapt2" dump permissions build/app/outputs/flutter-apk/app-direct-release.apk | tee perms.txt
+          grep -q 'android.permission.READ_SMS' perms.txt || { echo "::error::The direct APK lost READ_SMS"; exit 1; }
+          # The bundle's manifest is a protocol buffer: its permission names are stored as plain text.
+          if unzip -p build/app/outputs/bundle/playRelease/app-play-release.aab base/manifest/AndroidManifest.xml | grep -aq 'SMS'; then
+            echo "::error::The Google Play bundle asks for an SMS permission"; exit 1
+          fi
+          echo "READ_SMS in the direct APK only"
 
       - name: Publish the release
         env:
@@ -119,8 +132,8 @@ jobs:
           CODE: ${{ steps.version.outputs.code }}
         run: |
           mkdir -p dist
-          cp build/app/outputs/flutter-apk/app-release.apk dist/mally.apk
-          cp build/app/outputs/bundle/release/app-release.aab dist/mally.aab
+          cp build/app/outputs/flutter-apk/app-direct-release.apk dist/mally.apk
+          cp build/app/outputs/bundle/playRelease/app-play-release.aab dist/mally.aab
           {
             echo "**مالي $NAME ($CODE)** — $(git log -1 --format=%cs) — \`${GITHUB_SHA::7}\`"
             echo

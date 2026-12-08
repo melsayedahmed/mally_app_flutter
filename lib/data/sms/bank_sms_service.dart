@@ -1,0 +1,188 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:mally_sms/mally_sms.dart';
+
+import '../wallets/payment_instruments.dart';
+import 'bank_sms_parser.dart';
+
+/// «قراءة رسائل البنك» (P2): off until the user turns it on and the phone allows it; the direct-download Android build
+/// only. When on, each time the app opens it reads the messages of known bank and wallet senders received since its
+/// last look and suggests a record for each — nothing is recorded until the user confirms it. A message is suggested
+/// once. Only what a suggestion needs is kept, on the phone (encrypted); the message's text is never kept or sent.
+/// Turning it off stops reading and drops the suggestions; signing out forgets everything.
+
+/// The phone's messages (the [MallySms] plugin, or a fake in tests).
+abstract interface class SmsSource {
+  Future<bool> supported();
+  Future<bool> granted();
+  Future<bool> request();
+  Future<List<PhoneSms>> inbox({required DateTime since, required List<String> senders});
+}
+
+class PhoneSmsSource implements SmsSource {
+  const PhoneSmsSource();
+
+  @override
+  Future<bool> supported() => MallySms.supported();
+  @override
+  Future<bool> granted() => MallySms.granted();
+  @override
+  Future<bool> request() => MallySms.request();
+  @override
+  Future<List<PhoneSms>> inbox({required DateTime since, required List<String> senders}) => MallySms.inbox(since: since, senders: senders);
+}
+
+/// Where the state is kept: the phone's encrypted storage (or memory in tests).
+abstract interface class SmsStateStore {
+  Future<String?> read();
+  Future<void> write(String value);
+  Future<void> delete();
+}
+
+class SecureSmsStateStore implements SmsStateStore {
+  const SecureSmsStateStore();
+
+  static const _storage = FlutterSecureStorage();
+  static const _key = 'mally.sms.state';
+
+  @override
+  Future<String?> read() => _storage.read(key: _key);
+  @override
+  Future<void> write(String value) => _storage.write(key: _key, value: value);
+  @override
+  Future<void> delete() => _storage.delete(key: _key);
+}
+
+class MemorySmsStateStore implements SmsStateStore {
+  String? value;
+
+  @override
+  Future<String?> read() async => value;
+  @override
+  Future<void> write(String v) async => value = v;
+  @override
+  Future<void> delete() async => value = null;
+}
+
+/// Where a suggestion's money is: the wallet of the active payment method whose last four digits the message names.
+PaymentInstrument? instrumentForSms(SmsTransaction s, List<PaymentInstrument> instruments) {
+  final four = s.lastFour;
+  if (four == null) return null;
+  final matches = [for (final i in instruments) if (i.isActive && i.lastFour == four) i];
+  return matches.length == 1 ? matches.single : null;
+}
+
+class BankSms {
+  BankSms({this.source = const PhoneSmsSource(), this.store = const SecureSmsStateStore(), DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
+
+  /// The app's own (a test may put another in its place).
+  static BankSms instance = BankSms();
+
+  final SmsSource source;
+  final SmsStateStore store;
+  final DateTime Function() _clock;
+
+  /// How far back the first look goes when it is turned on.
+  static const firstLook = Duration(days: 7);
+
+  /// At most this many messages are remembered as already suggested.
+  static const _rememberAtMost = 1000;
+
+  /// This build may read SMS (null until known).
+  final supported = ValueNotifier<bool?>(null);
+  final enabled = ValueNotifier<bool>(false);
+
+  /// The suggestions waiting for the user, oldest first.
+  final pending = ValueNotifier<List<SmsTransaction>>(const []);
+  final lastScan = ValueNotifier<DateTime?>(null);
+
+  List<String> _handled = [];
+  bool _loaded = false;
+  Future<void>? _scanning;
+
+  Future<void> load() async {
+    if (_loaded) return;
+    _loaded = true;
+    supported.value = await source.supported().catchError((_) => false);
+    final raw = await store.read().catchError((_) => null);
+    if (raw == null) return;
+    try {
+      final j = jsonDecode(raw) as Map<String, dynamic>;
+      enabled.value = j['enabled'] == true && supported.value == true;
+      lastScan.value = j['lastScan'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastScan'] as int);
+      _handled = [for (final k in j['handled'] as List? ?? const []) k as String];
+      pending.value = [for (final p in j['pending'] as List? ?? const []) SmsTransaction.fromJson(Map<String, dynamic>.from(p as Map))];
+    } catch (_) {
+      await store.delete();
+    }
+  }
+
+  Future<void> _save() => store.write(jsonEncode({
+        'enabled': enabled.value,
+        'lastScan': lastScan.value?.millisecondsSinceEpoch,
+        'handled': _handled,
+        'pending': [for (final p in pending.value) p.toJson()],
+      }));
+
+  /// Turns it on: asks the phone (once), then looks at the last [firstLook]. False when not allowed.
+  Future<bool> enable() async {
+    await load();
+    if (supported.value != true) return false;
+    if (!await source.request()) return false;
+    enabled.value = true;
+    lastScan.value ??= _clock().subtract(firstLook);
+    await _save();
+    await scan();
+    return true;
+  }
+
+  /// Turns it off: no message is read any more, and the waiting suggestions are dropped.
+  Future<void> disable() async {
+    enabled.value = false;
+    pending.value = const [];
+    await _save();
+  }
+
+  /// Reads what came since the last look (only when on and allowed), once at a time.
+  Future<void> scan() => _scanning ??= _scan().whenComplete(() => _scanning = null);
+
+  Future<void> _scan() async {
+    await load();
+    if (!enabled.value || supported.value != true) return;
+    if (!await source.granted().catchError((_) => false)) return; // Taken back in the phone's settings.
+    final now = _clock();
+    final since = lastScan.value ?? now.subtract(firstLook);
+    final messages = await source.inbox(since: since, senders: kBankSmsSenders);
+    final known = {..._handled, for (final p in pending.value) p.key};
+    final found = <SmsTransaction>[];
+    for (final m in messages) {
+      final t = parseBankSms(id: m.id, sender: m.sender, body: m.body, date: m.date);
+      if (t == null || known.contains(t.key)) continue;
+      known.add(t.key);
+      found.add(t);
+    }
+    // A little overlap: a message that lands while reading is looked at again next time (never suggested twice).
+    lastScan.value = now.subtract(const Duration(minutes: 5));
+    if (found.isNotEmpty) pending.value = [...pending.value, ...found];
+    await _save();
+  }
+
+  /// The suggestion is done with (recorded or not wanted): never suggested again.
+  Future<void> resolve(SmsTransaction s) async {
+    pending.value = [for (final p in pending.value) if (p.key != s.key) p];
+    _handled = [..._handled.where((k) => k != s.key), s.key];
+    if (_handled.length > _rememberAtMost) _handled = _handled.sublist(_handled.length - _rememberAtMost);
+    await _save();
+  }
+
+  /// Signing out: everything forgotten (it is turned on again by the next account, if wanted).
+  Future<void> forget() async {
+    enabled.value = false;
+    pending.value = const [];
+    lastScan.value = null;
+    _handled = [];
+    await store.delete().catchError((_) {});
+  }
+}

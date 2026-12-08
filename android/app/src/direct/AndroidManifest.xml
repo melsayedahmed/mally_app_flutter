@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- The direct-download build only (never the Google Play build): «قراءة رسائل البنك», off until the user turns it
+         on in the app and allows it. Only messages from known bank and wallet senders are read, on the phone. -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+</manifest>

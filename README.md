@@ -2,6 +2,18 @@
 
 A new Flutter project.
 
+## Android: two builds
+
+The same app (id `app.mali.mally`, the same signing key) in two flavors, so every Android command names one:
+
+- `direct` — the APK installed from the releases page (`mally.apk`). It may read bank SMS («رسائل البنك»), off
+  until the user turns it on; `android/app/src/direct/AndroidManifest.xml` is the only place `READ_SMS` is declared.
+- `play` — the Google Play bundle (`mally.aab`). It never asks for any SMS permission (Play allows it to default
+  SMS apps only), and the app hides «رسائل البنك» there.
+
+`flutter run --flavor direct`, `flutter build apk --flavor direct`, `flutter build appbundle --flavor play`. The
+release workflow checks that only the direct APK holds `READ_SMS`. iPhone never reads SMS.
+
 ## iPhone (TestFlight)
 
 The iPhone app (`ios/`, bundle id `app.mali.mally`) is built only when started by hand: Actions → **iOS release**

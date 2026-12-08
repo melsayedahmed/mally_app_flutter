@@ -8,7 +8,7 @@ import 'package:mally/ui/widgets/form_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Frame timings on a real phone, in profile mode:
-///   `flutter drive --profile --driver=test_driver/perf_driver.dart --target=integration_test/perf_test.dart -d DEVICE_ID`
+///   `flutter drive --profile --flavor direct --driver=test_driver/perf_driver.dart --target=integration_test/perf_test.dart -d DEVICE_ID`
 /// Records the engine's own FrameTiming (UI-thread build time, raster time)
 /// for every frame, per phase: sign-in → dashboard (transition, entrance,
 /// count-up), scrolling (flings up and down), interactions (privacy,

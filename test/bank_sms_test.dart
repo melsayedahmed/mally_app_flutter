@@ -1,0 +1,290 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mally/app/mally_app.dart';
+import 'package:mally/app/repositories.dart';
+import 'package:mally/core/money/money.dart';
+import 'package:mally/core/settings/app_settings.dart';
+import 'package:mally/core/theme/app_theme.dart';
+import 'package:mally/data/sms/bank_sms_parser.dart';
+import 'package:mally/data/sms/bank_sms_service.dart';
+import 'package:mally/data/transactions/demo_transactions.dart' show demoFilterOptions;
+import 'package:mally/data/transactions/transaction_models.dart';
+import 'package:mally/data/wallets/payment_instruments.dart';
+import 'package:mally/features/sms/bank_sms_screen.dart';
+import 'package:mally/ui/widgets/choices.dart';
+import 'package:mally/ui/widgets/form_controls.dart';
+import 'package:mally_sms/mally_sms.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'helpers.dart';
+
+/// «رسائل البنك» (P2): a bank's SMS read on the phone into a record to suggest — never recorded until the user saves
+/// it, never suggested twice, off until turned on, nothing read without the phone's permission, everything forgotten
+/// on sign-out. Every message here is invented for the test.
+void main() {
+  final day = DateTime(2026, 12, 8, 10, 30);
+  SmsTransaction? read(String body, {String sender = 'NBE'}) => parseBankSms(id: 1, sender: sender, body: body, date: day);
+
+  group('reading a message', () {
+    test('a card purchase in Arabic: out, the amount (not the balance), the card, the shop', () {
+      final t = read('تم خصم مبلغ 1,250.50 جنيه من بطاقتكم رقم ****4821 لدى كارفور في 08/12/2026. الرصيد المتاح 5,000.00 جنيه')!;
+      expect((t.direction, t.amount, t.currency, t.lastFour, t.merchant), (SmsDirection.debit, '1250.50', 'EGP', '4821', 'كارفور'));
+    });
+
+    test('a card purchase in English, the currency before the amount', () {
+      final t = read('Your card ending 1234 was charged EGP 320.00 at UBER TRIP on 08-12-2026. Available balance EGP 9,999.00', sender: 'CIB')!;
+      expect((t.direction, t.amount, t.currency, t.lastFour, t.merchant), (SmsDirection.debit, '320.00', 'EGP', '1234', 'UBER TRIP'));
+    });
+
+    test('money in: received, or sent to your account', () {
+      expect(read('You have received EGP 2,000 via InstaPay', sender: 'InstaPay')!.direction, SmsDirection.credit);
+      final t = read('تم تحويل 300 جنيه إلى حسابك عبر إنستاباي')!;
+      expect((t.direction, t.amount), (SmsDirection.credit, '300'));
+      expect(read('تم إيداع 7,500.00 ج.م في حسابكم')!.direction, SmsDirection.credit);
+    });
+
+    test('another currency, Arabic digits, a cash withdrawal', () {
+      final usd = read('Purchase of USD 15.99 at NETFLIX.COM with card **9876', sender: 'QNB')!;
+      expect((usd.direction, usd.amount, usd.currency, usd.lastFour), (SmsDirection.debit, '15.99', 'USD', '9876'));
+      final atm = read('تم سحب ٥٠٠ ج.م من ماكينة الصراف ببطاقة رقم ٤٨٢١')!;
+      expect((atm.direction, atm.amount, atm.lastFour), (SmsDirection.debit, '500', '4821'));
+    });
+
+    test('never a code, an offer, a balance alone or a message without an amount', () {
+      expect(read('كود التحقق الخاص بك هو 482193 لعملية شراء بمبلغ 500 جنيه'), isNull);
+      expect(read('Your OTP for the purchase of EGP 100 is 553201'), isNull);
+      expect(read('احصل على خصم 20% على مشترياتك هذا الأسبوع'), isNull);
+      expect(read('رصيدك الحالي 3,000 جنيه'), isNull);
+      expect(read('تم تفعيل بطاقتك بنجاح'), isNull);
+      expect(read(''), isNull);
+    });
+
+    test('kept as a suggestion without the message’s text', () {
+      final t = read('تم خصم 99 جنيه من بطاقتكم رقم ****4821 لدى صيدلية')!;
+      final j = t.toJson();
+      expect(j.values.whereType<String>().any((v) => v.contains('تم خصم')), isFalse);
+      final back = SmsTransaction.fromJson(j);
+      expect((back.key, back.amount, back.lastFour, back.merchant), (t.key, '99', '4821', 'صيدلية'));
+    });
+  });
+
+  test('the privacy policy the app shows says it, in Arabic and English (direct download only, never sent, off until turned on)', () {
+    final j = jsonDecode(File('assets/privacy.json').readAsStringSync()) as Map<String, dynamic>;
+    String all(String lang) => jsonEncode(j[lang]);
+    expect(all('ar'), contains('رسائل البنك (نسخة التنزيل المباشر من الموقع فقط'));
+    expect(all('ar'), contains('نص الرسائل لا يُرسَل إلينا ولا يُحفظ'));
+    expect(all('en'), contains('Bank messages (the direct-download version from the website only'));
+    expect(all('ar'), isNot(contains('الأذونات: الإنترنت والإشعارات فقط.')));
+    expect(j['updated'], '2026-12-08');
+  });
+
+  group('the card’s wallet', () {
+    PaymentInstrument card(int id, int wallet, String four, {String status = 'active'}) => PaymentInstrument(id: id, walletId: wallet, walletName: 'البنك', kind: InstrumentKind.debitCard, name: 'كارت', lastFour: four, status: status);
+
+    test('the one active payment method with those last four digits; none when unsure', () {
+      final s = read('تم خصم 99 جنيه من بطاقتكم رقم ****4821')!;
+      expect(instrumentForSms(s, [card(1, 2, '4821'), card(2, 3, '1111')])?.id, 1);
+      expect(instrumentForSms(s, [card(1, 2, '4821'), card(2, 3, '4821')]), isNull);
+      expect(instrumentForSms(s, [card(1, 2, '4821', status: 'archived')]), isNull);
+      expect(instrumentForSms(read('تم خصم 99 جنيه لدى صيدلية')!, [card(1, 2, '4821')]), isNull);
+    });
+  });
+
+  group('turned on, off, and forgotten', () {
+    late _FakeSource source;
+    late MemorySmsStateStore store;
+    var now = DateTime(2026, 12, 8, 12);
+    BankSms make() => BankSms(source: source, store: store, clock: () => now);
+
+    setUp(() {
+      source = _FakeSource();
+      store = MemorySmsStateStore();
+      now = DateTime(2026, 12, 8, 12);
+    });
+
+    test('off until turned on; a build that can’t read SMS never asks', () async {
+      source.isSupported = false;
+      final sms = make();
+      expect(await sms.enable(), isFalse);
+      expect((source.asked, source.reads), (0, 0));
+      await sms.scan();
+      expect(source.reads, 0);
+    });
+
+    test('turned on: the phone is asked once, the last week is read from known senders, each message suggested once', () async {
+      source.messages = [_sms(1, 'تم خصم 100 جنيه من بطاقتكم رقم ****4821'), _sms(2, 'كود التحقق 123456')];
+      final sms = make();
+      expect(await sms.enable(), isTrue);
+      expect(source.asked, 1);
+      expect(source.lastSince, now.subtract(BankSms.firstLook));
+      expect(source.lastSenders, kBankSmsSenders);
+      expect(sms.pending.value.map((s) => s.amount), ['100']);
+      // Read again (the overlap): never twice.
+      await sms.scan();
+      expect(sms.pending.value, hasLength(1));
+      // Done with: never again, even if the phone shows it again.
+      await sms.resolve(sms.pending.value.single);
+      await sms.scan();
+      expect(sms.pending.value, isEmpty);
+    });
+
+    test('the permission refused, or taken back later: nothing is read', () async {
+      source.allow = false;
+      final sms = make();
+      expect(await sms.enable(), isFalse);
+      expect(sms.enabled.value, isFalse);
+      source.allow = true;
+      expect(await sms.enable(), isTrue);
+      source.allow = false; // Taken back in the phone's settings.
+      final reads = source.reads;
+      await sms.scan();
+      expect(source.reads, reads);
+    });
+
+    test('turned off: the suggestions go and nothing more is read', () async {
+      source.messages = [_sms(1, 'تم خصم 100 جنيه لدى صيدلية')];
+      final sms = make();
+      await sms.enable();
+      await sms.disable();
+      expect(sms.pending.value, isEmpty);
+      final reads = source.reads;
+      await sms.scan();
+      expect(source.reads, reads);
+    });
+
+    test('kept on the phone between launches; signing out forgets everything', () async {
+      source.messages = [_sms(1, 'تم خصم 100 جنيه لدى صيدلية')];
+      await make().enable();
+      final again = make();
+      await again.load();
+      expect((again.enabled.value, again.pending.value.length), (true, 1));
+      expect(store.value, isNot(contains('تم خصم')));
+      await again.forget();
+      expect(store.value, isNull);
+      final fresh = make();
+      await fresh.load();
+      expect(fresh.enabled.value, isFalse);
+      expect(fresh.pending.value, isEmpty);
+    });
+  });
+
+  group('screens', () {
+    late _FakeSource source;
+    late BankSms original;
+
+    setUp(() {
+      original = BankSms.instance;
+      source = _FakeSource()..messages = [_sms(7, 'تم خصم مبلغ 125.00 جنيه من بطاقتكم رقم ****4821 لدى صيدلية الحي')];
+      BankSms.instance = BankSms(source: source, store: MemorySmsStateStore(), clock: () => DateTime(2026, 12, 8, 12));
+    });
+    tearDown(() => BankSms.instance = original);
+
+    Future<AppRepositories> host(WidgetTester tester, Widget child) async {
+      tester.view.physicalSize = const Size(390 * 3, 900 * 3);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final repos = demoRepos(transactionsLatency: Duration.zero);
+      await tester.pumpWidget(SettingsScope(
+        settings: AppSettings(),
+        child: Repos(
+          repositories: repos,
+          child: MaterialApp(
+            theme: AppTheme.light(),
+            locale: const Locale('ar'),
+            supportedLocales: const [Locale('ar'), Locale('en')],
+            localizationsDelegates: GlobalMaterialLocalizations.delegates,
+            home: child,
+          ),
+        ),
+      ));
+      return repos;
+    }
+
+    Future<void> steps(WidgetTester tester, [int n = 8]) async {
+      for (var i = 0; i < n; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    testWidgets('off: the switch and what it does and never does; no suggestion', (tester) async {
+      await host(tester, const BankSmsScreen());
+      await steps(tester);
+      expect(find.text('قراءة رسائل البنك'), findsOneWidget);
+      expect(find.textContaining('نصها مش بيتبعت لمالي'), findsOneWidget);
+      expect(find.text('عمليات مقترحة'), findsNothing);
+      expect(source.reads, 0);
+    });
+
+    testWidgets('on: a suggestion names the card’s wallet; «تسجيل» opens the form filled in, and the saved expense is the only record', (tester) async {
+      await tester.runAsync(() => BankSms.instance.enable());
+      final repos = await host(tester, const BankSmsScreen());
+      await steps(tester);
+      expect(find.text('صيدلية الحي'), findsOneWidget);
+      expect(find.textContaining('البنك · كارت البنك •••• 4821'), findsOneWidget);
+      await tester.tap(find.text('تسجيل'));
+      await steps(tester, 12);
+      // The add form, filled in: the amount, and the bank's card (its wallet with it).
+      expect(find.widgetWithText(TextField, '125.00'), findsOneWidget);
+      expect(tester.widget<ChoicePill>(find.widgetWithText(ChoicePill, 'البنك · كارت البنك •••• 4821')).selected, isTrue);
+      final category = demoFilterOptions.categories.first.name;
+      await tester.ensureVisible(find.text(category).first);
+      await tester.tap(find.text(category).first);
+      await steps(tester);
+      await tester.ensureVisible(find.byType(PrimaryButton).last);
+      await tester.tap(find.byType(PrimaryButton).last);
+      await steps(tester, 15);
+      expect(BankSms.instance.pending.value, isEmpty);
+      final page = (await tester.runAsync(() => repos.transactions.fetchPage(TxQuery(kind: TxKind.expense, year: 2026, month: 12, instrumentId: 501))))!;
+      expect(page.items.where((r) => r.amount == Money.parse('125')).map((r) => (r.walletId, r.instrumentName, r.description)), [(2, 'كارت البنك', 'صيدلية الحي')]);
+    });
+
+    testWidgets('«تجاهل» drops it; the home page shows how many wait, and nothing when none', (tester) async {
+      await tester.runAsync(() => BankSms.instance.enable());
+      await host(tester, const Scaffold(body: BankSmsBanner()));
+      await steps(tester);
+      expect(find.text('1 عملية من رسائل البنك مستنية تأكيدك'), findsOneWidget);
+      await host(tester, const BankSmsScreen());
+      await steps(tester);
+      await tester.tap(find.text('تجاهل'));
+      await steps(tester);
+      expect(find.text('صيدلية الحي'), findsNothing);
+      await host(tester, const Scaffold(body: BankSmsBanner()));
+      await steps(tester);
+      expect(find.textContaining('مستنية تأكيدك'), findsNothing);
+    });
+  });
+}
+
+PhoneSms _sms(int id, String body, {String sender = 'NBE'}) => (id: id, sender: sender, body: body, date: DateTime(2026, 12, 8, 9));
+
+class _FakeSource implements SmsSource {
+  bool isSupported = true;
+  bool allow = true;
+  bool _granted = false;
+  int asked = 0;
+  int reads = 0;
+  DateTime? lastSince;
+  List<String>? lastSenders;
+  List<PhoneSms> messages = const [];
+
+  @override
+  Future<bool> supported() async => isSupported;
+  @override
+  Future<bool> granted() async => isSupported && allow && _granted;
+  @override
+  Future<bool> request() async {
+    asked++;
+    _granted = allow;
+    return allow;
+  }
+
+  @override
+  Future<List<PhoneSms>> inbox({required DateTime since, required List<String> senders}) async {
+    reads++;
+    lastSince = since;
+    lastSenders = senders;
+    return [for (final m in messages) if (m.date.isAfter(since)) m];
+  }
+}

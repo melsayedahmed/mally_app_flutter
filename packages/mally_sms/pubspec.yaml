@@ -1,0 +1,19 @@
+name: mally_sms
+description: "Mally's bank messages on Android: whether this build may read SMS (the direct-download build only), the permission, and the messages of known bank and wallet senders since a time. Part of the Mally app, not published."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mali.sms
+        pluginClass: MallySmsPlugin

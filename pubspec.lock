@@ -386,6 +386,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  mally_sms:
+    dependency: "direct main"
+    description:
+      path: "packages/mally_sms"
+      relative: true
+    source: path
+    version: "0.1.0"
   mally_vault:
     dependency: "direct main"
     description:

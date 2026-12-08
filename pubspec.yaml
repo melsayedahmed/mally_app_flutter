@@ -22,6 +22,8 @@ dependencies:
   # Android answers the same channel in MainActivity).
   mally_files:
     path: packages/mally_files
+  mally_sms:
+    path: packages/mally_sms
   # The app's own encrypted offline copy (packages/mally_vault: Java with the Android Keystore, Swift with the iOS Keychain).
   mally_vault:
     path: packages/mally_vault

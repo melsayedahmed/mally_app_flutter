@@ -51,6 +51,15 @@ android {
         checkReleaseBuilds = false
     }
 
+    // Two builds of the same app (same id, same key, so one updates the other): «direct» — the APK installed from the
+    // releases page — may read bank SMS when the user turns it on (src/direct/AndroidManifest.xml asks READ_SMS);
+    // «play» — the Google Play bundle — never asks for any SMS permission (Play allows it to default SMS apps only).
+    flavorDimensions += "store"
+    productFlavors {
+        create("direct") { dimension = "store" }
+        create("play") { dimension = "store" }
+    }
+
     buildTypes {
         release {
             // Signed with the upload key; without key.properties a release build refuses to be signed at all

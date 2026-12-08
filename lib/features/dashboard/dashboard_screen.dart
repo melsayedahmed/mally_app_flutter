@@ -23,6 +23,7 @@ import '../transactions/widgets/details_sheet.dart';
 import '../transactions/widgets/transfer_sheet.dart';
 import '../../ui/widgets/feedback.dart';
 import '../smart/journey_kit.dart';
+import '../sms/bank_sms_screen.dart';
 import '../smart/journey_screen.dart';
 import '../wallets/wallet_form_screen.dart';
 import 'dashboard_controller.dart';
@@ -265,6 +266,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
         padding: EdgeInsets.fromLTRB(gutter, 4, gutter, 0),
         sliver: SliverList.list(children: [
           box(0, top: 8, card),
+          // Records suggested from bank messages, waiting for the user (never in the demo).
+          if (!data.isDemo) const BankSmsBanner(),
           if (!_swipedOnce) box(1, const _SwipeHint()),
           box(2, top: _swipedOnce ? 22 : 10, SectionHeader(title: context.t('أحدث العمليات'), actions: [SectionLink(label: context.t('الكل'), onTap: widget.onOpenTransactions)])),
           const SizedBox(height: 6),

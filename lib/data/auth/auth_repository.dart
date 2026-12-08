@@ -1,4 +1,5 @@
 import '../../core/push/app_push.dart';
+import '../sms/bank_sms_service.dart';
 import '../../core/api/api_client.dart';
 import '../../core/api/cookie_store.dart';
 
@@ -205,8 +206,9 @@ class ApiAuthRepository implements AuthRepository {
     final errors = validateSignIn(email: email, password: password);
     if (errors.isNotEmpty) throw AuthFailure(fieldErrors: errors);
     final data = await _guard(() => _api.post('/auth/login', {'email': email.trim(), 'password': password})) as Map<String, dynamic>;
-    // A new sign-in (perhaps another account): no earlier offline copy is ever shown to it.
+    // A new sign-in (perhaps another account): no earlier offline copy or bank-message suggestion is ever shown to it.
     await _api.offline?.clear();
+    await BankSms.instance.forget();
     if (data['mfaChallenge'] is String) return MfaRequired(data['mfaChallenge'] as String);
     return SignedIn(_session(data));
   }
@@ -227,6 +229,7 @@ class ApiAuthRepository implements AuthRepository {
     final errors = validateRegister(email: email, phone: phone, password: password, confirmPassword: confirmPassword);
     if (errors.isNotEmpty) throw AuthFailure(fieldErrors: errors);
     await _api.offline?.clear();
+    await BankSms.instance.forget();
     return _session(await _guard(() => _api.post('/auth/register', {'email': email.trim(), 'phone': phone.trim(), 'password': password, 'confirmPassword': confirmPassword, 'language': language})));
   }
 
@@ -239,8 +242,9 @@ class ApiAuthRepository implements AuthRepository {
 
   @override
   Future<void> signOut() async {
-    // This phone stops getting this account's notices (while the session still works).
+    // This phone stops getting this account's notices (while the session still works), and forgets its bank messages.
     await AppPush.stop(_api);
+    await BankSms.instance.forget();
     try {
       await _api.post('/auth/logout');
     } on ApiException {

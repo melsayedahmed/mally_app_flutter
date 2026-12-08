@@ -13,7 +13,7 @@ import 'package:material_ui/material_ui.dart';
 /// (`adb reverse tcp:4000 tcp:4000`, development account, local database only):
 /// every new screen opens from «المزيد» and shows the server's figures, in
 /// Arabic and then in English; nothing is written.
-///   flutter test integration_test/parity_device_test.dart -d DEVICE_ID
+///   flutter test integration_test/parity_device_test.dart --flavor direct -d DEVICE_ID
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

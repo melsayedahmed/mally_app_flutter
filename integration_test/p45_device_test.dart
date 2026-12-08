@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 /// P4 and P5 on the phone against the laptop's local API (`adb reverse tcp:4000 tcp:4000`),
 /// development account of the local database only: every new screen loads the
 /// server's figures, which must agree with the monthly report; nothing is written.
-///   flutter test integration_test/p45_device_test.dart -d DEVICE_ID
+///   flutter test integration_test/p45_device_test.dart --flavor direct -d DEVICE_ID
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

@@ -1,0 +1,250 @@
+import 'package:lucide_icons_flutter/lucide_icons.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/mally_app.dart';
+import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
+import '../../core/theme/palette.dart';
+import '../../data/sms/bank_sms_parser.dart';
+import '../../data/sms/bank_sms_service.dart';
+import '../../data/wallets/payment_instruments.dart';
+import '../../ui/motion/pressable.dart';
+import '../../ui/widgets/choices.dart';
+import '../../ui/widgets/feedback.dart';
+import '../../ui/widgets/glass.dart';
+import '../../ui/widgets/money_text.dart';
+import '../transactions/tx_form_screen.dart';
+
+/// «رسائل البنك» (P2): the switch, what it does and never does, and the records suggested from bank messages — each
+/// recorded only when the user saves it («تسجيل» opens the add form filled in) or dropped («تجاهل»).
+
+/// Opens a suggestion in the add form; resolved once it is saved.
+Future<void> recordSuggestion(BuildContext context, SmsTransaction s, List<PaymentInstrument> instruments) async {
+  final i = instrumentForSms(s, instruments);
+  final saved = await Navigator.of(context).push<String>(MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => TxFormScreen(
+      kind: s.direction == SmsDirection.debit ? FormKind.expense : FormKind.income,
+      prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: i?.id, description: s.merchant),
+    ),
+  ));
+  if (saved == null) return;
+  await BankSms.instance.resolve(s);
+  if (context.mounted) showDone(context, context.t(saved));
+}
+
+class BankSmsScreen extends StatefulWidget {
+  const BankSmsScreen({super.key});
+
+  @override
+  State<BankSmsScreen> createState() => _BankSmsScreenState();
+}
+
+class _BankSmsScreenState extends State<BankSmsScreen> {
+  final _sms = BankSms.instance;
+  List<PaymentInstrument> _instruments = const [];
+  bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _sms.load();
+      await _loadInstruments();
+    });
+  }
+
+  Future<void> _loadInstruments() async {
+    try {
+      final list = await Repos.of(context).instruments.list();
+      if (mounted) setState(() => _instruments = list);
+    } catch (_) {
+      // Without them a suggestion opens without a wallet.
+    }
+  }
+
+  Future<void> _toggle(bool on) async {
+    setState(() => _busy = true);
+    try {
+      if (on) {
+        final ok = await _sms.enable();
+        if (!ok && mounted) showProblem(context, context.t('الموبايل مانع قراءة الرسائل — اسمح بها لمالي من إعدادات الموبايل ← التطبيقات ← مالي ← الأذونات، ثم شغّلها هنا.'));
+      } else {
+        await _sms.disable();
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _scan() async {
+    setState(() => _busy = true);
+    try {
+      final before = _sms.pending.value.length;
+      await _sms.scan();
+      final added = _sms.pending.value.length - before;
+      if (mounted) showDone(context, added > 0 ? context.t('{0} عملية جديدة من رسائل البنك', [added]) : context.t('مفيش رسائل بنك جديدة'));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final text = TextStyle(fontSize: 12.5, height: 1.6, color: p.textMuted);
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: p.background,
+        surfaceTintColor: Colors.transparent,
+        title: Text(context.t('رسائل البنك'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong)),
+      ),
+      body: AmbientBackground(
+        child: ListenableBuilder(
+          listenable: Listenable.merge([_sms.enabled, _sms.pending, _sms.lastScan]),
+          builder: (context, _) => ListView(
+            padding: EdgeInsets.fromLTRB(16, 8, 16, 24 + MediaQuery.paddingOf(context).bottom),
+            children: [
+              // The switch first, then what waits for the user, then how it works.
+              GlassSurface(
+                padding: const EdgeInsets.fromLTRB(14, 6, 14, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  ToggleRow(
+                    icon: LucideIcons.messageSquareText,
+                    title: context.t('قراءة رسائل البنك'),
+                    subtitle: context.t('اقتراح العمليات من رسائل البنوك والمحافظ'),
+                    value: _sms.enabled.value,
+                    onChanged: _busy ? null : _toggle,
+                  ),
+                  if (_sms.enabled.value) ...[
+                    const SizedBox(height: 8),
+                    Row(children: [
+                      OutlinedButton.icon(onPressed: _busy ? null : _scan, icon: const Icon(LucideIcons.refreshCw, size: 16), label: Text(context.t('افحص الرسائل الآن'))),
+                      const SizedBox(width: 10),
+                      if (_sms.lastScan.value != null) Expanded(child: Text(context.t('آخر فحص: {0}', [context.timestamp(_sms.lastScan.value!)]), style: text.copyWith(fontSize: 11.5))),
+                    ]),
+                  ],
+                ]),
+              ),
+              if (_sms.enabled.value) ...[
+                const SizedBox(height: 14),
+                Text(context.t('عمليات مقترحة'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.textStrong)),
+                const SizedBox(height: 8),
+                if (_sms.pending.value.isEmpty)
+                  GlassSurface(padding: const EdgeInsets.all(14), child: Text(context.t('مفيش عمليات مستنية. أي رسالة بنك جديدة هتظهر هنا لما تفتح التطبيق.'), style: text))
+                else
+                  for (final s in _sms.pending.value.reversed)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: SmsSuggestionCard(
+                        suggestion: s,
+                        instrument: instrumentForSms(s, _instruments),
+                        onRecord: () => recordSuggestion(context, s, _instruments),
+                        onDismiss: () => _sms.resolve(s),
+                      ),
+                    ),
+              ],
+              const SizedBox(height: 14),
+              GlassSurface(
+                padding: const EdgeInsets.all(14),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                  Text(
+                    context.t('لما تشغّلها، كل ما تفتح التطبيق بيقرأ رسائل البنوك والمحافظ المعروفة بس (زي الأهلي ومصر وCIB وإنستاباي وفودافون كاش) ويقترح عليك العملية: المبلغ، والكارت ومحفظته من وسائل الدفع، والتاجر. مفيش حاجة بتتسجل غير لما تأكدها بنفسك.'),
+                    style: text,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    context.t('الرسائل بتتقري على موبايلك بس: نصها مش بيتبعت لمالي ولا بيتحفظ، وباقي رسائلك مش بتتقري خالص. لما تقفلها القراءة بتقف والاقتراحات بتتمسح.'),
+                    style: text.copyWith(fontWeight: FontWeight.w700, color: p.text),
+                  ),
+                ]),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One suggestion: in or out, the amount, the shop, the card and its wallet, the day; «تسجيل» and «تجاهل».
+class SmsSuggestionCard extends StatelessWidget {
+  const SmsSuggestionCard({super.key, required this.suggestion, required this.instrument, required this.onRecord, required this.onDismiss});
+
+  final SmsTransaction suggestion;
+  final PaymentInstrument? instrument;
+  final VoidCallback onRecord;
+  final VoidCallback onDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final s = suggestion;
+    final out = s.direction == SmsDirection.debit;
+    final amount = Money.parse(s.amount);
+    final where = instrument != null
+        ? '${instrument!.walletName} · ${instrumentLabel(instrument!, context.t)}'
+        : s.lastFour != null
+            ? context.t('كارت ينتهي بـ {0} — اختار محفظته', [s.lastFour!])
+            : context.t('اختار المحفظة');
+    return GlassSurface(
+      padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Row(children: [
+          Icon(out ? LucideIcons.arrowUpRight : LucideIcons.arrowDownLeft, size: 18, color: out ? p.expense : p.income),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              s.merchant ?? context.t(out ? 'مصروف' : 'دخل'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.textStrong),
+            ),
+          ),
+          MoneyText(out ? -amount : amount, currency: s.currency, signed: true, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: out ? p.text : p.income)),
+        ]),
+        const SizedBox(height: 4),
+        Text('$where · ${context.shortDate(s.date)} · ${s.sender}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textMuted)),
+        Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+          TextButton(onPressed: onDismiss, child: Text(context.t('تجاهل'))),
+          const SizedBox(width: 4),
+          FilledButton.icon(onPressed: onRecord, icon: const Icon(LucideIcons.check, size: 16), label: Text(context.t('تسجيل'))),
+        ]),
+      ]),
+    );
+  }
+}
+
+/// On the home page while suggestions wait: how many, one tap to them. Nothing when there are none.
+class BankSmsBanner extends StatelessWidget {
+  const BankSmsBanner({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return ValueListenableBuilder<List<SmsTransaction>>(
+      valueListenable: BankSms.instance.pending,
+      builder: (context, pending, _) {
+        if (pending.isEmpty) return const SizedBox.shrink();
+        return Padding(
+          padding: const EdgeInsets.only(top: 12),
+          child: Pressable(
+            onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BankSmsScreen())),
+            semanticLabel: context.t('{0} عملية من رسائل البنك مستنية تأكيدك', [pending.length]),
+            child: GlassSurface(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              child: Row(children: [
+                Icon(LucideIcons.messageSquareText, size: 20, color: p.brandText),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(context.t('{0} عملية من رسائل البنك مستنية تأكيدك', [pending.length]), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.textStrong)),
+                ),
+                Icon(Directionality.of(context) == TextDirection.rtl ? LucideIcons.chevronLeft : LucideIcons.chevronRight, size: 18, color: p.textFaint),
+              ]),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

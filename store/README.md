@@ -61,8 +61,8 @@ Pushes that only touch `store/` or `*.md` don't build; **Actions → Android rel
 ## Building the release on this laptop
 
 ```sh
-flutter build appbundle --release --dart-define-from-file=firebase.json   # → build/app/outputs/bundle/release/app-release.aab (upload this)
-flutter build apk --release --dart-define-from-file=firebase.json         # → a signed APK to install directly
+flutter build appbundle --flavor play --release --dart-define-from-file=firebase.json   # → build/app/outputs/bundle/playRelease/app-play-release.aab (upload this; no SMS permission)
+flutter build apk --flavor direct --release --dart-define-from-file=firebase.json   # → build/app/outputs/flutter-apk/app-direct-release.apk, to install directly (may read bank SMS when turned on)
 ```
 
 - A release build talks to **https://mally-finance.com** (override with `--dart-define=MALLY_API=…`). It refuses

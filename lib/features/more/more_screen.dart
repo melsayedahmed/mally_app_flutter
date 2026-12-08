@@ -9,6 +9,7 @@ import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
 import '../../data/account/account_repository.dart';
 import '../../data/auth/auth_repository.dart';
+import '../../data/sms/bank_sms_service.dart';
 import '../../ui/motion/entrance.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/shell/bottom_nav.dart';
@@ -18,6 +19,7 @@ import '../../ui/widgets/member_photo.dart';
 import '../../ui/widgets/surfaces.dart' show DirectionalIcon;
 import '../account/account_screens.dart' show AccountScreen;
 import '../notifications/notifications_screen.dart';
+import '../sms/bank_sms_screen.dart';
 
 /// An entry of «المزيد»: a module of the app.
 class MoreEntry {
@@ -160,6 +162,19 @@ class MoreScreen extends StatelessWidget {
                 child: section('الإعدادات', [
                   _Row(icon: LucideIcons.bell, label: context.t('الإشعارات'), onTap: shell?.openNotifications ?? () {}),
                   _Row(icon: LucideIcons.bellRing, label: context.t('إعدادات الإشعارات'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()))),
+                  // The direct-download Android build only, signed in (never the demo, Google Play or iPhone).
+                  if (Repos.of(context).api != null)
+                    ValueListenableBuilder<bool?>(
+                      valueListenable: BankSms.instance.supported,
+                      builder: (context, supported, _) => supported == true
+                          ? _Row(
+                              icon: LucideIcons.messageSquareText,
+                              label: context.t('رسائل البنك'),
+                              hint: context.t('اقتراح العمليات من رسائل البنوك والمحافظ'),
+                              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BankSmsScreen())),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
                   for (final e in settingsEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
                   _Row(icon: LucideIcons.languages, label: context.isEnglish ? 'العربية' : 'English', hint: context.t('لغة التطبيق'), onTap: settings.toggleLanguage),
                   _Row(

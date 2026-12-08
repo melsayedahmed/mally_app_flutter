@@ -10,7 +10,7 @@ import 'package:material_ui/material_ui.dart';
 
 /// Frame timings and load times of the P4 / P5 screens on a real phone, in
 /// profile mode, against the laptop's local API (development account, read only):
-///   `flutter drive --profile --driver=test_driver/perf_driver.dart --target=integration_test/p45_perf_test.dart -d DEVICE_ID`
+///   `flutter drive --profile --flavor direct --driver=test_driver/perf_driver.dart --target=integration_test/p45_perf_test.dart -d DEVICE_ID`
 /// Per screen: the time from the tap until the server's figures show, then the
 /// engine's FrameTiming while the screen is scrolled (and its chart inspected).
 void main() {

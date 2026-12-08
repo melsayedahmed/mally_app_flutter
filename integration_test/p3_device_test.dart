@@ -11,7 +11,7 @@ import 'package:material_ui/material_ui.dart';
 /// development account of the local database only: budgets, income planning,
 /// payday, calendar & a task (added, completed, deleted), the three reports,
 /// and the monthly report's CSV kept and saved to Downloads by Android itself.
-///   flutter test integration_test/p3_device_test.dart -d DEVICE_ID
+///   flutter test integration_test/p3_device_test.dart --flavor direct -d DEVICE_ID
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 

@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 /// sign in through the screen, the session kept in the Android Keystore, the
 /// first-run wizard when the account hasn't finished it, the dashboard's real figures, an expense recorded from «+» and found in the
 /// list, then deleted. Uses the development account of the local database only.
-///   flutter test integration_test/api_device_test.dart -d DEVICE_ID
+///   flutter test integration_test/api_device_test.dart --flavor direct -d DEVICE_ID
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
