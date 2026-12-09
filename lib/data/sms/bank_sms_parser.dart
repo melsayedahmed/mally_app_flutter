@@ -11,7 +11,13 @@ const List<String> kBankSmsSenders = [
   'EmiratesNBD', 'AAIB', 'SAIB', 'BDC', 'Mashreq', 'CAE', 'AttijariWafa', 'AUB', 'Housing', 'NBK', 'Kuwait', 'Suez',
   'UBE', 'Midbank', 'EGBank', 'AIB', 'ABK', 'Baraka', 'FaisalBank', 'InstaPay', 'IPN', 'VFCash', 'Vodafone',
   'EtisalatCash', 'eand', 'OrangeCash', 'WEPay', 'Fawry', 'ValU', 'Meeza',
+  // Wallets under other names: «Vodafone Cash», «e& money» (once Etisalat Cash), «Orange Money», WE, and the apps' own.
+  'VodafoneCash', 'Etisalat', 'emoney', 'eandmoney', 'Orange', 'OrangeMoney', 'WE', 'Telda', 'Halan', 'Khazna', 'MyFawry',
+  'Momkn', 'BMWallet', 'AhlyWallet', 'Paymob',
 ];
+
+/// The reading's version: a newer one looks again at the last [BankSms.firstLook] once (what an older one skipped).
+const int kBankSmsReaderVersion = 2;
 
 enum SmsDirection { debit, credit }
 
@@ -76,6 +82,9 @@ final _debit = RegExp(
 
 /// Money that came to the user's own account / card / wallet: in, whatever word moved it («تحويل إلى حسابك»).
 final _toYou = RegExp(r'(?:إلى|الى|ل|في|على) ?(?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bto your (?:account|card|wallet)\b', caseSensitive: false);
+/// A wallet's transfer names the other phone or wallet: to it is out, from it is in («تحويل مبلغ 50 جنيه لرقم 010…»).
+final _toNumber = RegExp(r'(?:^|\s)(?:(?:إلى|الى) |لـ ?|ل)(?:رقم|الرقم|محفظة|المحفظة|موبايل|0\d{9})|\bto (?:number|mobile|wallet|0\d{9})', caseSensitive: false);
+final _fromNumber = RegExp(r'(?:^|\s)من (?:رقم|الرقم|محفظة|المحفظة|موبايل|0\d{9})|\bfrom (?:number|mobile|wallet|0\d{9})', caseSensitive: false);
 final _fromYou = RegExp(r'من (?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bfrom your (?:account|card|wallet)\b', caseSensitive: false);
 
 const _currency = r'(EGP|L\.?E\.?|E\.?G\.?P\.?|USD|US\$|\$|EUR|SAR|AED|GBP|جنيه(?: مصري)?|جنيها|جم|ج\.م\.?|دولار|يورو|ريال|درهم)';
@@ -112,9 +121,14 @@ SmsTransaction? parseBankSms({required int id, required String sender, required 
   final debit = _debit.firstMatch(moved);
   final SmsDirection direction;
   final toYou = _toYou.hasMatch(moved) && !_fromYou.hasMatch(moved);
-  if (credit == null && debit == null && !toYou) return null;
+  final toNumber = _toNumber.hasMatch(moved), fromNumber = _fromNumber.hasMatch(moved);
+  if (credit == null && debit == null && !toYou && toNumber == fromNumber) return null;
   if (toYou) {
     direction = SmsDirection.credit;
+  } else if (credit == null && debit == null) {
+    direction = toNumber ? SmsDirection.debit : SmsDirection.credit;
+  } else if (credit != null && debit != null && toNumber != fromNumber) {
+    direction = toNumber ? SmsDirection.debit : SmsDirection.credit;
   } else if (credit == null) {
     direction = SmsDirection.debit;
   } else if (debit == null) {

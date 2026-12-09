@@ -123,6 +123,8 @@ class BankSms {
   /// Downloads the active templates (set by the app once signed in; none in tests or the demo).
   Future<List<SmsTemplateRule>> Function()? templatesSource;
   bool _loaded = false;
+  /// The reading that made the last look ([kBankSmsReaderVersion]); 1 before it was kept.
+  int _reader = kBankSmsReaderVersion;
   Future<void>? _scanning;
 
   Future<void> load() async {
@@ -135,6 +137,7 @@ class BankSms {
       final j = jsonDecode(raw) as Map<String, dynamic>;
       enabled.value = j['enabled'] == true && supported.value == true;
       lastScan.value = j['lastScan'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastScan'] as int);
+      _reader = j['reader'] as int? ?? 1;
       _handled = [for (final k in j['handled'] as List? ?? const []) k as String];
       pending.value = [for (final p in j['pending'] as List? ?? const []) SmsTransaction.fromJson(Map<String, dynamic>.from(p as Map))];
       _templates = [for (final t in j['templates'] as List? ?? const []) SmsTemplateRule.fromJson(Map<String, dynamic>.from(t as Map))];
@@ -146,6 +149,7 @@ class BankSms {
   Future<void> _save() => store.write(jsonEncode({
         'enabled': enabled.value,
         'lastScan': lastScan.value?.millisecondsSinceEpoch,
+        'reader': _reader,
         'handled': _handled,
         'pending': [for (final p in pending.value) p.toJson()],
         'templates': [for (final t in _templates) t.toJson()],
@@ -186,7 +190,10 @@ class BankSms {
       }
     }
     final now = _clock();
-    final since = lastScan.value ?? now.subtract(firstLook);
+    final week = now.subtract(firstLook);
+    var since = lastScan.value ?? week;
+    // A newer reading (more wallets and wordings) looks again at the last week once; nothing is suggested twice.
+    if (_reader < kBankSmsReaderVersion && since.isAfter(week)) since = week;
     final senders = {...kBankSmsSenders, for (final t in _templates) t.sender}.toList();
     final messages = await source.inbox(since: since, senders: senders);
     final known = {..._handled, for (final p in pending.value) p.key};
@@ -199,6 +206,7 @@ class BankSms {
     }
     // A little overlap: a message that lands while reading is looked at again next time (never suggested twice).
     lastScan.value = now.subtract(const Duration(minutes: 5));
+    _reader = kBankSmsReaderVersion;
     if (found.isNotEmpty) pending.value = [...pending.value, ...found];
     await _save();
   }
@@ -216,6 +224,7 @@ class BankSms {
     enabled.value = false;
     pending.value = const [];
     lastScan.value = null;
+    _reader = kBankSmsReaderVersion;
     _handled = [];
     _templates = const [];
     await store.delete().catchError((_) {});

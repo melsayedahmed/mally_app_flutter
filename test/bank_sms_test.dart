@@ -67,6 +67,33 @@ void main() {
       expect((salary.direction, salary.amount, salary.currency), (SmsDirection.credit, '1500.00', 'EGP'));
     });
 
+    test('wallets (invented values): money from or to a phone number, in Arabic and English, and a bank transfer as phones show it', () {
+      SmsDirection? dir(String b) => read(b, sender: 'VF-Cash')?.direction;
+      final got = read('تم استلام مبلغ 100.00 جنيه من رقم 01000000000. رصيدك الحالي 150.00 جنيه', sender: 'VF-Cash')!;
+      expect((got.direction, got.amount), (SmsDirection.credit, '100.00'));
+      final sent = read('تم تحويل مبلغ 50 جنيه لرقم 01000000000 بنجاح. رصيدك الحالي 100 جنيه', sender: 'VF-Cash')!;
+      expect((sent.direction, sent.amount), (SmsDirection.debit, '50'));
+      expect(dir('تم تحويل 30.5 جنيه إلى 01100000000'), SmsDirection.debit);
+      expect(dir('تم تحويل 30.5 جنيه من 01100000000'), SmsDirection.credit);
+      expect(dir('تم إرسال 40 جنيه إلى محفظة 01000000000'), SmsDirection.debit);
+      expect(dir('تم ايداع 120 جنيه في محفظتك'), SmsDirection.credit);
+      expect(dir('You have received EGP 200.00 from 01200000000. Your balance is EGP 500.00'), SmsDirection.credit);
+      expect(dir('Transfer of EGP 75 to 01500000000 was successful'), SmsDirection.debit);
+      final bank = read('تم إضافة تحويل لحظي لحسابكم رقم xxx1111 بمبلغ 5 جم من شخص ما رقم مرجعي 123456789012 يوم 2026-01-01 الساعه 14:56 للمزيد اتصل علي 10000')!;
+      expect((bank.direction, bank.amount, bank.lastFour), (SmsDirection.credit, '5', '1111'));
+      expect(read('تم شحن رصيدك بنجاح'), isNull);
+    });
+
+    test('wallet senders as phones name them are asked for (the phone keeps letters and digits, case ignored)', () {
+      String fold(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
+      bool known(String address) => kBankSmsSenders.map(fold).any((w) => fold(address) == w || (w.length >= 3 && fold(address).contains(w)));
+      for (final a in ['VF-Cash', 'Vodafone Cash', 'e& money', 'Etisalat Cash', 'Orange Money', 'Orange Cash', 'WE Pay', 'WE', 'InstaPay', 'Banque Misr', 'Telda']) {
+        expect(known(a), isTrue, reason: a);
+      }
+      expect(known('Amazon'), isFalse);
+      expect(known('Talabat'), isFalse);
+    });
+
     test('never a code, an offer, a balance alone or a message without an amount', () {
       expect(read('كود التحقق الخاص بك هو 482193 لعملية شراء بمبلغ 500 جنيه'), isNull);
       expect(read('Your OTP for the purchase of EGP 100 is 553201'), isNull);
@@ -143,6 +170,25 @@ void main() {
       await sms.resolve(sms.pending.value.single);
       await sms.scan();
       expect(sms.pending.value, isEmpty);
+    });
+
+    test('a newer reading looks again at the last week once (what the older one skipped), never suggesting twice', () async {
+      // Turned on with the first reading: its last look an hour ago, no reading version kept.
+      store.value = jsonEncode({'enabled': true, 'lastScan': now.subtract(const Duration(hours: 1)).millisecondsSinceEpoch, 'handled': <String>[], 'pending': <Object>[], 'templates': <Object>[]});
+      source.isSupported = true;
+      await source.request();
+      source.messages = [(id: 9, sender: 'VF-Cash', body: 'تم تحويل مبلغ 50 جنيه لرقم 01000000000', date: now.subtract(const Duration(days: 3)))];
+      final sms = make();
+      await sms.scan();
+      expect(source.lastSince, now.subtract(BankSms.firstLook));
+      expect(sms.pending.value.map((s) => s.amount), ['50']);
+      await sms.scan();
+      expect(source.lastSince!.isAfter(now.subtract(const Duration(hours: 1))), isTrue);
+      expect(sms.pending.value, hasLength(1));
+      final again = make();
+      await again.load();
+      await again.scan();
+      expect(source.lastSince!.isAfter(now.subtract(const Duration(hours: 1))), isTrue, reason: 'only once');
     });
 
     test('the permission refused, or taken back later: nothing is read', () async {
