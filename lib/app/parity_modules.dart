@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/extras/about_screen.dart';
 import '../features/account/account_screens.dart';
 import '../features/account/plan_screen.dart';
 import '../features/freelance/freelance_screens.dart';
@@ -30,6 +31,7 @@ void registerParityModules() {
   moduleLinks['/settings'] = (c, uri) async {
     final seg = uri.pathSegments.length >= 2 ? uri.pathSegments[1] : '';
     if (seg == 'account') return push(c, const AccountScreen());
+    if (seg == 'about') return push(c, const AboutScreen());
   };
   moduleLinks['/subscription'] = (c, _) async => push(c, const PlanScreen());
 
@@ -93,6 +95,7 @@ void registerParityModules() {
     MoreEntry(icon: LucideIcons.megaphone, label: 'آخر التحديثات', hint: 'الجديد في مالي', open: (c) => push(c, const UpdatesScreen())),
     MoreEntry(icon: LucideIcons.lifeBuoy, label: 'مركز المساعدة', hint: 'كيف تُحسب الأرقام', open: (c) => push(c, const HelpScreen())),
     MoreEntry(icon: LucideIcons.bookOpen, label: 'دليل الاستخدام', hint: 'شرح كل صفحة وخطواتها', open: (c) => push(c, const GuideScreen())),
+    MoreEntry(icon: LucideIcons.info, label: 'عن المنصة', hint: 'من صمّم «مالي» وطوّره', open: (c) => push(c, const AboutScreen())),
   ]);
   moduleLinks['/imports'] = (c, _) async => push(c, const ImportWizardScreen());
   moduleLinks['/activity'] = (c, _) async => push(c, const ActivityScreen());

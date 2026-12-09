@@ -1314,6 +1314,26 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  "عن المنصة": "About the platform", // not in en.ts
+  "عن المطوّر": "About the developer", // not in en.ts
+  "من صمّم «مالي» وطوّره": "Who designed and developed “Mali”", // not in en.ts
+  "صورة {0}": "Image {0}", // not in en.ts
+  "م": "M", // not in en.ts
+  "مهاب محمد": "Mohab Mohamed", // not in en.ts
+  "مدير المشاريع والمنتجات": "Project and product manager", // not in en.ts
+  "مطوّر واجهات أمامية ومدرّب Frontend": "Front-end developer and frontend trainer", // not in en.ts
+  "مدير مشاريع ومطوّر واجهات أمامية ومدرّب Frontend، أركّز على بناء منتجات رقمية عالية الجودة وقابلة للتوسع، وأساعد الفرق على تحويل الأفكار إلى برمجيات حقيقية.": "A project manager, front-end developer and frontend trainer, focused on building high-quality, scalable digital products, and helping teams turn ideas into real software.", // not in en.ts
+  "أقود المشاريع من التخطيط والتنفيذ حتى التسليم، وأجمع بين المعرفة التقنية والتفكير في المنتج والقيادة، مع اهتمام واضح بتجربة المستخدم.": "I lead projects from planning and execution through delivery, combining technical knowledge, product thinking and leadership, with a clear focus on user experience.", // not in en.ts
+  "سنوات خبرة": "Years of experience", // not in en.ts
+  "مشروع مكتمل": "Completed project", // not in en.ts
+  "طالب تم تدريبه": "Students trained", // not in en.ts
+  "شهادات معتمدة": "Accredited certificates", // not in en.ts
+  "صُمّمت هذه المنصة وطُوّرت بواسطة": "This platform was designed and developed by", // not in en.ts
+  "زيارة معرض أعمالي": "Visit my portfolio", // not in en.ts
+  "الخصوصية": "Privacy", // not in en.ts
+  "ما نجمعه من بيانات، ومع من نشاركه، وكيف تتحكم فيه": "What data we collect, who we share it with, and how you control it", // not in en.ts
+  "يمكنك تصدير بياناتك أو حذف حسابك نهائياً في أي وقت من الإعدادات.": "You can export your data or permanently delete your account at any time from the settings.", // not in en.ts
+  "اقرأ سياسة الخصوصية": "Read the privacy policy", // not in en.ts
   "اسم البنك (اختياري)": "Bank name (optional)", // not in en.ts
   "مثل: البنك الأهلي": "e.g. National Bank of Egypt", // not in en.ts
   "رقم الكارت (اختياري)": "Card number (optional)", // not in en.ts

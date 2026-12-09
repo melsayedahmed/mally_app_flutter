@@ -49,6 +49,8 @@ flutter:
     - assets/guide/ar/
     - assets/guide/en/
     - assets/help.json
+    # «عن المنصة»: the creator's photo (the web's apps/web/src/assets/creator.webp).
+    - assets/about/
     # The web app's English dictionary (packages/shared/src/i18n/en.ts): server texts in English mode.
     - assets/en.json
     # Import datasets and their fields (packages/shared/src/import-export/datasets.ts).
