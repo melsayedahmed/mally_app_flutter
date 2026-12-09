@@ -222,6 +222,10 @@ class FakeWealth implements WealthRepository {
   @override
   Future<void> deleteGold(int id) => script.run('deleteGold', () => _w('deleteGold', id));
   @override
+  Future<void> updateGold(int id, Json body) => script.run('updateGold', () => _w('updateGold', {'id': id, ...body}));
+  @override
+  Future<void> updateGoldSale(int id, Json body) => script.run('updateGoldSale', () => _w('updateGoldSale', {'id': id, ...body}));
+  @override
   Future<void> sellGold(Json body) => script.run('sellGold', () => _w('sellGold', body));
   @override
   Future<void> deleteGoldSale(int id) => script.run('deleteGoldSale', () => _w('deleteGoldSale', id));

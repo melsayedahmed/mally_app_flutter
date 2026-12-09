@@ -16,6 +16,7 @@ import '../../ui/widgets/form_page.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_field.dart';
 import '../payday/payday_forms.dart' show PickDate;
+import '../planning/budget_screen.dart' show plainAmount;
 import '../planning/common.dart';
 import 'kit.dart';
 
@@ -116,15 +117,20 @@ class _GoldBody extends StatelessWidget {
               ].join(' · '),
               value: Row(mainAxisSize: MainAxisSize.min, children: [
                 s.realizedProfit == null ? Text(context.t('غير متاح')) : SignedMoney(s.realizedProfit!, signed: true),
-                IconButton(
-                  visualDensity: VisualDensity.compact,
-                  tooltip: context.t('حذف البيع'),
-                  icon: Icon(LucideIcons.trash2, size: 16, color: p.textMuted),
-                  onPressed: () async {
+                PopupMenuButton<String>(
+                  tooltip: context.t('إجراءات البيع'),
+                  padding: EdgeInsets.zero,
+                  icon: Icon(LucideIcons.ellipsisVertical, size: 18, color: p.textMuted),
+                  onSelected: (v) async {
+                    if (v == 'edit') return openForm(context, GoldSellFormScreen(metal: metal, sale: s));
                     if (await confirmAction(context, title: context.t('حذف البيع'), message: context.t('يعود الوزن المباع للقطعة، ويُلغى أثره على المحفظة إن وُجد.'), confirmLabel: context.t('حذف')) && context.mounted) {
                       await runAction(context, () => repos.wealth.deleteGoldSale(s.id), 'تم حذف البيع');
                     }
                   },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'edit', child: Text(context.t('تعديل البيع'))),
+                    PopupMenuItem(value: 'delete', child: Text(context.t('حذف البيع'))),
+                  ],
                 ),
               ]),
             ),
@@ -132,7 +138,22 @@ class _GoldBody extends StatelessWidget {
       ],
       if (soldOut.isNotEmpty) ...[
         PageHeading(context.t('قطع بيعت بالكامل')),
-        FigureCard(children: [for (final x in soldOut) FigureRow(label: '${purityLabel(context, metal, x.karat)} · ${context.t('{0} جم', [x.weightGrams])}', hint: context.longDate(x.date), value: SignedMoney(x.purchasePrice))]),
+        FigureCard(children: [
+          for (final x in soldOut)
+            FigureRow(
+              label: '${purityLabel(context, metal, x.karat)} · ${context.t('{0} جم', [x.weightGrams])}',
+              hint: context.longDate(x.date),
+              value: Row(mainAxisSize: MainAxisSize.min, children: [
+                SignedMoney(x.purchasePrice),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: context.t('تعديل الشراء'),
+                  icon: Icon(LucideIcons.pencil, size: 16, color: p.textMuted),
+                  onPressed: () => openForm(context, GoldBuyFormScreen(metal: metal, piece: x)),
+                ),
+              ]),
+            ),
+        ]),
       ],
       FootNote(context.t('الذهب والفضة أصول: الشراء ليس مصروفاً والبيع ليس دخلاً. القيمة الحالية من سعر البيع المسجل للعيار نفسه (أو قائمة الأوزان)، وبدون سعر تُحسب القطعة بتكلفتها — لا يُقدَّر أي سعر.')),
     ]);
@@ -164,11 +185,16 @@ class _PieceCard extends StatelessWidget {
             onSelected: (v) async {
               final repos = Repos.of(context);
               if (v == 'sell') return openForm(context, GoldSellFormScreen(piece: x, metal: metal));
+              if (v == 'edit') return openForm(context, GoldBuyFormScreen(metal: metal, piece: x));
               if (await confirmAction(context, title: context.t('حذف الشراء'), message: context.t('تُحذف القطعة، ويعود ثمنها للمحفظة إن كان منها.'), confirmLabel: context.t('حذف')) && context.mounted) {
                 await runAction(context, () => repos.wealth.deleteGold(x.id), 'تم الحذف');
               }
             },
-            itemBuilder: (_) => [PopupMenuItem(value: 'sell', child: Text(context.t('بيع'))), PopupMenuItem(value: 'delete', child: Text(context.t('حذف')))],
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'sell', child: Text(context.t('بيع'))),
+              PopupMenuItem(value: 'edit', child: Text(context.t('تعديل'))),
+              PopupMenuItem(value: 'delete', child: Text(context.t('حذف'))),
+            ],
           ),
         ]),
         const SizedBox(height: 8),
@@ -223,24 +249,28 @@ class GoldCalculatorScreen extends StatelessWidget {
 
 // ---------------------------------------------------------------- forms
 
+/// A purchase: new, or [piece] edited (its metal stays; a piece partly sold keeps its karat — the server checks the rest).
 class GoldBuyFormScreen extends StatefulWidget {
-  const GoldBuyFormScreen({super.key, required this.metal});
+  const GoldBuyFormScreen({super.key, required this.metal, this.piece});
 
   final String metal;
+  final GoldPiece? piece;
 
   @override
   State<GoldBuyFormScreen> createState() => _GoldBuyFormScreenState();
 }
 
 class _GoldBuyFormScreenState extends State<GoldBuyFormScreen> with FormStateKit {
-  final _weight = TextEditingController();
-  final _price = TextEditingController();
-  final _perGram = TextEditingController();
-  final _description = TextEditingController();
-  late int _karat = widget.metal == 'gold' ? 21 : 999;
-  DateTime _on = today();
-  int? _walletId;
+  late final GoldPiece? _p = widget.piece;
+  late final _weight = TextEditingController(text: _p?.weightGrams ?? '');
+  late final _price = TextEditingController(text: _p == null ? '' : plainAmount(_p.purchasePrice));
+  late final _perGram = TextEditingController(text: _p?.goldPricePerGram == null ? '' : plainAmount(_p!.goldPricePerGram!));
+  late final _description = TextEditingController(text: _p?.description ?? '');
+  late int _karat = _p?.karat ?? (widget.metal == 'gold' ? 21 : 999);
+  late DateTime _on = _p?.date ?? today();
+  late int? _walletId = _p?.walletId;
   List<Wallet>? _wallets;
+  bool get _partlySold => _p != null && !Money.parse(_p.soldGrams).isZero;
 
   @override
   void initState() {
@@ -261,8 +291,8 @@ class _GoldBuyFormScreenState extends State<GoldBuyFormScreen> with FormStateKit
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: context.t(widget.metal == 'gold' ? 'شراء ذهب' : 'شراء فضة'),
-        saveLabel: context.t('إضافة'),
+        title: context.t(_p != null ? 'تعديل الشراء' : widget.metal == 'gold' ? 'شراء ذهب' : 'شراء فضة'),
+        saveLabel: context.t(_p != null ? 'حفظ' : 'إضافة'),
         phase: phase,
         dirty: dirty,
         formError: formError == null ? null : context.t(formError!),
@@ -273,51 +303,57 @@ class _GoldBuyFormScreenState extends State<GoldBuyFormScreen> with FormStateKit
             if (_perGram.text.trim().isNotEmpty && !amountOk(_perGram.text)) 'goldPricePerGram': 'أدخل مبلغاً صحيحاً',
           };
           if (invalid(found)) return;
+          final body = {
+            'date': isoDay(_on),
+            'karat': _karat,
+            'weightGrams': _weight.text.trim(),
+            'purchasePrice': _price.text.trim(),
+            'goldPricePerGram': _perGram.text.trim().isEmpty ? null : _perGram.text.trim(),
+            'walletId': _walletId,
+            'description': _description.text.trim(),
+          };
+          final repos = Repos.of(context);
+          final p = _p;
           submit(
-            () => Repos.of(context).wealth.buyGold({
-              'date': isoDay(_on),
-              'metal': widget.metal,
-              'karat': _karat,
-              'weightGrams': _weight.text.trim(),
-              'purchasePrice': _price.text.trim(),
-              'goldPricePerGram': _perGram.text.trim().isEmpty ? null : _perGram.text.trim(),
-              'walletId': _walletId,
-              'description': _description.text.trim(),
-            }),
-            'تمت إضافة الشراء',
+            () => p == null ? repos.wealth.buyGold({...body, 'metal': widget.metal}) : repos.wealth.updateGold(p.id, body),
+            p == null ? 'تمت إضافة الشراء' : 'تم حفظ التعديل',
           );
         },
         children: [
           ChoiceGroup(label: context.t(widget.metal == 'gold' ? 'العيار' : 'الدمغة'), children: [
-            for (final k in widget.metal == 'gold' ? goldKarats : silverFineness) ChoicePill(label: '$k', selected: _karat == k, onTap: () => setState(() => _karat = k)),
+            for (final k in widget.metal == 'gold' ? goldKarats : silverFineness) ChoicePill(label: '$k', selected: _karat == k, onTap: _partlySold ? null : () => setState(() => _karat = k)),
           ]),
+          if (_partlySold) FormSection(child: Notice(text: context.t('بِيع {0} جم من هذه القطعة: عيارها ثابت، ووزنها لا يقل عن المباع، وتاريخها قبل أول بيع.', [_p!.soldGrams]))),
           FormSection(child: MallyTextField(label: context.t('الوزن (جرام)'), controller: _weight, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('weightGrams'), onChanged: (_) => touch())),
           FormSection(child: MoneyField(label: context.t('المبلغ المدفوع'), controller: _price, error: err('purchasePrice'), onChanged: (_) => touch())),
           FormSection(child: MoneyField(label: context.t('سعر الجرام يوم الشراء (اختياري)'), controller: _perGram, error: err('goldPricePerGram'), onChanged: (_) => touch())),
           FormSection(child: PickDate(label: context.t('التاريخ'), value: _on, onChanged: (d) => setState(() => _on = d))),
           FormSection(child: WalletChoice(label: context.t('دُفع من محفظة (اختياري)'), wallets: _wallets, value: _walletId, noneLabel: 'بدون محفظة', onChanged: (v) => setState(() => _walletId = v))),
           FormSection(child: MallyTextField(label: context.t('الوصف (اختياري)'), controller: _description, maxLength: 200, hint: context.t('مثال: سبيكة 10 جرام'), onChanged: (_) => touch())),
-          FormSection(child: Notice(text: context.t('الشراء ينقل المال من المحفظة إلى الذهب: أصل وليس مصروفاً، ويُحسب في صافي الثروة مرة واحدة.'))),
+          FormSection(child: Notice(text: context.t(_p != null ? 'تعديل المبلغ أو المحفظة أو التاريخ يعدّل أثره على المحفظة بنفس الفرق.' : 'الشراء ينقل المال من المحفظة إلى الذهب: أصل وليس مصروفاً، ويُحسب في صافي الثروة مرة واحدة.'))),
         ],
       );
 }
 
+/// A sale from [piece], or [sale] edited (the piece it comes from stays).
 class GoldSellFormScreen extends StatefulWidget {
-  const GoldSellFormScreen({super.key, required this.piece, required this.metal});
+  const GoldSellFormScreen({super.key, this.piece, required this.metal, this.sale}) : assert(piece != null || sale != null);
 
-  final GoldPiece piece;
+  final GoldPiece? piece;
   final String metal;
+  final GoldSale? sale;
 
   @override
   State<GoldSellFormScreen> createState() => _GoldSellFormScreenState();
 }
 
 class _GoldSellFormScreenState extends State<GoldSellFormScreen> with FormStateKit {
-  late final _weight = TextEditingController(text: widget.piece.remainingGrams);
-  final _gross = TextEditingController();
-  final _fees = TextEditingController(text: '0');
-  DateTime _on = today();
-  int? _walletId;
+  late final GoldSale? _s = widget.sale;
+  late final _weight = TextEditingController(text: _s?.weightGrams ?? widget.piece!.remainingGrams);
+  late final _gross = TextEditingController(text: _s == null ? '' : plainAmount(_s.grossProceeds));
+  late final _fees = TextEditingController(text: _s == null ? '0' : plainAmount(_s.saleFees));
+  late DateTime _on = _s?.date ?? today();
+  late int? _walletId = _s?.walletId;
   List<Wallet>? _wallets;
 
   @override
@@ -339,8 +375,8 @@ class _GoldSellFormScreenState extends State<GoldSellFormScreen> with FormStateK
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: context.t('بيع'),
-        saveLabel: context.t('تسجيل البيع'),
+        title: context.t(_s != null ? 'تعديل البيع' : 'بيع'),
+        saveLabel: context.t(_s != null ? 'حفظ' : 'تسجيل البيع'),
         phase: phase,
         dirty: dirty,
         formError: formError == null ? null : context.t(formError!),
@@ -351,20 +387,25 @@ class _GoldSellFormScreenState extends State<GoldSellFormScreen> with FormStateK
             if (!amountOk(_fees.text, allowZero: true)) 'saleFees': 'أدخل مبلغاً صحيحاً',
           };
           if (invalid(found)) return;
+          final body = {
+            'date': isoDay(_on),
+            'weightGrams': _weight.text.trim(),
+            'grossProceeds': _gross.text.trim(),
+            'saleFees': _fees.text.trim(),
+            'walletId': _walletId,
+          };
+          final repos = Repos.of(context);
+          final s = _s;
           submit(
-            () => Repos.of(context).wealth.sellGold({
-              'date': isoDay(_on),
-              'sourcePurchaseId': widget.piece.id,
-              'weightGrams': _weight.text.trim(),
-              'grossProceeds': _gross.text.trim(),
-              'saleFees': _fees.text.trim(),
-              'walletId': _walletId,
-            }),
-            'تم تسجيل البيع',
+            () => s == null ? repos.wealth.sellGold({...body, 'sourcePurchaseId': widget.piece!.id}) : repos.wealth.updateGoldSale(s.id, body),
+            s == null ? 'تم تسجيل البيع' : 'تم حفظ التعديل',
           );
         },
         children: [
-          Text(context.t('من قطعة {0} — المتبقي {1} جم', [purityLabel(context, widget.metal, widget.piece.karat), widget.piece.remainingGrams]), style: TextStyle(color: context.palette.textMuted)),
+          if (_s == null)
+            Text(context.t('من قطعة {0} — المتبقي {1} جم', [purityLabel(context, widget.metal, widget.piece!.karat), widget.piece!.remainingGrams]), style: TextStyle(color: context.palette.textMuted))
+          else
+            Text(context.t('بيع {0} — من نفس القطعة؛ الوزن لا يزيد على المتبقي منها', [purityLabel(context, widget.metal, _s.karat)]), style: TextStyle(color: context.palette.textMuted)),
           FormSection(child: MallyTextField(label: context.t('الوزن المباع (جرام)'), controller: _weight, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('weightGrams'), onChanged: (_) => touch())),
           FormSection(child: MoneyField(label: context.t('إجمالي البيع'), controller: _gross, error: err('grossProceeds'), onChanged: (_) => touch())),
           FormSection(child: MoneyField(label: context.t('الخصومات والرسوم'), controller: _fees, error: err('saleFees'), onChanged: (_) => touch())),

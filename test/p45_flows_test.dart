@@ -153,6 +153,36 @@ Future<void> main() async {
     expect(body, allOf(containsPair('karat', 21), containsPair('weightGrams', '2.5'), containsPair('purchasePrice', '10500'), containsPair('walletId', null)));
   });
 
+  testWidgets('gold: a purchase and a sale edited — filled in, a piece partly sold keeps its karat', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 360);
+    await entry(tester, 'الذهب والفضة');
+    await tester.tap(find.byTooltip('إجراءات').first);
+    await settle(tester);
+    await tester.tap(find.text('تعديل').last);
+    await settle(tester);
+    expect(find.text('تعديل الشراء'), findsOneWidget);
+    expect(find.textContaining('من هذه القطعة: عيارها ثابت'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '9000');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
+    await settle(tester);
+    final (what, body) = f.wealth.writes.single;
+    expect(what, 'updateGold');
+    expect(body, allOf(containsPair('id', 133), containsPair('purchasePrice', '9000'), isNot(contains('metal'))));
+    await scrollTo(tester, find.byTooltip('إجراءات البيع'));
+    await tester.tap(find.byTooltip('إجراءات البيع'));
+    await settle(tester);
+    await tester.tap(find.text('تعديل البيع'));
+    await settle(tester);
+    expect(find.text('تعديل البيع'), findsWidgets);
+    await tester.enterText(find.byType(TextField).at(2), '15');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
+    await settle(tester);
+    final (what2, sale) = f.wealth.writes.last;
+    expect(what2, 'updateGoldSale');
+    expect(sale, allOf(containsPair('id', 135), containsPair('saleFees', '15'), isNot(contains('sourcePurchaseId'))));
+  });
+
   testWidgets('certificates: the schedule, and an overdue return recorded as received', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos);

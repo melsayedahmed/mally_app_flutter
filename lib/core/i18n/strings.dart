@@ -1314,6 +1314,25 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  "إجراءات البيع": "Sale actions", // not in en.ts
+  "إعدادات المحفظة": "Wallet settings", // not in en.ts
+  "رسوم التحويل منها": "Transfer fees from it", // not in en.ts
+  "معاملات متكررة على هذه المحفظة": "Recurring transactions on this wallet", // not in en.ts
+  "لا توجد": "None", // not in en.ts
+  "{0}% من المبلغ": "{0}% of the amount", // not in en.ts
+  "{0} لكل {1}": "{0} per {1}", // not in en.ts
+  "+ {0} ثابتة": "+ {0} fixed", // not in en.ts
+  "حد أدنى {0}": "Minimum {0}", // not in en.ts
+  "حد أقصى {0}": "Maximum {0}", // not in en.ts
+  "تُخصم من هذه المحفظة فوق المبلغ": "Deducted from this wallet on top of the amount", // not in en.ts
+  "تُخصم من المبلغ الواصل للمستلم": "Deducted from the amount reaching the recipient", // not in en.ts
+  "تم حفظ التعديل": "Changes saved", // not in en.ts
+  "محفظة بطاقة ائتمان — الاسم والحالة والحد من صفحة البطاقة.": "A credit card's wallet — its name, status and limit are set on the card's page.", // not in en.ts
+  "تعديل البيع": "Edit sale", // not in en.ts
+  "تعديل الشراء": "Edit purchase", // not in en.ts
+  "بِيع {0} جم من هذه القطعة: عيارها ثابت، ووزنها لا يقل عن المباع، وتاريخها قبل أول بيع.": "{0} g of this piece was sold: its karat stays, its weight is at least what was sold, and its date is before the first sale.", // not in en.ts
+  "تعديل المبلغ أو المحفظة أو التاريخ يعدّل أثره على المحفظة بنفس الفرق.": "Changing the amount, wallet or date changes its effect on the wallet by the same difference.", // not in en.ts
+  "بيع {0} — من نفس القطعة؛ الوزن لا يزيد على المتبقي منها": "Sale of {0} — from the same piece; the weight can’t exceed what remains of it", // not in en.ts
   'عملية من رسائل البنك': 'A transaction from your bank messages', // not in en.ts
   '{0} — {1}. افتح مالي وأكّدها.': '{0} — {1}. Open Mally to confirm it.', // not in en.ts
   'عملية لقيناها في رسالة بنك أو محفظة، مستنية تأكيدك.': 'A transaction found in a bank or wallet message, waiting for you to confirm it.', // not in en.ts

@@ -424,7 +424,7 @@ const goldKarats = [24, 22, 21, 18];
 const silverFineness = [999, 925, 900, 800];
 
 class GoldPiece {
-  const GoldPiece({required this.id, required this.date, required this.karat, required this.weightGrams, required this.purchasePrice, required this.pricePerGram, required this.saleValue, required this.profit, required this.profitPercent, required this.remainingGrams, required this.soldGrams, required this.remainingCost, required this.description, required this.walletName, required this.valueSource});
+  const GoldPiece({required this.id, required this.date, required this.karat, required this.weightGrams, required this.purchasePrice, required this.pricePerGram, required this.saleValue, required this.profit, required this.profitPercent, required this.remainingGrams, required this.soldGrams, required this.remainingCost, required this.description, required this.walletName, required this.valueSource, this.walletId, this.goldPricePerGram, this.notes});
   factory GoldPiece.fromJson(Json j) => GoldPiece(
         id: j['id'] as int,
         date: j.day('date'),
@@ -441,6 +441,9 @@ class GoldPiece {
         description: j.str('description'),
         walletName: j.str('walletName'),
         valueSource: j.str('valueSource'),
+        walletId: j['walletId'] as int?,
+        goldPricePerGram: j.moneyOrNull('goldPricePerGram'),
+        notes: j.str('notes'),
       );
   final int id;
   final DateTime date;
@@ -457,12 +460,16 @@ class GoldPiece {
   final String? description;
   final String? walletName;
   final String? valueSource;
+  final int? walletId;
+  /// The market price per gram written at purchase (null when not), as entered — not the derived cost per gram.
+  final Money? goldPricePerGram;
+  final String? notes;
 
   bool get soldOut => Money.parse(remainingGrams).isZero;
 }
 
 class GoldSale {
-  const GoldSale({required this.id, required this.date, required this.karat, required this.weightGrams, required this.grossProceeds, required this.saleFees, required this.netProceeds, required this.costOfSold, required this.realizedProfit, required this.realizedPercent, required this.walletName});
+  const GoldSale({required this.id, required this.date, required this.karat, required this.weightGrams, required this.grossProceeds, required this.saleFees, required this.netProceeds, required this.costOfSold, required this.realizedProfit, required this.realizedPercent, required this.walletName, this.walletId, this.description, this.notes});
   factory GoldSale.fromJson(Json j) => GoldSale(
         id: j['id'] as int,
         date: j.day('date'),
@@ -475,6 +482,9 @@ class GoldSale {
         realizedProfit: j.moneyOrNull('realizedProfit'),
         realizedPercent: j.str('realizedPercent'),
         walletName: j.str('walletName'),
+        walletId: j['walletId'] as int?,
+        description: j.str('description'),
+        notes: j.str('notes'),
       );
   final int id;
   final DateTime date;
@@ -487,6 +497,9 @@ class GoldSale {
   final Money? realizedProfit;
   final String? realizedPercent;
   final String? walletName;
+  final int? walletId;
+  final String? description;
+  final String? notes;
 }
 
 class GoldOverview {
@@ -670,8 +683,12 @@ abstract class WealthRepository {
   Future<GoldOverview> gold(String metal);
   Future<void> buyGold(Json body);
   Future<void> deleteGold(int id);
+  /// Edits a purchase (its metal stays; a piece partly sold keeps its karat and covers its sales — the server says so).
+  Future<void> updateGold(int id, Json body);
   Future<void> sellGold(Json body);
   Future<void> deleteGoldSale(int id);
+  /// Edits a sale (the piece it comes from stays).
+  Future<void> updateGoldSale(int id, Json body);
   Future<void> setGoldPrice(Json body);
   Future<GoldCalculator> goldCalculator();
 
@@ -740,6 +757,10 @@ class ApiWealthRepository implements WealthRepository {
   Future<void> buyGold(Json body) => guardWrite(() => _api.post('/gold', {...body, 'requestId': ApiClient.requestId()}));
   @override
   Future<void> deleteGold(int id) => guardWrite(() => _api.delete('/gold/$id'));
+  @override
+  Future<void> updateGold(int id, Json body) => guardWrite(() => _api.patch('/gold/$id', body));
+  @override
+  Future<void> updateGoldSale(int id, Json body) => guardWrite(() => _api.patch('/gold/sales/$id', body));
   @override
   Future<void> sellGold(Json body) => guardWrite(() => _api.post('/gold/sales', {...body, 'requestId': ApiClient.requestId()}));
   @override
@@ -816,6 +837,10 @@ class UnavailableWealthRepository implements WealthRepository {
   Future<void> buyGold(Json body) async => throw serverOnly;
   @override
   Future<void> deleteGold(int id) async => throw serverOnly;
+  @override
+  Future<void> updateGold(int id, Json body) async => throw serverOnly;
+  @override
+  Future<void> updateGoldSale(int id, Json body) async => throw serverOnly;
   @override
   Future<void> sellGold(Json body) async => throw serverOnly;
   @override

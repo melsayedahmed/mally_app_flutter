@@ -23,6 +23,7 @@ import '../transactions/widgets/tx_row.dart' show MovementIcon;
 import 'consolidation.dart';
 import 'instruments.dart';
 import 'wallet_form_screen.dart';
+import 'wallet_settings.dart';
 import '../../data/more/more_repositories.dart' show WalletTrend;
 import 'wallet_card.dart' show MiniTrend;
 import 'wallets_screen.dart' show walletIcon;
@@ -230,6 +231,8 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
                       MiniTrend(trend: _trend, loading: _trendLoading, height: 56),
                     ]),
                   ),
+                  const SizedBox(height: 12),
+                  WalletSettingsSection(key: ValueKey('settings-${w.id}-${w.hashCode}'), wallet: w, onEdit: w.isCreditCard ? null : _edit),
                   // The cards and apps that reach this wallet's money (no balance of their own; none on a credit card).
                   if (!w.isCreditCard) ...[
                     const SizedBox(height: 12),
