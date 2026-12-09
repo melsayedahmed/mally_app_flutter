@@ -53,6 +53,15 @@ DashboardData demoDashboard(DateTime now, {int? year, int? month}) {
     topCategory: 'بقالة',
     walletCount: 4,
     topWalletName: 'البنك',
+    // An invented pattern: a few expenses most days up to today (or the month's end), none after.
+    days: [
+      for (var d = 1; d <= DateTime(y, m + 1, 0).day; d++)
+        () {
+          final spent = d <= anchor.day && d % 6 != 0;
+          final amount = spent ? (120 + (d * 37) % 480 + (d % 7 == 4 ? 900 : 0)) : 0;
+          return DaySpending(date: DateTime(y, m, d), total: Money.parse('$amount.00'), count: spent ? 1 + d % 3 : 0);
+        }(),
+    ],
   );
 }
 

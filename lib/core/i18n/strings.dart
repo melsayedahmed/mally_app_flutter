@@ -1314,6 +1314,11 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  "مصروف النهارده": "Today's spending", // not in en.ts
+  "مفيش مصروفات لسه": "No expenses yet", // not in en.ts
+  "أعلى يوم": "Highest day", // not in en.ts
+  "{0} {1}: {2} ({3} عملية)": "{0} {1}: {2} ({3} transactions)", // not in en.ts
+  "المصروفات فقط · الأسبوع يبدأ السبت · اضغط على أي يوم لتفاصيله": "Expenses only · weeks start on Saturday · tap a day for its details", // not in en.ts
   "عن المنصة": "About the platform", // not in en.ts
   "عن المطوّر": "About the developer", // not in en.ts
   "من صمّم «مالي» وطوّره": "Who designed and developed “Mali”", // not in en.ts

@@ -27,6 +27,7 @@ class DashboardData {
     required this.topCategory,
     required this.walletCount,
     required this.topWalletName,
+    this.days = const [],
   });
 
   /// Demo figures for design review — never shown without the demo notice.
@@ -54,6 +55,10 @@ class DashboardData {
   final String? topCategory;
   final int walletCount;
   final String? topWalletName;
+
+  /// The month's expenses day by day (the overview's `calendar`, the web's «المصروف اليومي»); every day of the
+  /// month, zero included. Empty when not sent.
+  final List<DaySpending> days;
 }
 
 enum SavingsState { saving, deficit, breakEven }
@@ -133,4 +138,13 @@ class BudgetAlert {
   final Money budget;
   final String usagePercent;
   final BudgetStatus status;
+}
+
+/// One day's expenses (the overview's calendar cell).
+class DaySpending {
+  const DaySpending({required this.date, required this.total, required this.count});
+
+  final DateTime date;
+  final Money total;
+  final int count;
 }

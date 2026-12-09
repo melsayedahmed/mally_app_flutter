@@ -198,6 +198,11 @@ class ApiDashboardRepository implements DashboardRepository {
       topCategory: categories.isEmpty ? null : categories.first['name'] as String,
       walletCount: wallets.where((w) => w['isCard'] != true).length,
       topWalletName: top?.str('name'),
+      days: [
+        for (final week in ((overview['calendar'] as Json?)?['weeks'] as List?) ?? const <Object?>[])
+          for (final cell in (week as List?) ?? const <Object?>[])
+            if (cell is Json) DaySpending(date: cell.day('date'), total: cell.money('total'), count: cell['count'] as int? ?? 0),
+      ],
     );
   }
 }

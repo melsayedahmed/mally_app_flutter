@@ -27,6 +27,7 @@ import '../sms/bank_sms_screen.dart';
 import '../smart/journey_screen.dart';
 import '../wallets/wallet_form_screen.dart';
 import 'dashboard_controller.dart';
+import 'widgets/daily_spending.dart';
 import 'widgets/month_summary.dart';
 import 'widgets/sections.dart';
 
@@ -281,6 +282,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
         SliverPadding(
           padding: EdgeInsets.symmetric(horizontal: gutter),
           sliver: SliverList.list(children: [
+            // The month's expenses day by day (the web's «المصروف اليومي»); nothing when the server sent no days.
+            if (data.days.isNotEmpty) ...[
+              box(3, top: 22, SectionHeader(title: context.t('المصروف اليومي'))),
+              const SizedBox(height: 6),
+              box(3, DailySpendingCard(days: data.days, currency: data.currency)),
+            ],
             box(
               3,
               top: 22,
