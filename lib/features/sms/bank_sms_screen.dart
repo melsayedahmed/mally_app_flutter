@@ -169,12 +169,13 @@ class _BankSmsScreenState extends State<BankSmsScreen> {
 
 /// One suggestion: in or out, the amount, the shop, the card and its wallet, the day; «تسجيل» and «تجاهل».
 class SmsSuggestionCard extends StatelessWidget {
-  const SmsSuggestionCard({super.key, required this.suggestion, required this.instrument, required this.onRecord, required this.onDismiss});
+  const SmsSuggestionCard({super.key, required this.suggestion, required this.instrument, required this.onRecord, required this.onDismiss, this.dismissLabel = 'تجاهل'});
 
   final SmsTransaction suggestion;
   final PaymentInstrument? instrument;
   final VoidCallback onRecord;
   final VoidCallback onDismiss;
+  final String dismissLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -206,7 +207,7 @@ class SmsSuggestionCard extends StatelessWidget {
         const SizedBox(height: 4),
         Text('$where · ${context.shortDate(s.date)} · ${s.sender}', maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.textMuted)),
         Row(mainAxisAlignment: MainAxisAlignment.end, children: [
-          TextButton(onPressed: onDismiss, child: Text(context.t('تجاهل'))),
+          TextButton(onPressed: onDismiss, child: Text(context.t(dismissLabel))),
           const SizedBox(width: 4),
           FilledButton.icon(onPressed: onRecord, icon: const Icon(LucideIcons.check, size: 16), label: Text(context.t('تسجيل'))),
         ]),
@@ -246,5 +247,120 @@ class BankSmsBanner extends StatelessWidget {
         );
       },
     );
+  }
+}
+
+/// Opening the app with suggestions waiting: one at a time, «تسجيل» (the add form, filled in), «مش عملية» (never again)
+/// or «بعدين» (they wait, on the home page and in «رسائل البنك»). True when put off.
+Future<bool> confirmBankSmsOnOpen(BuildContext context) async {
+  final sms = BankSms.instance;
+  List<PaymentInstrument> instruments = const [];
+  try {
+    instruments = await Repos.of(context).instruments.list();
+  } catch (_) {
+    // Without them a suggestion opens without a wallet.
+  }
+  while (sms.pending.value.isNotEmpty) {
+    if (!context.mounted) return false;
+    final s = sms.pending.value.first;
+    final left = sms.pending.value.length;
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (sheet) => _ConfirmSheet(suggestion: s, instrument: instrumentForSms(s, instruments), left: left),
+    );
+    if (!context.mounted) return false;
+    if (choice == 'record') {
+      await recordSuggestion(context, s, instruments);
+      if (sms.pending.value.any((p) => p.key == s.key)) return true; // The form was closed without saving.
+    } else if (choice == 'dismiss') {
+      await sms.resolve(s);
+    } else {
+      return true;
+    }
+  }
+  return false;
+}
+
+class _ConfirmSheet extends StatelessWidget {
+  const _ConfirmSheet({required this.suggestion, required this.instrument, required this.left});
+
+  final SmsTransaction suggestion;
+  final PaymentInstrument? instrument;
+  final int left;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final out = suggestion.direction == SmsDirection.debit;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(context.t(out ? 'أكّد المصروف ده؟' : 'أكّد الدخل ده؟'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong)),
+          const SizedBox(height: 4),
+          Text(
+            left > 1 ? context.t('لقيناه في رسالة من {0} — فيه {1} عمليات مستنية', [suggestion.sender, left]) : context.t('لقيناه في رسالة من {0}', [suggestion.sender]),
+            style: TextStyle(fontSize: 12.5, color: p.textMuted),
+          ),
+          const SizedBox(height: 12),
+          SmsSuggestionCard(
+            suggestion: suggestion,
+            instrument: instrument,
+            onRecord: () => Navigator.of(context).pop('record'),
+            onDismiss: () => Navigator.of(context).pop('dismiss'),
+            dismissLabel: 'مش عملية',
+          ),
+          const SizedBox(height: 4),
+          TextButton(onPressed: () => Navigator.of(context).pop('later'), child: Text(context.t('بعدين'))),
+        ]),
+      ),
+    );
+  }
+}
+
+/// While the reading is off: every few days, whether to turn it on. «فعّلها» asks the phone's permission.
+Future<void> askToTurnOnBankSms(BuildContext context) async {
+  final sms = BankSms.instance;
+  final choice = await showModalBottomSheet<String>(
+    context: context,
+    showDragHandle: true,
+    builder: (sheet) {
+      final p = sheet.palette;
+      final text = TextStyle(fontSize: 13, height: 1.6, color: p.textMuted);
+      return SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Row(children: [
+              Icon(LucideIcons.messageSquareText, size: 22, color: p.brandText),
+              const SizedBox(width: 10),
+              Expanded(child: Text(sheet.t('تفعّل قراءة رسائل البنك؟'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong))),
+            ]),
+            const SizedBox(height: 10),
+            Text(sheet.t('أول ما توصلك رسالة من بنك أو محفظة، مالي يبعتلك إشعار ويسألك تأكد العملية — من غير ما تكتبها بإيدك.'), style: text),
+            const SizedBox(height: 6),
+            Text(sheet.t('الرسائل بتتقري على موبايلك بس: نصها مش بيتبعت لمالي ولا بيتحفظ، وباقي رسائلك مش بتتقري خالص.'), style: text.copyWith(fontWeight: FontWeight.w700, color: p.text)),
+            const SizedBox(height: 14),
+            FilledButton.icon(onPressed: () => Navigator.of(sheet).pop('on'), icon: const Icon(LucideIcons.check, size: 18), label: Text(sheet.t('فعّلها'))),
+            const SizedBox(height: 6),
+            Row(children: [
+              Expanded(child: TextButton(onPressed: () => Navigator.of(sheet).pop('later'), child: Text(sheet.t('مش دلوقتي')))),
+              Expanded(child: TextButton(onPressed: () => Navigator.of(sheet).pop('never'), child: Text(sheet.t('متسألنيش تاني')))),
+            ]),
+          ]),
+        ),
+      );
+    },
+  );
+  await sms.asked(never: choice == 'never');
+  if (choice != 'on' || !context.mounted) return;
+  final ok = await sms.enable();
+  if (!context.mounted) return;
+  if (ok) {
+    showDone(context, context.t('قراءة رسائل البنك اشتغلت'));
+  } else {
+    showProblem(context, context.t('الموبايل مانع قراءة الرسائل — اسمح بها لمالي من إعدادات الموبايل ← التطبيقات ← مالي ← الأذونات، ثم شغّلها هنا.'));
   }
 }

@@ -118,11 +118,12 @@ jobs:
           aapt2=$(ls "$ANDROID_HOME"/build-tools/*/aapt2 | sort -V | tail -1)
           "$aapt2" dump permissions build/app/outputs/flutter-apk/app-direct-release.apk | tee perms.txt
           grep -q 'android.permission.READ_SMS' perms.txt || { echo "::error::The direct APK lost READ_SMS"; exit 1; }
+          grep -q 'android.permission.RECEIVE_SMS' perms.txt || { echo "::error::The direct APK lost RECEIVE_SMS (the notice when a bank message arrives)"; exit 1; }
           # The bundle's manifest is a protocol buffer: its permission names are stored as plain text.
           if unzip -p build/app/outputs/bundle/playRelease/app-play-release.aab base/manifest/AndroidManifest.xml | grep -aq 'SMS'; then
             echo "::error::The Google Play bundle asks for an SMS permission"; exit 1
           fi
-          echo "READ_SMS in the direct APK only"
+          echo "READ_SMS and RECEIVE_SMS in the direct APK only"
 
       - name: Publish the release
         env:

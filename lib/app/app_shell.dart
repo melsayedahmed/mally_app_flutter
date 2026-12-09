@@ -23,6 +23,7 @@ import '../ui/widgets/feedback.dart';
 import '../ui/widgets/member_photo.dart';
 import '../data/sms/bank_sms_service.dart';
 import '../data/sms/sms_templates.dart';
+import '../features/sms/bank_sms_screen.dart';
 import 'mally_app.dart';
 
 /// The signed-in app: the bottom bar, the centre «+», and the four tabs
@@ -60,7 +61,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       // with the bank formats the administrator taught.
       if (api != null) {
         BankSms.instance.templatesSource = () async => [for (final j in (await api.get('/sms-templates') as List).cast<Map<String, dynamic>>()) SmsTemplateRule.fromJson(j)];
-        BankSms.instance.scan().catchError((_) {});
+        BankSms.instance.noticeWords = {
+          'title': context.t('عملية من رسائل البنك'),
+          'body': context.t('{0} — {1}. افتح مالي وأكّدها.'),
+          'channel': context.t('رسائل البنك'),
+          'channelDescription': context.t('عملية لقيناها في رسالة بنك أو محفظة، مستنية تأكيدك.'),
+        };
+        _bankSmsLook();
       }
     });
   }
@@ -71,7 +78,37 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final api = _repos.api;
     if (state == AppLifecycleState.resumed && api != null) {
       AppPush.retryIfNeeded(api);
-      BankSms.instance.scan().catchError((_) {});
+      _bankSmsLook();
+    }
+  }
+
+  bool _smsPrompting = false;
+  DateTime? _smsLaterUntil;
+  int _smsLaterCount = 0;
+
+  /// Each time the app opens or comes back: the bank messages read, then the suggestions to confirm one by one
+  /// (put off: asked again in half an hour, or sooner when a new one comes) — or, while the reading is off, every
+  /// few days whether to turn it on.
+  Future<void> _bankSmsLook() async {
+    final sms = BankSms.instance;
+    await sms.scan().catchError((_) {});
+    final context = _inner;
+    if (_smsPrompting || !mounted || context == null || !context.mounted) return;
+    _smsPrompting = true;
+    try {
+      final waiting = sms.pending.value.length;
+      if (waiting > 0) {
+        final until = _smsLaterUntil;
+        if (until != null && DateTime.now().isBefore(until) && waiting <= _smsLaterCount) return;
+        if (await confirmBankSmsOnOpen(context)) {
+          _smsLaterUntil = DateTime.now().add(const Duration(minutes: 30));
+          _smsLaterCount = sms.pending.value.length;
+        }
+      } else if (await sms.shouldAsk() && context.mounted) {
+        await askToTurnOnBankSms(context);
+      }
+    } finally {
+      _smsPrompting = false;
     }
   }
 

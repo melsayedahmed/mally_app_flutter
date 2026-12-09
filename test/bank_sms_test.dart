@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -119,7 +120,7 @@ void main() {
     expect(all('ar'), contains('نص الرسائل لا يُرسَل إلينا ولا يُحفظ'));
     expect(all('en'), contains('Bank messages (the direct-download version from the website only'));
     expect(all('ar'), isNot(contains('الأذونات: الإنترنت والإشعارات فقط.')));
-    expect(j['updated'], '2026-12-08');
+    expect(j['updated'], '2026-12-09');
   });
 
   group('the card’s wallet', () {
@@ -189,6 +190,52 @@ void main() {
       await again.load();
       await again.scan();
       expect(source.lastSince!.isAfter(now.subtract(const Duration(hours: 1))), isTrue, reason: 'only once');
+    });
+
+    test('the phone notices a message on arrival only while on: told on turning on, off, and signing out', () async {
+      final sms = make();
+      await sms.enable();
+      expect(source.configured!.enabled, isTrue);
+      expect(source.configured!.senders, containsAll(kBankSmsSenders));
+      expect(source.configured!.words['body'], contains('{0}'));
+      await sms.disable();
+      expect(source.configured!.enabled, isFalse);
+      await sms.enable();
+      await sms.forget();
+      expect(source.configured!.enabled, isFalse);
+      expect(source.configured!.senders, isEmpty);
+    });
+
+    test('turned on before the notice on arrival existed: its permission asked once a launch (no prompt: the same group)', () async {
+      final sms = make();
+      await sms.enable();
+      final asked = source.asked;
+      source.listens = false;
+      await sms.scan();
+      await sms.scan();
+      expect(source.asked, asked + 1);
+    });
+
+    test('off: asked whether to turn it on the first time, then every 3 days; never after «متسألنيش تاني» or while on', () async {
+      final sms = make();
+      expect(await sms.shouldAsk(), isTrue);
+      await sms.asked();
+      expect(await sms.shouldAsk(), isFalse);
+      now = now.add(const Duration(days: 2, hours: 23));
+      expect(await make().shouldAsk(), isFalse, reason: 'kept between launches');
+      now = now.add(const Duration(hours: 1));
+      final later = make();
+      expect(await later.shouldAsk(), isTrue);
+      await later.enable();
+      now = now.add(const Duration(days: 30));
+      expect(await later.shouldAsk(), isFalse);
+      await later.disable();
+      await later.asked(never: true);
+      now = now.add(const Duration(days: 300));
+      expect(await make().shouldAsk(), isFalse);
+      source.isSupported = false;
+      final play = BankSms(source: source, store: MemorySmsStateStore(), clock: () => now);
+      expect(await play.shouldAsk(), isFalse, reason: 'the Google Play build never asks');
     });
 
     test('the permission refused, or taken back later: nothing is read', () async {
@@ -301,6 +348,51 @@ void main() {
       expect(page.items.where((r) => r.amount == Money.parse('125')).map((r) => (r.walletId, r.instrumentName, r.description)), [(2, 'كارت البنك', 'صيدلية الحي')]);
     });
 
+    testWidgets('opening the app: each suggestion asked one by one — «مش عملية» drops it, «بعدين» leaves the rest waiting', (tester) async {
+      source.messages = [...source.messages, _sms(8, 'تم استلام مبلغ 300 جنيه من رقم 01000000000', sender: 'VF-Cash')];
+      await tester.runAsync(() => BankSms.instance.enable());
+      late BuildContext ctx;
+      await host(tester, Builder(builder: (c) {
+        ctx = c;
+        return const Scaffold();
+      }));
+      bool? later;
+      unawaited(confirmBankSmsOnOpen(ctx).then((v) => later = v));
+      await steps(tester, 12);
+      expect(find.text('أكّد المصروف ده؟'), findsOneWidget);
+      expect(find.text('لقيناه في رسالة من NBE — فيه 2 عمليات مستنية'), findsOneWidget);
+      await tester.tap(find.text('مش عملية'));
+      await steps(tester, 12);
+      expect(find.text('أكّد الدخل ده؟'), findsOneWidget);
+      expect(find.text('لقيناه في رسالة من VF-Cash'), findsOneWidget);
+      await tester.tap(find.text('بعدين'));
+      await steps(tester, 12);
+      expect(later, isTrue);
+      expect(BankSms.instance.pending.value.map((s) => s.amount), ['300']);
+    });
+
+    testWidgets('off: «فعّلها» turns it on; «متسألنيش تاني» is kept', (tester) async {
+      late BuildContext ctx;
+      await host(tester, Builder(builder: (c) {
+        ctx = c;
+        return const Scaffold();
+      }));
+      unawaited(askToTurnOnBankSms(ctx));
+      await steps(tester, 12);
+      expect(find.text('تفعّل قراءة رسائل البنك؟'), findsOneWidget);
+      await tester.tap(find.text('فعّلها'));
+      await steps(tester, 12);
+      await tester.runAsync(() async {});
+      await steps(tester, 6);
+      expect(BankSms.instance.enabled.value, isTrue);
+      await tester.runAsync(() => BankSms.instance.disable());
+      unawaited(askToTurnOnBankSms(ctx));
+      await steps(tester, 12);
+      await tester.tap(find.text('متسألنيش تاني'));
+      await steps(tester, 12);
+      expect(await tester.runAsync(() => BankSms.instance.shouldAsk()), isFalse);
+    });
+
     testWidgets('«تجاهل» drops it; the home page shows how many wait, and nothing when none', (tester) async {
       await tester.runAsync(() => BankSms.instance.enable());
       await host(tester, const Scaffold(body: BankSmsBanner()));
@@ -348,4 +440,13 @@ class _FakeSource implements SmsSource {
     lastSenders = senders;
     return [for (final m in messages) if (m.date.isAfter(since)) m];
   }
+
+  bool listens = true;
+  ({bool enabled, List<String> senders, Map<String, String> words})? configured;
+
+  @override
+  Future<bool> listening() async => listens;
+  @override
+  Future<void> configure({required bool enabled, required List<String> senders, required Map<String, String> words}) async =>
+      configured = (enabled: enabled, senders: senders, words: words);
 }

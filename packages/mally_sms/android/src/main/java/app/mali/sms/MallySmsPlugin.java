@@ -3,6 +3,7 @@ package app.mali.sms;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageInfo;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
@@ -55,11 +56,33 @@ public class MallySmsPlugin implements FlutterPlugin, MethodChannel.MethodCallHa
 
     /** This build declares READ_SMS (the direct-download build). */
     private boolean supported() {
+        return declares(Manifest.permission.READ_SMS);
+    }
+
+    private boolean declares(String permission) {
         try {
             PackageInfo info = context.getPackageManager().getPackageInfo(context.getPackageName(), PackageManager.GET_PERMISSIONS);
             if (info.requestedPermissions == null) return false;
-            for (String p : info.requestedPermissions) if (Manifest.permission.READ_SMS.equals(p)) return true;
+            for (String p : info.requestedPermissions) if (permission.equals(p)) return true;
         } catch (PackageManager.NameNotFoundException ignored) {
+        }
+        return false;
+    }
+
+    /** A message arriving can be noticed at once (RECEIVE_SMS declared and allowed). */
+    private boolean listening() {
+        return declares(Manifest.permission.RECEIVE_SMS) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.M
+                && context.checkSelfPermission(Manifest.permission.RECEIVE_SMS) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    /** The sender is one of [wanted] (folded): the same name, or containing a name of three letters or more. */
+    static boolean known(String address, String[] wanted) {
+        String folded = fold(address);
+        if (folded.isEmpty()) return false;
+        for (String s : wanted) {
+            String w = fold(s);
+            if (w.isEmpty()) continue;
+            if (folded.equals(w) || (w.length() >= 3 && folded.contains(w))) return true;
         }
         return false;
     }
@@ -69,33 +92,21 @@ public class MallySmsPlugin implements FlutterPlugin, MethodChannel.MethodCallHa
     }
 
     /** «NBE», «Banque Misr», «VF-Cash» → «nbe», «banquemisr», «vfcash». */
-    private static String fold(String s) {
+    static String fold(String s) {
         return s == null ? "" : s.toLowerCase(Locale.ROOT).replaceAll("[^\\p{L}\\p{N}]", "");
     }
 
     private List<Map<String, Object>> inbox(long since, List<String> senders, int limit) {
-        List<String> wanted = new ArrayList<>();
-        for (String s : senders) {
-            String f = fold(s);
-            if (!f.isEmpty()) wanted.add(f);
-        }
+        String[] wanted = senders.toArray(new String[0]);
         List<Map<String, Object>> out = new ArrayList<>();
-        if (wanted.isEmpty() || !granted()) return out;
+        if (wanted.length == 0 || !granted()) return out;
         Uri uri = Telephony.Sms.Inbox.CONTENT_URI;
         String[] columns = {Telephony.Sms._ID, Telephony.Sms.ADDRESS, Telephony.Sms.BODY, Telephony.Sms.DATE};
         try (Cursor c = context.getContentResolver().query(uri, columns, Telephony.Sms.DATE + " > ?", new String[]{Long.toString(since)}, Telephony.Sms.DATE + " ASC")) {
             if (c == null) return out;
             while (c.moveToNext() && out.size() < limit) {
                 String address = c.getString(1);
-                String folded = fold(address);
-                boolean known = false;
-                for (String w : wanted) {
-                    if (folded.equals(w) || (w.length() >= 3 && folded.contains(w))) {
-                        known = true;
-                        break;
-                    }
-                }
-                if (!known) continue; // Never read further: the message is not a bank's.
+                if (!known(address, wanted)) continue; // Never read further: the message is not a bank's.
                 Map<String, Object> m = new HashMap<>();
                 m.put("id", c.getLong(0));
                 m.put("sender", address);
@@ -119,7 +130,7 @@ public class MallySmsPlugin implements FlutterPlugin, MethodChannel.MethodCallHa
             case "request": {
                 if (!supported()) {
                     result.success(false);
-                } else if (granted()) {
+                } else if (granted() && (listening() || !declares(Manifest.permission.RECEIVE_SMS))) {
                     result.success(true);
                 } else if (activity == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
                     result.success(false);
@@ -127,8 +138,28 @@ public class MallySmsPlugin implements FlutterPlugin, MethodChannel.MethodCallHa
                     result.error("busy", "A permission request is already open", null);
                 } else {
                     pending = result;
-                    activity.requestPermissions(new String[]{Manifest.permission.READ_SMS}, REQUEST);
+                    // Reading, and noticing a message the moment it arrives (one prompt: the same SMS group).
+                    activity.requestPermissions(declares(Manifest.permission.RECEIVE_SMS)
+                            ? new String[]{Manifest.permission.READ_SMS, Manifest.permission.RECEIVE_SMS}
+                            : new String[]{Manifest.permission.READ_SMS}, REQUEST);
                 }
+                break;
+            }
+            case "listening":
+                result.success(listening());
+                break;
+            case "configure": {
+                // What the receiver needs while the app is closed: on or off, the senders, the notice's words.
+                List<String> senders = call.argument("senders");
+                SharedPreferences.Editor e = context.getSharedPreferences(BankSmsReceiver.PREFS, Context.MODE_PRIVATE).edit();
+                e.putBoolean("enabled", Boolean.TRUE.equals(call.argument("enabled")));
+                e.putString("senders", senders == null ? "" : String.join("\n", senders));
+                for (String k : new String[]{"title", "body", "channel", "channelDescription"}) {
+                    String v = call.argument(k);
+                    if (v != null) e.putString(k, v);
+                }
+                e.apply();
+                result.success(null);
                 break;
             }
             case "inbox": {
@@ -150,7 +181,7 @@ public class MallySmsPlugin implements FlutterPlugin, MethodChannel.MethodCallHa
     @Override
     public boolean onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
         if (requestCode != REQUEST || pending == null) return false;
-        boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        boolean ok = grantResults.length > 0 && grantResults[0] == PackageManager.PERMISSION_GRANTED; // READ_SMS first
         pending.success(ok);
         pending = null;
         return true;

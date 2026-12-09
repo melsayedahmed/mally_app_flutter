@@ -13,6 +13,9 @@ import 'sms_templates.dart';
 /// last look and suggests a record for each — nothing is recorded until the user confirms it. A message is suggested
 /// once. Only what a suggestion needs is kept, on the phone (encrypted); the message's text is never kept or sent.
 /// Turning it off stops reading and drops the suggestions; signing out forgets everything.
+/// While on, the phone also notices a bank message the moment it arrives and shows a notification (the direct build's
+/// RECEIVE_SMS): the app reads it when opened and asks the user to confirm it. While off, it asks every [askEvery]
+/// whether to turn it on (until «متسألنيش تاني»).
 
 /// The phone's messages (the [MallySms] plugin, or a fake in tests).
 abstract interface class SmsSource {
@@ -20,6 +23,10 @@ abstract interface class SmsSource {
   Future<bool> granted();
   Future<bool> request();
   Future<List<PhoneSms>> inbox({required DateTime since, required List<String> senders});
+  /// A message arriving is noticed at once.
+  Future<bool> listening();
+  /// What the phone needs to notice a message while the app is closed.
+  Future<void> configure({required bool enabled, required List<String> senders, required Map<String, String> words});
 }
 
 class PhoneSmsSource implements SmsSource {
@@ -33,6 +40,17 @@ class PhoneSmsSource implements SmsSource {
   Future<bool> request() => MallySms.request();
   @override
   Future<List<PhoneSms>> inbox({required DateTime since, required List<String> senders}) => MallySms.inbox(since: since, senders: senders);
+  @override
+  Future<bool> listening() => MallySms.listening();
+  @override
+  Future<void> configure({required bool enabled, required List<String> senders, required Map<String, String> words}) => MallySms.configure(
+        enabled: enabled,
+        senders: senders,
+        title: words['title'],
+        body: words['body'],
+        channel: words['channel'],
+        channelDescription: words['channelDescription'],
+      );
 }
 
 /// Where the state is kept: the phone's encrypted storage (or memory in tests).
@@ -104,6 +122,9 @@ class BankSms {
   /// How far back the first look goes when it is turned on.
   static const firstLook = Duration(days: 7);
 
+  /// While off, how often it asks whether to turn it on.
+  static const askEvery = Duration(days: 3);
+
   /// At most this many messages are remembered as already suggested.
   static const _rememberAtMost = 1000;
 
@@ -123,6 +144,17 @@ class BankSms {
   /// Downloads the active templates (set by the app once signed in; none in tests or the demo).
   Future<List<SmsTemplateRule>> Function()? templatesSource;
   bool _loaded = false;
+  DateTime? _askedAt;
+  bool _neverAsk = false;
+  bool _askedToListen = false;
+
+  /// The notice's words in the app's language (set by the app; {0} the amount, {1} the sender).
+  Map<String, String> noticeWords = const {
+    'title': 'عملية من رسائل البنك',
+    'body': '{0} — {1}. افتح مالي وأكّدها.',
+    'channel': 'رسائل البنك',
+    'channelDescription': 'عملية لقيناها في رسالة بنك أو محفظة، مستنية تأكيدك.',
+  };
   /// The reading that made the last look ([kBankSmsReaderVersion]); 1 before it was kept.
   int _reader = kBankSmsReaderVersion;
   Future<void>? _scanning;
@@ -138,6 +170,8 @@ class BankSms {
       enabled.value = j['enabled'] == true && supported.value == true;
       lastScan.value = j['lastScan'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['lastScan'] as int);
       _reader = j['reader'] as int? ?? 1;
+      _askedAt = j['askedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['askedAt'] as int);
+      _neverAsk = j['neverAsk'] == true;
       _handled = [for (final k in j['handled'] as List? ?? const []) k as String];
       pending.value = [for (final p in j['pending'] as List? ?? const []) SmsTransaction.fromJson(Map<String, dynamic>.from(p as Map))];
       _templates = [for (final t in j['templates'] as List? ?? const []) SmsTemplateRule.fromJson(Map<String, dynamic>.from(t as Map))];
@@ -150,6 +184,8 @@ class BankSms {
         'enabled': enabled.value,
         'lastScan': lastScan.value?.millisecondsSinceEpoch,
         'reader': _reader,
+        'askedAt': _askedAt?.millisecondsSinceEpoch,
+        'neverAsk': _neverAsk,
         'handled': _handled,
         'pending': [for (final p in pending.value) p.toJson()],
         'templates': [for (final t in _templates) t.toJson()],
@@ -163,6 +199,7 @@ class BankSms {
     enabled.value = true;
     lastScan.value ??= _clock().subtract(firstLook);
     await _save();
+    await _configure();
     await scan();
     return true;
   }
@@ -171,6 +208,29 @@ class BankSms {
   Future<void> disable() async {
     enabled.value = false;
     pending.value = const [];
+    await _save();
+    await _configure();
+  }
+
+  /// The phone notices a message on arrival only while on, from the same senders the reading asks for.
+  Future<void> _configure() => source
+      .configure(enabled: enabled.value && supported.value == true, senders: {...kBankSmsSenders, for (final t in _templates) t.sender}.toList(), words: noticeWords)
+      .catchError((_) {});
+
+  /// Off (and this build can read SMS): time to ask whether to turn it on — the first time, then every [askEvery],
+  /// never after «متسألنيش تاني».
+  Future<bool> shouldAsk() async {
+    await load();
+    if (supported.value != true || enabled.value || _neverAsk) return false;
+    final at = _askedAt;
+    return at == null || !_clock().isBefore(at.add(askEvery));
+  }
+
+  /// The question was answered (or put off): asked again after [askEvery], or never.
+  Future<void> asked({bool never = false}) async {
+    await load();
+    _askedAt = _clock();
+    if (never) _neverAsk = true;
     await _save();
   }
 
@@ -190,6 +250,11 @@ class BankSms {
       }
     }
     final now = _clock();
+    // Turned on before the notice on arrival existed: its permission (the same group, so no prompt), once a launch.
+    if (!_askedToListen && !await source.listening().catchError((_) => false)) {
+      _askedToListen = true;
+      await source.request().catchError((_) => false);
+    }
     final week = now.subtract(firstLook);
     var since = lastScan.value ?? week;
     // A newer reading (more wallets and wordings) looks again at the last week once; nothing is suggested twice.
@@ -207,6 +272,7 @@ class BankSms {
     // A little overlap: a message that lands while reading is looked at again next time (never suggested twice).
     lastScan.value = now.subtract(const Duration(minutes: 5));
     _reader = kBankSmsReaderVersion;
+    await _configure();
     if (found.isNotEmpty) pending.value = [...pending.value, ...found];
     await _save();
   }
@@ -225,8 +291,11 @@ class BankSms {
     pending.value = const [];
     lastScan.value = null;
     _reader = kBankSmsReaderVersion;
+    _askedAt = null;
+    _neverAsk = false;
     _handled = [];
     _templates = const [];
     await store.delete().catchError((_) {});
+    await source.configure(enabled: false, senders: const [], words: noticeWords).catchError((_) {});
   }
 }

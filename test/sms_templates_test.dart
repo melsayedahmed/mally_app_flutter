@@ -90,4 +90,9 @@ class _Source implements SmsSource {
     this.senders = senders;
     return [for (final m in messages) if (m.date.isAfter(since)) m];
   }
+
+  @override
+  Future<bool> listening() async => true;
+  @override
+  Future<void> configure({required bool enabled, required List<String> senders, required Map<String, String> words}) async {}
 }

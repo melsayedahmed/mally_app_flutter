@@ -1314,6 +1314,22 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  'عملية من رسائل البنك': 'A transaction from your bank messages', // not in en.ts
+  '{0} — {1}. افتح مالي وأكّدها.': '{0} — {1}. Open Mally to confirm it.', // not in en.ts
+  'عملية لقيناها في رسالة بنك أو محفظة، مستنية تأكيدك.': 'A transaction found in a bank or wallet message, waiting for you to confirm it.', // not in en.ts
+  'أكّد المصروف ده؟': 'Confirm this expense?', // not in en.ts
+  'أكّد الدخل ده؟': 'Confirm this income?', // not in en.ts
+  'لقيناه في رسالة من {0} — فيه {1} عمليات مستنية': 'Found in a message from {0} — {1} transactions waiting', // not in en.ts
+  'لقيناه في رسالة من {0}': 'Found in a message from {0}', // not in en.ts
+  'مش عملية': 'Not a transaction', // not in en.ts
+  'بعدين': 'Later', // not in en.ts
+  'تفعّل قراءة رسائل البنك؟': 'Turn on reading bank messages?', // not in en.ts
+  'أول ما توصلك رسالة من بنك أو محفظة، مالي يبعتلك إشعار ويسألك تأكد العملية — من غير ما تكتبها بإيدك.': 'When a message from a bank or wallet arrives, Mally notifies you and asks you to confirm the transaction — no typing it in.', // not in en.ts
+  'الرسائل بتتقري على موبايلك بس: نصها مش بيتبعت لمالي ولا بيتحفظ، وباقي رسائلك مش بتتقري خالص.': 'Messages are read on your phone only: their text is never sent to Mally or kept, and your other messages are never read.', // not in en.ts
+  'فعّلها': 'Turn it on', // not in en.ts
+  'مش دلوقتي': 'Not now', // not in en.ts
+  'متسألنيش تاني': "Don't ask again", // not in en.ts
+  'قراءة رسائل البنك اشتغلت': 'Reading bank messages is on', // not in en.ts
   'تجاهل ما يقل عن (للعمليات غير المعتادة وتغير الإنفاق)': 'Ignore anything under (for unusual transactions and spending changes)', // not in en.ts
   'تجاوز الميزانية أو الاقتراب من حدها': 'Over budget or close to its limit', // not in en.ts
   'تجاوزت ميزانية «{0}»': 'You went over the “{0}” budget', // not in en.ts
