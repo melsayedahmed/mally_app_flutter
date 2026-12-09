@@ -1314,6 +1314,7 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  'الإصدار {0}': 'Version {0}', // not in en.ts
   "إجراءات البيع": "Sale actions", // not in en.ts
   "إعدادات المحفظة": "Wallet settings", // not in en.ts
   "رسوم التحويل منها": "Transfer fees from it", // not in en.ts

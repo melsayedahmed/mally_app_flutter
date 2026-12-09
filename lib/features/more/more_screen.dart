@@ -1,5 +1,6 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 
 import '../../app/mally_app.dart';
 import '../../app/navigation.dart';
@@ -192,6 +193,8 @@ class MoreScreen extends StatelessWidget {
                   _Row(icon: LucideIcons.logOut, label: context.t('تسجيل الخروج'), danger: true, onTap: () => _signOut(context)),
                 ]),
               ),
+              // The last line of «المزيد»: which version of the app this is (as on the releases page: «1.0.0 (7)»).
+              const AppVersionLine(),
             ],
           ),
         ),
@@ -317,6 +320,34 @@ class _ProfileCardState extends State<_ProfileCard> {
           DirectionalIcon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
         ]),
       ),
+    );
+  }
+}
+
+/// «الإصدار 1.0.0 (7)» — the version and build number the release was built with (Android and iPhone).
+class AppVersionLine extends StatelessWidget {
+  const AppVersionLine({super.key});
+
+  static final Future<PackageInfo?> _info = PackageInfo.fromPlatform().then<PackageInfo?>((i) => i).catchError((_) => null);
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return FutureBuilder<PackageInfo?>(
+      future: _info,
+      builder: (context, snap) {
+        final i = snap.data;
+        if (i == null || i.version.isEmpty) return const SizedBox(height: 24);
+        final build = i.buildNumber.isEmpty ? '' : ' (${i.buildNumber})';
+        return Padding(
+          padding: const EdgeInsets.fromLTRB(4, 22, 4, 8),
+          child: Text(
+            context.t('الإصدار {0}', ['${i.version}$build']),
+            textAlign: TextAlign.center,
+            style: TextStyle(fontSize: 12, color: p.textFaint),
+          ),
+        );
+      },
     );
   }
 }
