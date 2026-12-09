@@ -530,7 +530,8 @@ class AlertSettingsScreen extends StatefulWidget {
 class _AlertSettingsScreenState extends State<AlertSettingsScreen> with FormStateKit {
   late final s = widget.settings;
   late bool _low = s.lowBalanceEnabled;
-  late final _threshold = TextEditingController(text: plainAmount(s.lowBalanceThreshold));
+  // No limit of ours: empty until the user writes their own (the server keeps 0 then, and the alert off).
+  late final _threshold = TextEditingController(text: s.lowBalanceThreshold.isZero ? '' : plainAmount(s.lowBalanceThreshold));
   late bool _spike = s.spendingChangeEnabled;
   late int _percent = s.spendingChangePercent;
   late bool _anomalies = s.anomaliesEnabled;
@@ -561,11 +562,11 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> with FormStat
         dirty: dirty,
         formError: formError == null ? null : context.t(formError!),
         onSave: () {
-          if (invalid({if (!amountOk(_threshold.text, allowZero: true)) 'lowBalanceThreshold': 'أدخل مبلغاً صحيحاً', if (!amountOk(_min.text, allowZero: true)) 'minAmount': 'أدخل مبلغاً صحيحاً'})) return;
+          if (invalid({if (_low && !amountOk(_threshold.text)) 'lowBalanceThreshold': 'اكتب الحد اللي تحب يوصلك تنبيه لما الرصيد يقل عنه', if (!amountOk(_min.text, allowZero: true)) 'minAmount': 'أدخل مبلغاً صحيحاً'})) return;
           submit(
             () => Repos.of(context).insights.saveAlertSettings({
               'lowBalanceEnabled': _low,
-              'lowBalanceThreshold': _threshold.text.trim(),
+              if (amountOk(_threshold.text)) 'lowBalanceThreshold': _threshold.text.trim(),
               'spendingChangeEnabled': _spike,
               'spendingChangePercent': _percent,
               'anomaliesEnabled': _anomalies,
@@ -583,7 +584,7 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> with FormStat
           GlassSurface(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
             child: Column(children: [
-              _toggle(LucideIcons.walletMinimal, 'انخفاض الرصيد', 'محفظة رصيدها أقل من الحد', _low, (v) => _low = v),
+              _toggle(LucideIcons.walletMinimal, 'انخفاض الرصيد', 'محفظة رصيدها أقل من الحد اللي تحدده', _low, (v) => _low = v),
               _toggle(LucideIcons.chartLine, 'توقع نقص السيولة', 'رصيد متوقع تحت الصفر خلال 30 يوماً', _forecast, (v) => _forecast = v),
               _toggle(LucideIcons.trendingUp, 'تغير الإنفاق', 'تصنيف أعلى من معتاده هذا الشهر', _spike, (v) => _spike = v),
               _toggle(LucideIcons.scanSearch, 'العمليات غير المعتادة', 'مصروف غير معتاد أو تكرار محتمل', _anomalies, (v) => _anomalies = v),
@@ -592,7 +593,7 @@ class _AlertSettingsScreenState extends State<AlertSettingsScreen> with FormStat
               _toggle(LucideIcons.landmark, 'الشهادات', 'العوائد والاستحقاق', _certificates, (v) => _certificates = v),
             ]),
           ),
-          if (_low) FormSection(child: MoneyField(label: context.t('حد الرصيد المنخفض'), controller: _threshold, error: err('lowBalanceThreshold'), onChanged: (_) => touch())),
+          if (_low) FormSection(child: MoneyField(label: context.t('نبّهني لما رصيد محفظة يقل عن'), controller: _threshold, error: err('lowBalanceThreshold'), onChanged: (_) => touch())),
           if (_spike)
             FormSection(
               child: ChoiceGroup(label: context.t('نسبة تغير الإنفاق'), children: [

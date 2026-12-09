@@ -252,8 +252,8 @@ Future<void> main() async {
     await tester.enterText(threshold, '');
     await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
     await tester.pump();
-    expect(f.insights.savedSettings, isNull, reason: 'an empty limit is refused');
-    expect(find.text('أدخل مبلغاً صحيحاً'), findsOneWidget);
+    expect(f.insights.savedSettings, isNull, reason: 'turned on, an empty limit is refused (no limit of ours)');
+    expect(find.text('اكتب الحد اللي تحب يوصلك تنبيه لما الرصيد يقل عنه'), findsOneWidget);
     await tester.enterText(find.byType(TextField).first, '2500');
     await tester.tap(find.text('50%'));
     await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));

@@ -1629,6 +1629,9 @@ const Map<String, String> _en = {
   'محفظة الاستحقاق المحددة': 'The set maturity wallet', // not in en.ts
   'محفظة جديدة': 'New wallet',
   'محفظة رصيدها أقل من الحد': 'A wallet below the limit', // not in en.ts
+  'محفظة رصيدها أقل من الحد اللي تحدده': 'A wallet below the limit you set', // not in en.ts
+  'نبّهني لما رصيد محفظة يقل عن': 'Alert me when a wallet falls below', // not in en.ts
+  'اكتب الحد اللي تحب يوصلك تنبيه لما الرصيد يقل عنه': 'Write the balance you want to be alerted below', // not in en.ts
   'محققة': 'Realized', // not in en.ts
   'محل': 'Shop',
   'مدفوع {0}': 'Paid {0}',
