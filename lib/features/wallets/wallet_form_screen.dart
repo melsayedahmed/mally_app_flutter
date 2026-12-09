@@ -6,6 +6,7 @@ import '../../app/mally_app.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
+import '../../data/wallets/payment_instruments.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/widgets/choices.dart';
@@ -17,6 +18,16 @@ import '../../ui/widgets/money_field.dart';
 /// Opens the wallet form; resolves to a confirmation message (Arabic key) once saved.
 Future<String?> openWalletForm(BuildContext context, {Wallet? wallet}) =>
     Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => WalletFormScreen(wallet: wallet)));
+
+/// The card's last 4 digits from «آخر 4 أرقام» or the whole number (spaces, dashes and Arabic digits allowed);
+/// '' when empty, null when it is neither.
+String? cardLastFour(String raw) {
+  const arabic = '٠١٢٣٤٥٦٧٨٩';
+  final digits = raw.split('').map((c) => arabic.contains(c) ? '${arabic.indexOf(c)}' : c).join().replaceAll(RegExp(r'[\s-]'), '');
+  if (digits.isEmpty) return '';
+  if (!RegExp(r'^\d+$').hasMatch(digits) || !(digits.length == 4 || (digits.length >= 12 && digits.length <= 19))) return null;
+  return digits.substring(digits.length - 4);
+}
 
 const _palette = [0xFF0F766E, 0xFF2563EB, 0xFF7C3AED, 0xFFDB2777, 0xFFEA580C, 0xFFCA8A04, 0xFF16A34A, 0xFF0891B2, 0xFF475569];
 
@@ -45,6 +56,12 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
   late bool _savings = _w?.isSavings ?? false;
   late String _status = _w?.status ?? 'active';
 
+  // A new bank account: its bank and card (a debit card among its payment methods). Only the last 4 digits ever leave
+  // the phone; a full card number typed here is read for them and never sent or kept.
+  final _bank = TextEditingController();
+  final _card = TextEditingController();
+  bool get _offersCard => _w == null && _type == WalletType.bank;
+
   // The transfer fee rule.
   late bool _fee = _w?.fee.enabled ?? false;
   late String _method = _w?.fee.method ?? 'fixed';
@@ -64,7 +81,7 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_name, _opening, _notes, _fixed, _percent, _perUnit, _unit, _min, _max]) {
+    for (final c in [_name, _opening, _notes, _fixed, _percent, _perUnit, _unit, _min, _max, _bank, _card]) {
       c.dispose();
     }
     super.dispose();
@@ -96,6 +113,7 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
         : openingBalanceProblem(openingBalance: Money.parse(_openingValue()), type: _type, isCreditCard: _w?.isCreditCard ?? false, previous: _w?.openingBalance);
     return {
         if (_name.text.trim().isEmpty) 'name': 'هذا الحقل مطلوب',
+        if (_offersCard && cardLastFour(_card.text) == null) 'card': 'اكتب آخر 4 أرقام من الكارت أو رقمه كله',
         'openingBalance': ?(amount ?? (problem == 'negative' ? openingBalanceNegativeMessage : null)),
         if (problem == 'type_change') 'type': openingBalanceTypeMessage,
         if (_fee && _method == 'fixed' && _fixed.text.trim().isEmpty) 'transferFeeFixed': 'هذا الحقل مطلوب',
@@ -140,8 +158,20 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
     );
     final repos = Repos.of(context);
     try {
+      String? cardProblem;
       if (_w == null) {
-        await repos.wallets.create(input);
+        final created = await repos.wallets.create(input);
+        final four = cardLastFour(_card.text) ?? '';
+        final bank = _bank.text.trim();
+        if (_offersCard && (four.isNotEmpty || bank.isNotEmpty)) {
+          try {
+            final name = bank.isEmpty ? 'كارت الحساب' : 'كارت $bank';
+            await repos.instruments.create(InstrumentInput(walletId: created.id, kind: InstrumentKind.debitCard, name: name.length > 60 ? name.substring(0, 60) : name, provider: bank, lastFour: four));
+          } on WriteFailure {
+            cardProblem = 'تمت إضافة المحفظة، بس الكارت ما اتضافش — ضيفه من صفحة المحفظة ← وسائل الدفع';
+          }
+        }
+        _card.clear();
       } else {
         await repos.wallets.update(_w.id, input);
       }
@@ -149,7 +179,7 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
       if (!mounted) return;
       setState(() => _phase = ButtonPhase.success);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (mounted) Navigator.of(context).pop(_w == null ? 'تمت إضافة المحفظة' : 'تم حفظ التعديلات');
+      if (mounted) Navigator.of(context).pop(cardProblem ?? (_w == null ? 'تمت إضافة المحفظة' : 'تم حفظ التعديلات'));
     } on WriteFailure catch (e) {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
@@ -184,6 +214,25 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
             })),
           ]),
         ),
+        if (_offersCard) ...[
+          FormSection(child: MallyTextField(label: context.t('اسم البنك (اختياري)'), controller: _bank, maxLength: 60, hint: context.t('مثل: البنك الأهلي'), error: _err('provider'), onChanged: (_) => _touch())),
+          FormSection(
+            child: MallyTextField(
+              label: context.t('رقم الكارت (اختياري)'),
+              controller: _card,
+              ltr: true,
+              maxLength: 23,
+              keyboardType: TextInputType.number,
+              hint: context.t('آخر 4 أرقام أو الرقم كله'),
+              error: _err('card') ?? _err('lastFour'),
+              onChanged: (_) => _touch(),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(context.t('بنحفظ آخر 4 أرقام بس عشان نعرف الكارت في العمليات ورسائل البنك — رقم الكارت كله مش بيتبعت ولا بيتحفظ.'), style: TextStyle(fontSize: 11.5, height: 1.5, color: p.textMuted)),
+          ),
+        ],
         if (canChangeCurrency)
           FormSection(
             child: ChoiceGroup(label: context.t('العملة'), error: _err('currency'), children: [

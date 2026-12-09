@@ -1314,6 +1314,13 @@ const Map<String, String> _en = {
   'تبقى الدفعة في السجل ملغاة، ويعود مبلغها للمحفظة إن كانت منها.': 'The payment stays in the history as reversed, and its amount returns to the wallet if it came from one.', // not in en.ts
   'تبقى العملية في السجل ملغاة، ويُعاد حساب المحفظة كأنها لم تحدث.': 'The transaction stays in the log as reversed, and the portfolio is recalculated as if it never happened.', // not in en.ts
   'تجاهل': 'Ignore', // not in en.ts
+  "اسم البنك (اختياري)": "Bank name (optional)", // not in en.ts
+  "مثل: البنك الأهلي": "e.g. National Bank of Egypt", // not in en.ts
+  "رقم الكارت (اختياري)": "Card number (optional)", // not in en.ts
+  "آخر 4 أرقام أو الرقم كله": "Last 4 digits or the whole number", // not in en.ts
+  "بنحفظ آخر 4 أرقام بس عشان نعرف الكارت في العمليات ورسائل البنك — رقم الكارت كله مش بيتبعت ولا بيتحفظ.": "Only the last 4 digits are kept, to recognise the card in transactions and bank messages — the full card number is never sent or stored.", // not in en.ts
+  "اكتب آخر 4 أرقام من الكارت أو رقمه كله": "Enter the card's last 4 digits or its full number", // not in en.ts
+  "تمت إضافة المحفظة، بس الكارت ما اتضافش — ضيفه من صفحة المحفظة ← وسائل الدفع": "The wallet was added, but the card wasn't — add it from the wallet's page → Payment methods", // not in en.ts
   'الإصدار {0}': 'Version {0}', // not in en.ts
   "إجراءات البيع": "Sale actions", // not in en.ts
   "إعدادات المحفظة": "Wallet settings", // not in en.ts
