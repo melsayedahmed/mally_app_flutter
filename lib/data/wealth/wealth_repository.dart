@@ -309,7 +309,7 @@ const certificateStatusLabels = {'active': 'سارية', 'near_maturity': 'قر�
 const certificateReturnStatusLabels = {'expected': 'متوقع', 'received': 'مستلم'};
 
 class CertificateReturn {
-  const CertificateReturn({required this.id, required this.sequence, required this.dueDate, required this.amount, required this.status, required this.receivedDate, required this.actualAmount, required this.receiptMethod, required this.walletName});
+  const CertificateReturn({required this.id, required this.sequence, required this.dueDate, required this.amount, required this.status, required this.receivedDate, required this.actualAmount, required this.receiptMethod, required this.walletName, this.destinationWalletId});
   factory CertificateReturn.fromJson(Json j) => CertificateReturn(
         id: j['id'] as int,
         sequence: j['sequence'] as int,
@@ -320,6 +320,7 @@ class CertificateReturn {
         actualAmount: j.moneyOrNull('actualAmount'),
         receiptMethod: j.str('receiptMethod'),
         walletName: j.str('walletName') ?? j.str('destinationWalletName'),
+        destinationWalletId: j['destinationWalletId'] as int?,
       );
   final int id;
   final int sequence;
@@ -330,10 +331,13 @@ class CertificateReturn {
   final Money? actualAmount;
   final String? receiptMethod;
   final String? walletName;
+
+  /// Where this return is planned to go (null: chosen when it is received).
+  final int? destinationWalletId;
 }
 
 class Certificate {
-  const Certificate({required this.id, required this.number, required this.bankName, required this.principal, required this.currentRatePercent, required this.rateType, required this.startDate, required this.maturityDate, required this.durationYears, required this.payoutFrequency, required this.periodicReturn, required this.annualReturn, required this.totalReturn, required this.status, required this.daysRemaining, required this.receivedCount, required this.receivedTotal, required this.outstandingCount, required this.outstandingTotal, required this.nextReturn, required this.redeemedDate, required this.walletName, required this.returnWalletName, required this.returns});
+  const Certificate({required this.id, required this.number, required this.bankName, required this.principal, required this.currentRatePercent, required this.rateType, required this.startDate, required this.maturityDate, required this.durationYears, required this.payoutFrequency, required this.periodicReturn, required this.annualReturn, required this.totalReturn, required this.status, required this.daysRemaining, required this.receivedCount, required this.receivedTotal, required this.outstandingCount, required this.outstandingTotal, required this.nextReturn, required this.redeemedDate, required this.walletName, required this.returnWalletName, required this.returns, this.walletId, this.returnWalletId});
   factory Certificate.fromJson(Json j) {
     final next = j['nextReturn'] as Json?;
     return Certificate(
@@ -361,6 +365,8 @@ class Certificate {
       walletName: j.str('walletName'),
       returnWalletName: j.str('returnWalletName'),
       returns: [for (final r in j.list('returns')) CertificateReturn.fromJson(r)],
+      walletId: j['walletId'] as int?,
+      returnWalletId: j['returnWalletId'] as int?,
     );
   }
   final int id;
@@ -387,6 +393,8 @@ class Certificate {
   final String? walletName;
   final String? returnWalletName;
   final List<CertificateReturn> returns;
+  final int? walletId;
+  final int? returnWalletId;
 }
 
 class CertificatesOverview {
@@ -402,7 +410,7 @@ class CertificatesOverview {
       totalReceivedReturns: s.money('totalReceivedReturns'),
       activeCount: s['activeCount'] as int? ?? 0,
       nearMaturityCount: s['nearMaturityCount'] as int? ?? 0,
-      upcoming: [for (final u in j.list('upcomingReturns')) (certificateId: u['certificateId'] as int, number: u.str('certificateNumber') ?? '', returnId: u['returnId'] as int, date: u.day('dueDate'), amount: u.money('expectedAmount'), overdue: u['overdue'] as bool? ?? false)],
+      upcoming: [for (final u in j.list('upcomingReturns')) (certificateId: u['certificateId'] as int, number: u.str('certificateNumber') ?? '', returnId: u['returnId'] as int, sequence: u['sequence'] as int? ?? 0, date: u.day('dueDate'), amount: u.money('expectedAmount'), destinationWalletId: u['destinationWalletId'] as int?, overdue: u['overdue'] as bool? ?? false)],
       upcomingTotal: j.money('upcomingTotal'),
     );
   }
@@ -414,7 +422,7 @@ class CertificatesOverview {
   final Money totalReceivedReturns;
   final int activeCount;
   final int nearMaturityCount;
-  final List<({int certificateId, String number, int returnId, DateTime date, Money amount, bool overdue})> upcoming;
+  final List<({int certificateId, String number, int returnId, int sequence, DateTime date, Money amount, int? destinationWalletId, bool overdue})> upcoming;
   final Money upcomingTotal;
 }
 
@@ -548,21 +556,37 @@ class GoldOverview {
   final List<({int karat, Money buy, Money sell, DateTime date})> latestPrices;
 }
 
+/// The gold calculators' karats (each has its own rows and price; the server's GOLD_KARATS, newest first).
+const goldCalculatorKarats = [24, 22, 21, 18];
+
+typedef GoldCalculatorRow = ({int id, int karat, String weight, String commission, String cashback, Money? buy, Money? sell});
+
+/// The gold calculator of one karat (web GoldCalculatorView): that karat's day price, its rows, and how many rows each
+/// karat has. A server from before karats sends only the 24K calculator (no karat): read as 24.
 class GoldCalculator {
-  const GoldCalculator({required this.buyPricePerGram, required this.sellPricePerGram, required this.priceDate, required this.rows});
+  const GoldCalculator({required this.buyPricePerGram, required this.sellPricePerGram, required this.priceDate, required this.rows, this.karat = 24, this.rowCounts = const {}});
   factory GoldCalculator.fromJson(Json j) {
     final p = j['prices'] as Json?;
+    final karat = j['karat'] as int? ?? 24;
+    final counts = j['rowCounts'] as Json?;
     return GoldCalculator(
+      karat: karat,
       buyPricePerGram: p?.moneyOrNull('buyPricePerGram'),
       sellPricePerGram: p?.moneyOrNull('sellPricePerGram'),
       priceDate: p?.dayOrNull('date'),
-      rows: [for (final r in j.list('rows')) (weight: r.str('weightGrams') ?? '', commission: r.str('commissionPerGram') ?? '0', cashback: r.str('cashbackPerGram') ?? '0', buy: r.moneyOrNull('buyPrice'), sell: r.moneyOrNull('sellPrice'))],
+      rows: [
+        for (final r in j.list('rows'))
+          (id: r['id'] as int? ?? 0, karat: r['karat'] as int? ?? karat, weight: r.str('weightGrams') ?? '', commission: r.str('commissionPerGram') ?? '0', cashback: r.str('cashbackPerGram') ?? '0', buy: r.moneyOrNull('buyPrice'), sell: r.moneyOrNull('sellPrice')),
+      ],
+      rowCounts: counts == null ? const {} : {for (final e in counts.entries) int.parse(e.key): e.value as int},
     );
   }
+  final int karat;
   final Money? buyPricePerGram;
   final Money? sellPricePerGram;
   final DateTime? priceDate;
-  final List<({String weight, String commission, String cashback, Money? buy, Money? sell})> rows;
+  final List<GoldCalculatorRow> rows;
+  final Map<int, int> rowCounts;
 }
 
 // ---------------------------------------------------------------- zakat
@@ -690,7 +714,11 @@ abstract class WealthRepository {
   /// Edits a sale (the piece it comes from stays).
   Future<void> updateGoldSale(int id, Json body);
   Future<void> setGoldPrice(Json body);
-  Future<GoldCalculator> goldCalculator();
+  /// The calculator of one karat (24 unless said).
+  Future<GoldCalculator> goldCalculator({int karat = 24});
+  Future<void> addCalculatorRow(Json body);
+  Future<void> updateCalculatorRow(int id, Json body);
+  Future<void> deleteCalculatorRow(int id);
 
   Future<ZakatOverview> zakat();
   Future<ZakatPreview> zakatPreview(Map<String, bool> confirmations);
@@ -768,7 +796,13 @@ class ApiWealthRepository implements WealthRepository {
   @override
   Future<void> setGoldPrice(Json body) => guardWrite(() => _api.put('/gold/prices', body));
   @override
-  Future<GoldCalculator> goldCalculator() => guardWrite(() async => GoldCalculator.fromJson(await _get('/gold/calculator')));
+  Future<GoldCalculator> goldCalculator({int karat = 24}) => guardWrite(() async => GoldCalculator.fromJson(await _get('/gold/calculator', {'karat': karat})));
+  @override
+  Future<void> addCalculatorRow(Json body) => guardWrite(() => _api.post('/gold/calculator', body));
+  @override
+  Future<void> updateCalculatorRow(int id, Json body) => guardWrite(() => _api.patch('/gold/calculator/$id', body));
+  @override
+  Future<void> deleteCalculatorRow(int id) => guardWrite(() => _api.delete('/gold/calculator/$id'));
 
   @override
   Future<ZakatOverview> zakat() => guardWrite(() async => ZakatOverview.fromJson(await _get('/zakat')));
@@ -848,7 +882,13 @@ class UnavailableWealthRepository implements WealthRepository {
   @override
   Future<void> setGoldPrice(Json body) async => throw serverOnly;
   @override
-  Future<GoldCalculator> goldCalculator() async => throw serverOnly;
+  Future<GoldCalculator> goldCalculator({int karat = 24}) async => throw serverOnly;
+  @override
+  Future<void> addCalculatorRow(Json body) async => throw serverOnly;
+  @override
+  Future<void> updateCalculatorRow(int id, Json body) async => throw serverOnly;
+  @override
+  Future<void> deleteCalculatorRow(int id) async => throw serverOnly;
   @override
   Future<ZakatOverview> zakat() async => throw serverOnly;
   @override

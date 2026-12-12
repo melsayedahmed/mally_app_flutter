@@ -3250,6 +3250,38 @@ const Map<String, String> _en = {
   'أرصدة باسم تنمو بعائد سنوي تحدده': 'Named balances growing at an annual return you set', // web-only pages in the app
   'أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات': 'Bonus shares, splits, rights issues and spin-offs', // web-only pages in the app
   'مصدر الأسعار والمؤشرات وحدود التركّز': 'Price source, indicators and concentration limits', // web-only pages in the app
+  // Certificates receipt, wallet paging, karat calculator, payment method fees (2026-12-12)
+  '{0} من {1} حركة': '{0} of {1} movements',
+  'عرض المزيد ({0})': 'Show more ({0})',
+  'استلام استثنائي': 'Exceptional receipt',
+  'استلام العائد {0}': 'Receive return {0}',
+  'استلام استثنائي — العائد {0}': 'Exceptional receipt — return {0}',
+  'شهادة {0} · العائد {1}': 'Certificate {0} · return {1}',
+  'شهادة {0} · المتوقع {1} بتاريخ {2}': 'Certificate {0} · {1} expected on {2}',
+  'يعود العائد متوقعاً.': 'The return goes back to expected.',
+  'يعود العائد متوقعاً ويُحذف الدخل المسجل له من المحفظة.': 'The return goes back to expected, and the income recorded for it is removed from the wallet.',
+  'يُضاف {0} إلى «{1}» مرة واحدة ويُسجل دخلاً تحت «عائد شهادات». أصل الشهادة لا يتغير.': '{0} is added to “{1}” once and recorded as income under “Certificate returns”. The certificate’s principal doesn’t change.',
+  'لن يُضاف أي مبلغ إلى أي محفظة ولن يُسجل دخل في التطبيق؛ يُسجل العائد كمستلم فقط. أصل الشهادة لا يتغير.': 'No amount is added to any wallet and no income is recorded; the return is only marked as received. The certificate’s principal doesn’t change.',
+  'تحويل بين حساباتك': 'Transfer between your accounts',
+  'أكّد التحويل ده؟': 'Confirm this transfer?',
+  'الأوزان — عيار {0}': 'Weights — {0}K',
+  'سعر شراء جرام {0}': '{0}K gram buy price',
+  'سعر بيع جرام {0}': '{0}K gram sell price',
+  'سجّل سعر عيار {0} اليوم لتظهر أسعار الشراء والبيع.': 'Record today’s {0}K price to see the buy and sell prices.',
+  'سعر الشراء = الوزن × (سعر الجرام + المصنعية)، وسعر البيع = الوزن × (سعر البيع + الكاش باك). لكل عيار صفوفه وسعره، وسعر البيع يقيّم قطعك من نفس العيار والوزن تماماً.': 'Buy price = weight × (gram price + workmanship), sell price = weight × (sell price + cash back). Each karat has its own rows and price; the sell price values your pieces of exactly the same karat and weight.',
+  'إضافة صف — عيار {0}': 'Add a row — {0}K',
+  'تعديل صف — عيار {0}': 'Edit row — {0}K',
+  'المصنعية/العمولة للجرام': 'Workmanship/commission per gram',
+  'أدخل وزناً صحيحاً (حتى 3 منازل)': 'Enter a valid weight (up to 3 decimals)',
+  'أدخل رقماً صحيحاً (صفر أو أكثر)': 'Enter a valid number (zero or more)',
+  'سعرا الشراء والبيع يُحسبان من سعر عيار {0} اليوم. تعديل الصف يغيّر القيمة الحالية لقطعك بهذا الوزن والعيار، ولا يغيّر تكلفتها.': 'The buy and sell prices are calculated from today’s {0}K price. Editing the row changes the current value of your pieces of this weight and karat, not their cost.',
+  'حذف الصف': 'Delete row',
+  'عند التشغيل تُحسب هذه الرسوم بدل رسوم المحفظة على كل مصروف أو تحويل أو قسط جمعية تدفعه بها، وتُسجّل كمصروف منفصل. عند الإيقاف تُطبق رسوم المحفظة كالمعتاد.': 'When on, this fee is charged instead of the wallet’s on every expense, transfer or association installment paid with it, and recorded as a separate expense. When off, the wallet’s fee applies as usual.',
+  'تُحسب رسوم «{0}» على هذه الدفعة وتُسجّل كمصروف منفصل.': 'The fee of “{0}” is charged on this payment and recorded as a separate expense.',
+  'الحساب اللي آخره {0} تبع أنهي محفظة؟': 'Which wallet is the account ending in {0}?',
+  'الكارت اللي آخره {0} تبع أنهي محفظة؟': 'Which wallet is the card ending in {0}?',
+  'هنسألك مرة واحدة بس: بعد كده أي رسالة عنه هتتسجل على المحفظة دي لوحدها.': 'We only ask once: after that, every message about it goes to this wallet on its own.',
+  'مش حسابي': 'Not mine',
   // P1·S7 — payment instruments (the rest come from en.ts through assets/en.json)
   'اكتب آخر 4 أرقام فقط': 'Enter the last 4 digits only', // not in en.ts
   'هذه الخاصية غير متاحة حالياً': "This feature isn't available right now", // not in en.ts

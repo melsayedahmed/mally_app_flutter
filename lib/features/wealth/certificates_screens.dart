@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../data/wealth/wealth_repository.dart';
@@ -71,9 +72,21 @@ class _Body extends StatelessWidget {
             InkWell(
               onTap: () => pushPage(context, CertificateScreen(id: u.certificateId)),
               child: FigureRow(
-                label: context.t('شهادة {0}', [u.number]),
+                label: context.t('شهادة {0} · العائد {1}', [u.number, u.sequence]),
                 hint: '${context.longDate(u.date)}${u.overdue ? ' · ${context.t('لم يُسجل استلامه')}' : ''}',
-                value: SignedMoney(u.amount, style: TextStyle(color: u.overdue ? p.warning : null)),
+                value: Row(mainAxisSize: MainAxisSize.min, children: [
+                  SignedMoney(u.amount, style: TextStyle(color: u.overdue ? p.warning : null)),
+                  // «استلام» only once the return is due (today or overdue), as on the web.
+                  if (!u.date.isAfter(today())) ...[
+                    const SizedBox(width: 6),
+                    _ReceiveButton(onPressed: () {
+                      final c = o.certificates.where((c) => c.id == u.certificateId).firstOrNull;
+                      if (c == null) return;
+                      final ret = CertificateReturn(id: u.returnId, sequence: u.sequence, dueDate: u.date, amount: u.amount, status: 'expected', receivedDate: null, actualAmount: null, receiptMethod: null, walletName: null, destinationWalletId: u.destinationWalletId);
+                      openForm(context, ReceiveReturnFormScreen(certificate: c, ret: ret));
+                    }),
+                  ],
+                ]),
               ),
             ),
         ]),
@@ -186,13 +199,30 @@ class _Detail extends StatelessWidget {
             label: context.t('العائد {0}', [r.sequence]),
             hint: r.status == 'received'
                 ? context.t('استُلم {0}{1}', [context.longDate(r.receivedDate ?? r.dueDate), r.receiptMethod == 'no_wallet' ? ' · ${context.t('بدون محفظة')}' : (r.walletName == null ? '' : ' · ${r.walletName}')])
-                : '${context.longDate(r.dueDate)}${!r.dueDate.isAfter(now) ? ' · ${context.t('مستحق')}' : ''}',
+                : unpaidAfterRedemption(r, c.redeemedDate)
+                    ? '${context.longDate(r.dueDate)} · ${context.t('لا يُصرف — استرداد مبكر')}'
+                    : '${context.longDate(r.dueDate)}${!r.dueDate.isAfter(now) ? ' · ${context.t('مستحق')}' : ''}',
             value: Row(mainAxisSize: MainAxisSize.min, children: [
-              SignedMoney(r.actualAmount ?? r.amount, style: TextStyle(color: r.status == 'received' ? p.income : (!r.dueDate.isAfter(now) ? p.warning : null))),
+              SignedMoney(r.actualAmount ?? r.amount, style: TextStyle(color: r.status == 'received' ? p.income : (!r.dueDate.isAfter(now) && !unpaidAfterRedemption(r, c.redeemedDate) ? p.warning : null))),
+              const SizedBox(width: 6),
               if (r.status == 'received')
-                IconButton(visualDensity: VisualDensity.compact, tooltip: context.t('إلغاء الاستلام'), icon: Icon(LucideIcons.undo2, size: 16, color: p.textMuted), onPressed: () => runAction(context, () => repos.wealth.undoReturn(c.id, r.id), 'تم إلغاء الاستلام'))
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: context.t('إلغاء الاستلام'),
+                  icon: Icon(LucideIcons.undo2, size: 16, color: p.textMuted),
+                  onPressed: () async {
+                    final ok = await confirmAction(
+                      context,
+                      title: context.t('إلغاء الاستلام'),
+                      message: context.t(r.receiptMethod == 'no_wallet' ? 'يعود العائد متوقعاً.' : 'يعود العائد متوقعاً ويُحذف الدخل المسجل له من المحفظة.'),
+                      confirmLabel: context.t('إلغاء الاستلام'),
+                    );
+                    if (ok && context.mounted) await runAction(context, () => repos.wealth.undoReturn(c.id, r.id), 'تم إلغاء استلام العائد');
+                  },
+                )
+              // «استلام» only once the return is due (today or overdue), as on the web.
               else if (!r.dueDate.isAfter(now))
-                IconButton(visualDensity: VisualDensity.compact, tooltip: context.t('تسجيل الاستلام'), icon: Icon(LucideIcons.circleCheck, size: 18, color: p.income), onPressed: () => openForm(context, ReceiveReturnFormScreen(certificate: c, ret: r))),
+                _ReceiveButton(exceptional: unpaidAfterRedemption(r, c.redeemedDate), onPressed: () => openForm(context, ReceiveReturnFormScreen(certificate: c, ret: r))),
             ]),
           ),
       ]),
@@ -297,6 +327,25 @@ class _CertificateFormScreenState extends State<CertificateFormScreen> with Form
       );
 }
 
+/// A return not received that will not be paid: due after an early redemption (web isUnpaidAfterRedemption).
+bool unpaidAfterRedemption(CertificateReturn r, DateTime? redeemedDate) => r.status == 'expected' && redeemedDate != null && r.dueDate.isAfter(redeemedDate);
+
+/// «استلام» on an expected return once it is due (the web's button); «استلام استثنائي» on one after an early redemption.
+class _ReceiveButton extends StatelessWidget {
+  const _ReceiveButton({required this.onPressed, this.exceptional = false});
+
+  final VoidCallback onPressed;
+  final bool exceptional;
+
+  @override
+  Widget build(BuildContext context) => exceptional
+      ? TextButton(onPressed: onPressed, style: TextButton.styleFrom(visualDensity: VisualDensity.compact), child: Text(context.t('استلام استثنائي')))
+      : FilledButton.tonal(onPressed: onPressed, style: FilledButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 14)), child: Text(context.t('استلام')));
+}
+
+/// Record a scheduled return as received (web ReceiveReturnModal), choosing how for this return only: into a wallet
+/// (income under «عائد شهادات») or without affecting any wallet. Two steps: the details, then a summary to confirm.
+/// «استلام» is offered once a return is due (today or overdue).
 class ReceiveReturnFormScreen extends StatefulWidget {
   const ReceiveReturnFormScreen({super.key, required this.certificate, required this.ret});
 
@@ -309,57 +358,118 @@ class ReceiveReturnFormScreen extends StatefulWidget {
 
 class _ReceiveReturnFormScreenState extends State<ReceiveReturnFormScreen> with FormStateKit {
   late final _amount = TextEditingController(text: plainAmount(widget.ret.amount));
-  late DateTime _on = widget.ret.dueDate.isAfter(today()) ? today() : widget.ret.dueDate;
+  final _notes = TextEditingController();
+  DateTime _on = today();
   String _method = 'wallet';
-  int? _walletId;
+  // The return's planned wallet, else the certificate's return wallet, else the one it was paid from — chosen, never a silent default.
+  late int? _walletId = widget.ret.destinationWalletId ?? widget.certificate.returnWalletId ?? widget.certificate.walletId;
   List<Wallet>? _wallets;
+  bool _confirming = false;
+
+  bool get _exceptional => unpaidAfterRedemption(widget.ret, widget.certificate.redeemedDate);
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final w = await movableWallets(context);
-      if (mounted) setState(() => _wallets = w);
+      if (!mounted) return;
+      setState(() {
+        _wallets = w;
+        if (_walletId != null && !w.any((x) => x.id == _walletId)) _walletId = null;
+      });
     });
   }
 
   @override
   void dispose() {
     _amount.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
+  String? get _walletName => _wallets?.where((w) => w.id == _walletId).firstOrNull?.name;
+
+  void _save() {
+    if (!_confirming) {
+      final found = {
+        if (!amountOk(_amount.text)) 'actualAmount': 'أدخل مبلغاً صحيحاً',
+        if (_method == 'wallet' && _walletId == null) 'walletId': 'اختر المحفظة التي استلمت فيها العائد',
+        if (_on.isBefore(widget.certificate.startDate)) 'receivedDate': 'تاريخ الاستلام لا يمكن أن يسبق تاريخ إصدار الشهادة',
+      };
+      if (invalid(found)) return;
+      setState(() => _confirming = true);
+      return;
+    }
+    submit(
+      () => Repos.of(context).wealth.receiveReturn(widget.certificate.id, widget.ret.id, {
+        'receiptMethod': _method,
+        'receivedDate': isoDay(_on),
+        if (_method == 'wallet') 'walletId': _walletId,
+        'actualAmount': _amount.text.trim(),
+        if (_notes.text.trim().isNotEmpty) 'notes': _notes.text.trim(),
+      }),
+      _method == 'wallet' ? 'تم استلام العائد وإضافته إلى المحفظة' : 'تم تسجيل استلام العائد بدون التأثير على المحفظة',
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => FormPage(
-        title: context.t('تسجيل استلام العائد'),
-        saveLabel: context.t('تسجيل'),
-        phase: phase,
-        dirty: dirty,
-        formError: formError == null ? null : context.t(formError!),
-        onSave: () {
-          if (invalid({if (!amountOk(_amount.text)) 'actualAmount': 'أدخل مبلغاً صحيحاً'})) return;
-          submit(
-            () => Repos.of(context).wealth.receiveReturn(widget.certificate.id, widget.ret.id, {
-              'receiptMethod': _method,
-              'receivedDate': isoDay(_on),
-              if (_method == 'wallet' && _walletId != null) 'walletId': _walletId,
-              'actualAmount': _amount.text.trim(),
-            }),
-            'تم تسجيل الاستلام',
-          );
-        },
-        children: [
-          MoneyField(label: context.t('المبلغ المستلم'), controller: _amount, error: err('actualAmount'), onChanged: (_) => touch()),
-          FormSection(child: PickDate(label: context.t('تاريخ الاستلام'), value: _on, onChanged: (d) => setState(() => _on = d))),
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final c = widget.certificate;
+    final r = widget.ret;
+    final toWallet = _method == 'wallet';
+    return FormPage(
+      title: context.t(_exceptional ? 'استلام استثنائي — العائد {0}' : 'استلام العائد {0}', [r.sequence]),
+      saveLabel: context.t(_confirming ? 'تأكيد الاستلام' : 'متابعة'),
+      phase: phase,
+      dirty: dirty,
+      formError: formError == null ? null : context.t(formError!),
+      onSave: _save,
+      children: [
+        Text(context.t('شهادة {0} · المتوقع {1} بتاريخ {2}', [c.number, moneyLabel(context, r.amount), context.longDate(r.dueDate)]), style: TextStyle(color: p.textMuted, height: 1.5)),
+        if (_exceptional)
+          FormSection(child: Notice(text: context.t('استُرد أصل الشهادة في {0}، قبل موعد هذا العائد، فلا يُتوقع صرفه. سجّل استلامه فقط إن دفعه البنك فعلاً؛ يُسجَّل كأي عائد مستلم.', [context.longDate(c.redeemedDate!)]), tone: Tone.warn)),
+        if (_confirming) ...[
           FormSection(
-            child: ChoiceGroup(label: context.t('طريقة الاستلام'), children: [
-              ChoicePill(label: context.t('في محفظة (دخل)'), selected: _method == 'wallet', onTap: () => setState(() => _method = 'wallet')),
-              ChoicePill(label: context.t('بدون محفظة'), selected: _method == 'no_wallet', onTap: () => setState(() => _method = 'no_wallet')),
+            child: FigureCard(children: [
+              FigureRow(label: context.t('المبلغ المستلم'), value: Text(moneyLabel(context, Money.parse(_amount.text.trim())), style: const TextStyle(fontWeight: FontWeight.w800))),
+              FigureRow(label: context.t('تاريخ الاستلام'), value: Text(context.longDate(_on))),
+              FigureRow(label: context.t('طريقة الاستلام'), value: Text(context.t(toWallet ? 'إلى محفظة' : 'بدون محفظة'))),
+              if (toWallet) FigureRow(label: context.t('المحفظة'), value: Text(_walletName ?? '—')),
             ]),
           ),
-          if (_method == 'wallet') FormSection(child: WalletChoice(label: context.t('المحفظة (الافتراضية إن لم تختر)'), wallets: _wallets, value: _walletId, noneLabel: 'المحفظة المحددة للعائد', error: err('walletId'), onChanged: (v) => setState(() => _walletId = v))),
+          FormSection(
+            child: Text(
+              toWallet
+                  ? context.t('يُضاف {0} إلى «{1}» مرة واحدة ويُسجل دخلاً تحت «عائد شهادات». أصل الشهادة لا يتغير.', [moneyLabel(context, Money.parse(_amount.text.trim())), _walletName ?? context.t('المحفظة')])
+                  : context.t('لن يُضاف أي مبلغ إلى أي محفظة ولن يُسجل دخل في التطبيق؛ يُسجل العائد كمستلم فقط. أصل الشهادة لا يتغير.'),
+              style: TextStyle(fontSize: 12.5, color: p.textMuted, height: 1.5),
+            ),
+          ),
+          FormSection(child: Align(alignment: AlignmentDirectional.centerStart, child: TextButton.icon(onPressed: phase == ButtonPhase.idle ? () => setState(() => _confirming = false) : null, icon: const Icon(LucideIcons.pencil, size: 16), label: Text(context.t('رجوع للتعديل'))))),
+        ] else ...[
+          FormSection(
+            child: ChoiceGroup(label: context.t('طريقة الاستلام'), children: [
+              ChoicePill(label: context.t('إلى محفظة'), selected: toWallet, onTap: () => setState(() => _method = 'wallet')),
+              ChoicePill(label: context.t('بدون محفظة'), selected: !toWallet, onTap: () => setState(() => _method = 'no_wallet')),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              context.t(toWallet ? 'سيتم تسجيل العائد كمستلم وإضافة قيمته إلى المحفظة التي تختارها.' : 'سيتم تسجيل العائد كمستلم دون إضافة أي مبلغ إلى المحافظ المسجلة في التطبيق.'),
+              style: TextStyle(fontSize: 12, color: p.textMuted, height: 1.5),
+            ),
+          ),
+          FormSection(child: MoneyField(label: context.t('المبلغ الفعلي'), controller: _amount, error: err('actualAmount'), onChanged: (_) => touch())),
+          FormSection(child: PickDate(label: context.t('تاريخ الاستلام'), value: _on, error: err('receivedDate'), onChanged: (d) => setState(() => _on = d))),
+          if (toWallet) FormSection(child: WalletChoice(label: context.t('المحفظة المستلم فيها'), wallets: _wallets, value: _walletId, error: err('walletId'), onChanged: (v) => setState(() => _walletId = v))),
+          FormSection(child: MallyTextField(label: context.t('ملاحظات'), controller: _notes, maxLength: 500, onChanged: (_) => touch())),
         ],
-      );
+      ],
+    );
+  }
 }
 
 class RedeemFormScreen extends StatefulWidget {

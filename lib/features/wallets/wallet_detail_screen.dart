@@ -49,6 +49,10 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
   bool _loading = true;
   int _request = 0;
 
+  /// The statement's movements shown so far, newest first: [statementPage] at a time («عرض المزيد»).
+  static const statementPage = 25;
+  int _shown = statementPage;
+
   @override
   void initState() {
     super.initState();
@@ -109,7 +113,10 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
       return;
     }
     HapticFeedback.selectionClick();
-    setState(() => _month = next);
+    setState(() {
+      _month = next;
+      _shown = statementPage;
+    });
     _load();
   }
 
@@ -304,20 +311,39 @@ class _WalletDetailScreenState extends State<WalletDetailScreen> {
     if (s.lines.isEmpty) {
       return SliverToBoxAdapter(child: GlassSurface(child: StateMessage(icon: LucideIcons.arrowLeftRight, title: context.t('لا توجد حركات في {0}', [context.monthLabel(_month.year, _month.month)]))));
     }
-    // Newest first on the phone; each line keeps the balance after it.
-    final lines = s.lines.reversed.toList();
-    return DecoratedSliver(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        color: p.isDark ? const Color(0x0DFFFFFF) : Colors.white,
-        border: Border.all(color: p.isDark ? const Color(0x17FFFFFF) : p.divider),
+    // Newest first on the phone; each line keeps the balance after it. A page at a time, the rest on «عرض المزيد».
+    final all = s.lines.reversed.toList();
+    final lines = all.take(_shown).toList();
+    final left = all.length - lines.length;
+    return SliverMainAxisGroup(slivers: [
+      DecoratedSliver(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(18),
+          color: p.isDark ? const Color(0x0DFFFFFF) : Colors.white,
+          border: Border.all(color: p.isDark ? const Color(0x17FFFFFF) : p.divider),
+        ),
+        sliver: SliverList.separated(
+          itemCount: lines.length,
+          separatorBuilder: (_, _) => Padding(padding: const EdgeInsetsDirectional.only(start: 66), child: Divider(height: 1, thickness: 1, color: p.isDark ? const Color(0x0FFFFFFF) : p.divider)),
+          itemBuilder: (context, i) => _StatementRow(line: lines[i], currency: _wallet.currency, onTap: () => _open(lines[i])),
+        ),
       ),
-      sliver: SliverList.separated(
-        itemCount: lines.length,
-        separatorBuilder: (_, _) => Padding(padding: const EdgeInsetsDirectional.only(start: 66), child: Divider(height: 1, thickness: 1, color: p.isDark ? const Color(0x0FFFFFFF) : p.divider)),
-        itemBuilder: (context, i) => _StatementRow(line: lines[i], currency: _wallet.currency, onTap: () => _open(lines[i])),
-      ),
-    );
+      if (all.length > statementPage)
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.only(top: 10),
+            child: Column(children: [
+              Text(context.t('{0} من {1} حركة', [lines.length, all.length]), style: TextStyle(fontSize: 12, color: p.textFaint)),
+              if (left > 0)
+                TextButton.icon(
+                  onPressed: () => setState(() => _shown += statementPage),
+                  icon: const Icon(LucideIcons.chevronDown, size: 18),
+                  label: Text(context.t('عرض المزيد ({0})', [left < statementPage ? left : statementPage])),
+                ),
+            ]),
+          ),
+        ),
+    ]);
   }
 }
 

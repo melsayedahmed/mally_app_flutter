@@ -153,6 +153,41 @@ Future<void> main() async {
     expect(body, allOf(containsPair('karat', 21), containsPair('weightGrams', '2.5'), containsPair('purchasePrice', '10500'), containsPair('walletId', null)));
   });
 
+  testWidgets('gold calculator per karat: 24K rows as before; 21K starts empty and a row is added with its karat; a row is edited', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 360);
+    await entry(tester, 'الذهب والفضة');
+    await tester.tap(find.byTooltip('حاسبة الذهب'));
+    await settle(tester);
+    expect(find.text('الأوزان — عيار 24'), findsOneWidget);
+    await tester.tap(find.text('عيار 21'));
+    await settle(tester);
+    expect(find.text('لا توجد صفوف لعيار 21'), findsOneWidget);
+    await tester.tap(find.byTooltip('إضافة صف'));
+    await settle(tester);
+    expect(find.text('إضافة صف — عيار 21'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(0), '5');
+    await tester.enterText(find.byType(TextField).at(1), '300');
+    await tester.enterText(find.byType(TextField).at(2), '0');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'إضافة'));
+    await settle(tester);
+    final (what, body) = f.wealth.writes.single;
+    expect(what, 'addCalculatorRow');
+    expect(body, {'weightGrams': '5', 'commissionPerGram': '300', 'cashbackPerGram': '0', 'karat': 21});
+    // Back on 24K: a row opens its form, which keeps its karat (none sent).
+    await tester.tap(find.textContaining('عيار 24 (9)').hitTestable().first);
+    await settle(tester);
+    await tester.tap(find.text('1 جم').first);
+    await settle(tester);
+    expect(find.text('تعديل صف — عيار 24'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).at(1), '180');
+    await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
+    await settle(tester);
+    final (what2, edited) = f.wealth.writes.last;
+    expect(what2, 'updateCalculatorRow');
+    expect(edited, allOf(containsPair('commissionPerGram', '180'), isNot(contains('karat'))));
+  });
+
   testWidgets('gold: a purchase and a sale edited — filled in, a piece partly sold keeps its karat', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, width: 360);
@@ -191,15 +226,34 @@ Future<void> main() async {
     await tester.tap(find.textContaining('BM-2026-001').last);
     await settle(tester);
     expect(find.text('جدول العوائد'), findsOneWidget);
-    await scrollTo(tester, find.byTooltip('تسجيل الاستلام').first);
-    await tester.tap(find.byTooltip('تسجيل الاستلام').first);
+    // «استلام» only on the returns already due (the fixture's 1 Nov and 1 Dec 2026), never on a later one.
+    expect(find.widgetWithText(FilledButton, 'استلام'), findsNWidgets(2));
+    await scrollTo(tester, find.widgetWithText(FilledButton, 'استلام').first);
+    await tester.tap(find.widgetWithText(FilledButton, 'استلام').first);
     await settle(tester);
     await tester.tap(find.text('بدون محفظة'));
-    await tester.tap(find.widgetWithText(PrimaryButton, 'تسجيل'));
+    await tester.tap(find.widgetWithText(PrimaryButton, 'متابعة'));
+    await settle(tester);
+    expect(f.wealth.writes, isEmpty, reason: 'a summary to confirm first');
+    expect(find.textContaining('لن يُضاف أي مبلغ'), findsOneWidget);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'تأكيد الاستلام'));
     await settle(tester);
     final (what, body) = f.wealth.writes.single;
     expect(what, 'receiveReturn');
-    expect(body, containsPair('receiptMethod', 'no_wallet'));
+    expect(body, allOf(containsPair('receiptMethod', 'no_wallet'), isNot(contains('walletId'))));
+  });
+
+  testWidgets('certificates: a return received from «العوائد القادمة», into a wallet that must be chosen', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الشهادات والودائع');
+    await tester.tap(find.widgetWithText(FilledButton, 'استلام').first);
+    await settle(tester);
+    expect(find.text('استلام العائد 2'), findsOneWidget);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'متابعة'));
+    await settle(tester);
+    expect(find.text('اختر المحفظة التي استلمت فيها العائد'), findsOneWidget);
+    expect(f.wealth.writes, isEmpty);
   });
 
   testWidgets('assets: value, gain, the payment plan with its overdue lines, and a payment from outside the wallets', (tester) async {

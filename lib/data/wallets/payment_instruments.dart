@@ -43,6 +43,7 @@ class PaymentInstrument {
     this.status = 'active',
     this.notes,
     this.usageCount = 0,
+    this.fee = const WalletFeeRule(),
   });
 
   factory PaymentInstrument.fromJson(Json j) => PaymentInstrument(
@@ -56,6 +57,7 @@ class PaymentInstrument {
         status: j.str('status') ?? 'active',
         notes: j.str('notes'),
         usageCount: j['usageCount'] as int? ?? 0,
+        fee: WalletFeeRule.fromJson(j),
       );
 
   final int id;
@@ -75,6 +77,10 @@ class PaymentInstrument {
   /// Records made with it: one in use is archived when removed, never deleted.
   final int usageCount;
 
+  /// Its own fee («رسوم وسيلة الدفع», server 0136: InstaPay's): turned on, it is the fee of what is paid with it in
+  /// place of the wallet's; off (and on servers before 0136), the wallet's applies.
+  final WalletFeeRule fee;
+
   bool get isActive => status == 'active';
 
   /// As a list filter's choice.
@@ -83,7 +89,7 @@ class PaymentInstrument {
 
 /// What the instrument form sends (instrumentCreateSchema / instrumentUpdateSchema; both strict).
 class InstrumentInput {
-  const InstrumentInput({required this.walletId, required this.kind, required this.name, this.provider = '', this.lastFour = '', this.status = 'active', this.notes = ''});
+  const InstrumentInput({required this.walletId, required this.kind, required this.name, this.provider = '', this.lastFour = '', this.status = 'active', this.notes = '', this.fee});
 
   final int walletId;
   final InstrumentKind kind;
@@ -93,6 +99,9 @@ class InstrumentInput {
   final String status;
   final String notes;
 
+  /// Its own fee rule; null sends none (a server before 0136 refuses the fields, so they go only when used).
+  final WalletFeeRule? fee;
+
   Json toJson() => {
         'walletId': walletId,
         'kind': kind.api,
@@ -101,6 +110,7 @@ class InstrumentInput {
         'lastFour': lastFour.trim(),
         'status': status,
         'notes': notes.trim(),
+        ...?fee?.toJson(),
       };
 }
 
@@ -271,6 +281,7 @@ class DemoInstrumentsRepository implements InstrumentsRepository {
         status: i.status,
         notes: i.notes,
         usageCount: i.usageCount + (usage[i.id] ?? 0),
+        fee: i.fee,
       );
 
   Future<Wallet> _walletFor(InstrumentInput input) async {
@@ -298,6 +309,7 @@ class DemoInstrumentsRepository implements InstrumentsRepository {
         status: input.status,
         notes: input.notes.trim().isEmpty ? null : input.notes.trim(),
         usageCount: usageCount,
+        fee: input.fee ?? const WalletFeeRule(),
       );
 
   @override

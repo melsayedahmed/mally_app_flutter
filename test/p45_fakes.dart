@@ -232,7 +232,13 @@ class FakeWealth implements WealthRepository {
   @override
   Future<void> setGoldPrice(Json body) => script.run('setGoldPrice', () => _w('setGoldPrice', body));
   @override
-  Future<GoldCalculator> goldCalculator() => script.run('calculator', () => GoldCalculator.fromJson(fx('calculator')));
+  Future<GoldCalculator> goldCalculator({int karat = 24}) => script.run('calculator', () => GoldCalculator.fromJson(karat == 24 ? fx('calculator') : {'karat': karat, 'prices': null, 'rows': <Object>[], 'rowCounts': {'24': 9}}));
+  @override
+  Future<void> addCalculatorRow(Json body) => script.run('addCalculatorRow', () => _w('addCalculatorRow', body));
+  @override
+  Future<void> updateCalculatorRow(int id, Json body) => script.run('updateCalculatorRow', () => _w('updateCalculatorRow', {'id': id, ...body}));
+  @override
+  Future<void> deleteCalculatorRow(int id) => script.run('deleteCalculatorRow', () => _w('deleteCalculatorRow', {'id': id}));
   @override
   Future<ZakatOverview> zakat() => script.run('zakat', () => ZakatOverview.fromJson(fx('zakat')));
   @override

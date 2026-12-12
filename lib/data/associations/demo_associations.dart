@@ -85,7 +85,7 @@ class DemoAssociationsRepository implements AssociationsRepository {
   Future<void> delete(int id) async => throw _refused;
 
   @override
-  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, required String requestId}) async => throw _refused;
+  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, int? instrumentId, required String requestId}) async => throw _refused;
 
   @override
   Future<void> reversePayment(int id, int paymentId, {String reason = ''}) async => throw _refused;

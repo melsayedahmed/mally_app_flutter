@@ -109,6 +109,52 @@ PaymentInstrument? instrumentForSms(SmsTransaction s, List<PaymentInstrument> in
   return matches.length == 1 ? matches.single : null;
 }
 
+/// A move between two of the user's own accounts: both accounts the message names are payment methods on two
+/// different wallets. Null otherwise (then it is an expense or an income, as before).
+({PaymentInstrument from, PaymentInstrument to})? transferForSms(SmsTransaction s, List<PaymentInstrument> instruments) {
+  final fromFour = s.fromFour, toFour = s.toFour;
+  if (fromFour == null || toFour == null) return null;
+  PaymentInstrument? one(String four) {
+    final m = [for (final i in instruments) if (i.isActive && i.lastFour == four) i];
+    return m.length == 1 ? m.single : null;
+  }
+  final from = one(fromFour), to = one(toFour);
+  if (from == null || to == null || from.walletId == to.walletId) return null;
+  return (from: from, to: to);
+}
+
+/// The same move told by both banks (one message from each account) is one suggestion: the first one stays, the other
+/// side is [partnersOf] it. Only for a move between the user's own accounts ([transferForSms]).
+bool _sameMove(SmsTransaction a, SmsTransaction b) =>
+    a.key != b.key && a.transferKey != null && a.transferKey == b.transferKey && a.date.difference(b.date).inHours.abs() <= 48;
+
+/// The other side of [s] waiting in [pending] (the receiving bank's message of the same transfer).
+List<SmsTransaction> partnersOf(SmsTransaction s, List<SmsTransaction> pending) => [for (final p in pending) if (_sameMove(s, p)) p];
+
+/// What waits for the user, each move between own accounts once (its other side hidden), oldest first.
+List<SmsTransaction> visibleSuggestions(List<SmsTransaction> pending, List<PaymentInstrument> instruments) {
+  final hidden = <String>{};
+  final out = <SmsTransaction>[];
+  for (final s in pending) {
+    if (hidden.contains(s.key)) continue;
+    out.add(s);
+    if (transferForSms(s, instruments) != null) hidden.addAll(partnersOf(s, pending).map((p) => p.key));
+  }
+  return out;
+}
+
+/// The account and card numbers a message names that no active payment method has yet (and that the user didn't put
+/// aside with «مش حسابي»): the app asks once for each which wallet it belongs to. Its own account first.
+List<({String four, bool account})> unknownEndings(SmsTransaction s, List<PaymentInstrument> instruments, Set<String> ignored) {
+  final known = {for (final i in instruments) if (i.isActive && i.lastFour != null) i.lastFour!};
+  return [
+    if (s.lastFour != null && !known.contains(s.lastFour) && !ignored.contains(s.lastFour)) (four: s.lastFour!, account: s.lastFourIsAccount),
+    if (s.otherFour != null && !known.contains(s.otherFour) && !ignored.contains(s.otherFour) && s.otherFour != s.lastFour) (four: s.otherFour!, account: true),
+  ];
+}
+
+String _day(DateTime d) => '${d.year}-${d.month}-${d.day}';
+
 class BankSms {
   BankSms({this.source = const PhoneSmsSource(), this.store = const SecureSmsStateStore(), DateTime Function()? clock}) : _clock = clock ?? DateTime.now;
 
@@ -137,6 +183,17 @@ class BankSms {
   final lastScan = ValueNotifier<DateTime?>(null);
 
   List<String> _handled = [];
+
+  /// Numbers the user said aren't theirs («مش حسابي»): never asked about again.
+  Set<String> _ignoredFours = {};
+  Set<String> get ignoredFours => Set.unmodifiable(_ignoredFours);
+
+  /// «مش حسابي»: this number is never asked about again (its messages still suggest records, without a wallet).
+  Future<void> ignoreFour(String four) async {
+    await load();
+    _ignoredFours = {..._ignoredFours, four};
+    await _save();
+  }
 
   /// How each bank writes its messages, taught by the administrator (the last downloaded, kept for offline looks).
   List<SmsTemplateRule> _templates = const [];
@@ -173,6 +230,7 @@ class BankSms {
       _askedAt = j['askedAt'] == null ? null : DateTime.fromMillisecondsSinceEpoch(j['askedAt'] as int);
       _neverAsk = j['neverAsk'] == true;
       _handled = [for (final k in j['handled'] as List? ?? const []) k as String];
+      _ignoredFours = {for (final k in j['ignoredFours'] as List? ?? const []) k as String};
       pending.value = [for (final p in j['pending'] as List? ?? const []) SmsTransaction.fromJson(Map<String, dynamic>.from(p as Map))];
       _templates = [for (final t in j['templates'] as List? ?? const []) SmsTemplateRule.fromJson(Map<String, dynamic>.from(t as Map))];
     } catch (_) {
@@ -187,6 +245,7 @@ class BankSms {
         'askedAt': _askedAt?.millisecondsSinceEpoch,
         'neverAsk': _neverAsk,
         'handled': _handled,
+        'ignoredFours': _ignoredFours.toList(),
         'pending': [for (final p in pending.value) p.toJson()],
         'templates': [for (final t in _templates) t.toJson()],
       }));
@@ -266,6 +325,11 @@ class BankSms {
     for (final m in messages) {
       final t = readSms(m, _templates);
       if (t == null || known.contains(t.key)) continue;
+      // The other bank's message of a transfer already recorded (or put aside) as one.
+      if (_transferHandled(t)) {
+        _handled.add(t.key);
+        continue;
+      }
       known.add(t.key);
       found.add(t);
     }
@@ -277,10 +341,18 @@ class BankSms {
     await _save();
   }
 
-  /// The suggestion is done with (recorded or not wanted): never suggested again.
-  Future<void> resolve(SmsTransaction s) async {
-    pending.value = [for (final p in pending.value) if (p.key != s.key) p];
-    _handled = [..._handled.where((k) => k != s.key), s.key];
+  bool _transferHandled(SmsTransaction t) {
+    final key = t.transferKey;
+    if (key == null) return false;
+    return [-2, -1, 0, 1, 2].any((d) => _handled.contains('$key:${_day(t.date.add(Duration(days: d)))}'));
+  }
+
+  /// The suggestion is done with (recorded or not wanted): never suggested again. [asTransfer]: it was a move between
+  /// the user's own accounts — its other side (waiting, or arriving later from the other bank) goes with it.
+  Future<void> resolve(SmsTransaction s, {bool asTransfer = false}) async {
+    final done = {s.key, if (asTransfer) ...partnersOf(s, pending.value).map((p) => p.key)};
+    pending.value = [for (final p in pending.value) if (!done.contains(p.key)) p];
+    _handled = [..._handled.where((k) => !done.contains(k)), ...done, if (asTransfer && s.transferKey != null) '${s.transferKey}:${_day(s.date)}'];
     if (_handled.length > _rememberAtMost) _handled = _handled.sublist(_handled.length - _rememberAtMost);
     await _save();
   }
@@ -294,6 +366,7 @@ class BankSms {
     _askedAt = null;
     _neverAsk = false;
     _handled = [];
+    _ignoredFours = {};
     _templates = const [];
     await store.delete().catchError((_) {});
     await source.configure(enabled: false, senders: const [], words: noticeWords).catchError((_) {});

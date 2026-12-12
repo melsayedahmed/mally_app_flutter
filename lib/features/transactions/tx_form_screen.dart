@@ -60,13 +60,17 @@ class TxFormScreen extends StatefulWidget {
 
 /// What a new record starts with (a bank message's amount, day, wallet and card); the user checks and saves it.
 class TxPrefill {
-  const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description});
+  const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description, this.toWalletId, this.toInstrumentId});
 
   final String amount;
   final DateTime date;
   final int? walletId;
   final int? instrumentId;
   final String? description;
+
+  /// A transfer's receiving side (a move between two of the user's accounts read from bank messages).
+  final int? toWalletId;
+  final int? toInstrumentId;
 }
 
 class _TxFormScreenState extends State<TxFormScreen> {
@@ -138,6 +142,8 @@ class _TxFormScreenState extends State<TxFormScreen> {
         _walletId = f.walletId ?? _walletId;
         _instrumentId = f.instrumentId;
         _description.text = f.description ?? '';
+        _toWalletId = f.toWalletId;
+        _toInstrumentId = f.toInstrumentId;
       }
     }
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
@@ -192,9 +198,13 @@ class _TxFormScreenState extends State<TxFormScreen> {
     return null;
   }
 
+  /// A fee rule applies to what is paid: the chosen payment method's own (InstaPay's, server 0136), else the wallet's.
+  bool _feeRuleOn() =>
+      (_wallet(_walletId)?.fee.enabled ?? false) || (_instrumentId != null && (_instruments.where((i) => i.id == _instrumentId).firstOrNull?.fee.enabled ?? false));
+
   /// The wallet's own default: a transfer applies the source's fee rule (omitted = true on the server);
   /// an expense applies it only when asked.
-  bool _defaultFee() => _kind == FormKind.transfer && (_wallet(_walletId)?.fee.enabled ?? false);
+  bool _defaultFee() => _kind == FormKind.transfer && _feeRuleOn();
 
   void _touch() {
     if (!_dirty || _errors.isNotEmpty || _formError != null) {
@@ -283,7 +293,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
         }
       } else {
         final kind = _kind == FormKind.income ? TxKind.income : TxKind.expense;
-        final hasFeeRule = _wallet(_walletId)?.fee.enabled ?? false;
+        final hasFeeRule = _feeRuleOn();
         final draft = TxDraft(
           kind: kind,
           date: _date,
@@ -505,7 +515,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
   }
 
   bool _feeToggleShown() {
-    final rule = _wallet(_walletId)?.fee.enabled ?? false;
+    final rule = _feeRuleOn();
     if (_kind == FormKind.income) return false;
     return rule || (_editing && _applyFee);
   }

@@ -208,41 +208,149 @@ class _PieceCard extends StatelessWidget {
   }
 }
 
-/// The gold calculator (web): each bar weight's buy and sell price at today's 24K price, commission and cash back.
-class GoldCalculatorScreen extends StatelessWidget {
+/// The gold calculator (web GoldCalculatorTable), one per karat: each weight's buy and sell price at that karat's day
+/// price, with its own commission (المصنعية) and cash back per gram. Rows are added, edited and deleted here too; a row
+/// values the pieces of its karat and exact weight.
+class GoldCalculatorScreen extends StatefulWidget {
   const GoldCalculatorScreen({super.key});
+
+  @override
+  State<GoldCalculatorScreen> createState() => _GoldCalculatorScreenState();
+}
+
+class _GoldCalculatorScreenState extends State<GoldCalculatorScreen> {
+  int _karat = 24;
 
   @override
   Widget build(BuildContext context) {
     final repos = Repos.of(context);
     return PlanningScaffold(
       title: context.t('حاسبة الذهب'),
+      actions: [IconButton(tooltip: context.t('إضافة صف'), icon: const Icon(LucideIcons.plus), onPressed: () => openForm(context, GoldCalculatorRowFormScreen(karat: _karat)))],
       body: ServerView<GoldCalculator>(
-        load: repos.wealth.goldCalculator,
+        key: ValueKey(_karat),
+        load: () => repos.wealth.goldCalculator(karat: _karat),
         builder: (context, c, _) => ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
+          ChoiceGroup(label: context.t('العيار'), children: [
+            for (final k in goldCalculatorKarats)
+              ChoicePill(
+                label: (c.rowCounts[k] ?? 0) > 0 ? '${context.t('عيار {0}', [k])} (${c.rowCounts[k]})' : context.t('عيار {0}', [k]),
+                selected: _karat == k,
+                onTap: () => setState(() => _karat = k),
+              ),
+          ]),
+          const SizedBox(height: 12),
           if (c.buyPricePerGram == null)
             Notice(
-              text: context.t('سجّل سعر عيار 24 اليوم لتظهر أسعار السبائك.'),
+              text: context.t('سجّل سعر عيار {0} اليوم لتظهر أسعار الشراء والبيع.', [_karat]),
               tone: Tone.warn,
-              action: TextButton(onPressed: () => openForm(context, const GoldPriceFormScreen(metal: 'gold', karat: 24)), child: Text(context.t('تسجيل سعر'))),
+              action: TextButton(onPressed: () => openForm(context, GoldPriceFormScreen(metal: 'gold', karat: _karat)), child: Text(context.t('تسجيل سعر'))),
             )
           else
             StatGrid(children: [
-              StatTile(label: context.t('سعر شراء جرام 24'), hint: c.priceDate == null ? null : context.longDate(c.priceDate!), child: SignedMoney(c.buyPricePerGram!)),
-              StatTile(label: context.t('سعر بيع جرام 24'), child: SignedMoney(c.sellPricePerGram!)),
+              StatTile(label: context.t('سعر شراء جرام {0}', [_karat]), hint: c.priceDate == null ? null : context.longDate(c.priceDate!), child: SignedMoney(c.buyPricePerGram!)),
+              StatTile(label: context.t('سعر بيع جرام {0}', [_karat]), child: SignedMoney(c.sellPricePerGram!)),
             ]),
-          PageHeading(context.t('السبائك حسب الوزن')),
-          FigureCard(children: [
-            for (final r in c.rows)
-              FigureRow(
-                label: context.t('{0} جم', [r.weight]),
-                hint: context.t('مصنعية {0} · كاش باك {1} للجرام', [r.commission, r.cashback]),
-                value: r.buy == null ? const Text('—') : Text('${context.t('شراء')} ${moneyLabel(context, r.buy!)}\n${context.t('بيع')} ${moneyLabel(context, r.sell ?? Money.zero)}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12.5)),
-              ),
-          ]),
-          FootNote(context.t('سعر الشراء = الوزن × (سعر الجرام + المصنعية)، وسعر البيع = الوزن × (سعر البيع + الكاش باك). الأرقام من الخادم كما في نسخة الويب.')),
+          PageHeading(context.t('الأوزان — عيار {0}', [_karat])),
+          if (c.rows.isEmpty)
+            EmptyCard(
+              icon: LucideIcons.calculator,
+              title: context.t('لا توجد صفوف لعيار {0}', [_karat]),
+              text: context.t('أضف وزناً بعمولته (المصنعية) والكاش باك للجرام؛ يُحسب سعراه من سعر عيار {0}.', [_karat]),
+              action: PrimaryButton(label: context.t('إضافة صف'), icon: LucideIcons.plus, onPressed: () => openForm(context, GoldCalculatorRowFormScreen(karat: _karat))),
+            )
+          else
+            FigureCard(children: [
+              for (final r in c.rows)
+                InkWell(
+                  onTap: () => openForm(context, GoldCalculatorRowFormScreen(karat: _karat, row: r)),
+                  child: FigureRow(
+                    label: context.t('{0} جم', [r.weight]),
+                    hint: context.t('مصنعية {0} · كاش باك {1} للجرام', [r.commission, r.cashback]),
+                    value: r.buy == null ? const Text('—') : Text('${context.t('شراء')} ${moneyLabel(context, r.buy!)}\n${context.t('بيع')} ${moneyLabel(context, r.sell ?? Money.zero)}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12.5)),
+                  ),
+                ),
+            ]),
+          FootNote(context.t('سعر الشراء = الوزن × (سعر الجرام + المصنعية)، وسعر البيع = الوزن × (سعر البيع + الكاش باك). لكل عيار صفوفه وسعره، وسعر البيع يقيّم قطعك من نفس العيار والوزن تماماً.')),
         ]),
       ),
+    );
+  }
+}
+
+/// A calculator row of one karat: its weight, commission and cash back per gram (its prices are worked out by the
+/// server). Editing keeps its karat; deleting values its pieces from the weight list again.
+class GoldCalculatorRowFormScreen extends StatefulWidget {
+  const GoldCalculatorRowFormScreen({super.key, required this.karat, this.row});
+
+  final int karat;
+  final GoldCalculatorRow? row;
+
+  @override
+  State<GoldCalculatorRowFormScreen> createState() => _GoldCalculatorRowFormScreenState();
+}
+
+class _GoldCalculatorRowFormScreenState extends State<GoldCalculatorRowFormScreen> with FormStateKit {
+  late final _weight = TextEditingController(text: widget.row?.weight ?? '');
+  late final _commission = TextEditingController(text: widget.row?.commission ?? '');
+  late final _cashback = TextEditingController(text: widget.row?.cashback ?? '');
+
+  @override
+  void dispose() {
+    for (final c in [_weight, _commission, _cashback]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  bool _amount(String t) => RegExp(r'^\d{1,12}(\.\d{1,4})?$').hasMatch(t.trim());
+
+  @override
+  Widget build(BuildContext context) {
+    final row = widget.row;
+    return FormPage(
+      title: context.t(row == null ? 'إضافة صف — عيار {0}' : 'تعديل صف — عيار {0}', [widget.karat]),
+      saveLabel: context.t(row == null ? 'إضافة' : 'حفظ'),
+      phase: phase,
+      dirty: dirty,
+      formError: formError == null ? null : context.t(formError!),
+      onSave: () {
+        final found = {
+          if (!decimalOk(_weight.text, decimals: 3)) 'weightGrams': 'أدخل وزناً صحيحاً (حتى 3 منازل)',
+          if (!_amount(_commission.text)) 'commissionPerGram': 'أدخل رقماً صحيحاً (صفر أو أكثر)',
+          if (!_amount(_cashback.text)) 'cashbackPerGram': 'أدخل رقماً صحيحاً (صفر أو أكثر)',
+        };
+        if (invalid(found)) return;
+        final body = {'weightGrams': _weight.text.trim(), 'commissionPerGram': _commission.text.trim(), 'cashbackPerGram': _cashback.text.trim()};
+        final wealth = Repos.of(context).wealth;
+        submit(() => row == null ? wealth.addCalculatorRow({...body, 'karat': widget.karat}) : wealth.updateCalculatorRow(row.id, body), row == null ? 'تمت إضافة الصف' : 'تم حفظ الصف');
+      },
+      children: [
+        MallyTextField(label: context.t('الوزن بالجرام'), controller: _weight, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('weightGrams'), onChanged: (_) => touch()),
+        FormSection(child: MallyTextField(label: context.t('المصنعية/العمولة للجرام'), controller: _commission, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('commissionPerGram'), onChanged: (_) => touch())),
+        FormSection(child: MallyTextField(label: context.t('الكاش باك للجرام'), controller: _cashback, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('cashbackPerGram'), onChanged: (_) => touch())),
+        FormSection(child: Notice(text: context.t('سعرا الشراء والبيع يُحسبان من سعر عيار {0} اليوم. تعديل الصف يغيّر القيمة الحالية لقطعك بهذا الوزن والعيار، ولا يغيّر تكلفتها.', [widget.karat]))),
+        if (row != null)
+          FormSection(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                style: TextButton.styleFrom(foregroundColor: context.palette.expense),
+                icon: const Icon(LucideIcons.trash2, size: 18),
+                label: Text(context.t('حذف الصف')),
+                onPressed: () async {
+                  final ok = await confirmAction(
+                    context,
+                    title: context.t('حذف صف من الحاسبة'),
+                    message: context.t('سيتم حذف صف {0} جم عيار {1} من الحاسبة. مشترياتك بهذا الوزن والعيار تُقيّم بعدها من قائمة أسعار الأوزان إن وُجد سعر، وإلا تُحسب بسعر شرائها.', [row.weight, widget.karat]),
+                    confirmLabel: context.t('حذف'),
+                  );
+                  if (ok && context.mounted) submit(() => Repos.of(context).wealth.deleteCalculatorRow(row.id), 'تم حذف الصف');
+                },
+              ),
+            ),
+          ),
+      ],
     );
   }
 }

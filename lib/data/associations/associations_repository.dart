@@ -285,8 +285,9 @@ abstract interface class AssociationsRepository {
 
   Future<void> delete(int id);
 
-  /// Pays the next installment (its agreed amount) from [walletId]; [applyFee]: the wallet's fee on top.
-  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, required String requestId});
+  /// Pays the next installment (its agreed amount) from [walletId]; [applyFee]: the fee on top — [instrumentId]'s own
+  /// (InstaPay's) when that payment method has one, else the wallet's.
+  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, int? instrumentId, required String requestId});
 
   /// The payment is reversed (kept in the history with the reason).
   Future<void> reversePayment(int id, int paymentId, {String reason = ''});
@@ -321,8 +322,8 @@ class ApiAssociationsRepository implements AssociationsRepository {
   Future<void> delete(int id) => guardWrite(() => _api.delete('/associations/$id'));
 
   @override
-  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, required String requestId}) =>
-      guardWrite(() async => Association.fromJson(await _api.post('/associations/$id/payments', {'date': isoDay(date), 'walletId': walletId, 'applyFee': applyFee, 'requestId': requestId}) as Json));
+  Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, int? instrumentId, required String requestId}) => guardWrite(() async => Association.fromJson(
+      await _api.post('/associations/$id/payments', {'date': isoDay(date), 'walletId': walletId, 'applyFee': applyFee, 'instrumentId': ?instrumentId, 'requestId': requestId}) as Json));
 
   @override
   Future<void> reversePayment(int id, int paymentId, {String reason = ''}) => guardWrite(() => _api.post('/associations/$id/payments/$paymentId/reverse', {'reason': reason.trim()}));

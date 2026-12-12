@@ -8,6 +8,7 @@ import '../../core/theme/palette.dart';
 import '../../data/sms/bank_sms_parser.dart';
 import '../../data/sms/bank_sms_service.dart';
 import '../../data/wallets/payment_instruments.dart';
+import '../../data/wallets/wallets_repository.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/feedback.dart';
@@ -18,19 +19,125 @@ import '../transactions/tx_form_screen.dart';
 /// «رسائل البنك» (P2): the switch, what it does and never does, and the records suggested from bank messages — each
 /// recorded only when the user saves it («تسجيل» opens the add form filled in) or dropped («تجاهل»).
 
-/// Opens a suggestion in the add form; resolved once it is saved.
-Future<void> recordSuggestion(BuildContext context, SmsTransaction s, List<PaymentInstrument> instruments) async {
+/// «الحساب اللي آخره 4321 تبع أنهي محفظة؟» — asked once per account or card number a message names that no payment
+/// method has yet. The answer is kept as a payment method on that wallet (on the server: every phone knows it after),
+/// so the next messages about it find their wallet, and a move between two known accounts becomes one transfer.
+/// «مش حسابي» never asks about it again; «بعدين» asks next time. Returns the payment methods as they are now.
+Future<List<PaymentInstrument>> linkUnknownEndings(BuildContext context, SmsTransaction s, List<PaymentInstrument> instruments) async {
+  final sms = BankSms.instance;
+  final unknown = unknownEndings(s, instruments, sms.ignoredFours);
+  if (unknown.isEmpty || !context.mounted) return instruments;
+  final repos = Repos.of(context);
+  List<Wallet> wallets;
+  try {
+    wallets = [for (final w in await repos.wallets.list()) if (takesInstruments(w)) w];
+  } on WriteFailure {
+    return instruments;
+  }
+  if (wallets.isEmpty) return instruments;
+  var changed = false;
+  for (final e in unknown) {
+    if (!context.mounted) break;
+    final answer = await showModalBottomSheet<Object>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      builder: (_) => _WhichWalletSheet(four: e.four, account: e.account, wallets: wallets),
+    );
+    if (answer == 'ignore') {
+      await sms.ignoreFour(e.four);
+    } else if (answer is int) {
+      try {
+        await repos.instruments.create(InstrumentInput(
+          walletId: answer,
+          kind: e.account ? InstrumentKind.bankingApp : InstrumentKind.debitCard,
+          name: e.account ? 'حساب •••• ${e.four}' : 'كارت •••• ${e.four}',
+          lastFour: e.four,
+        ));
+        changed = true;
+      } on WriteFailure catch (err) {
+        if (context.mounted) showProblem(context, context.t(err.message));
+      }
+    }
+  }
+  if (!changed) return instruments;
+  repos.changed();
+  try {
+    return await repos.instruments.list();
+  } on WriteFailure {
+    return instruments;
+  }
+}
+
+class _WhichWalletSheet extends StatefulWidget {
+  const _WhichWalletSheet({required this.four, required this.account, required this.wallets});
+
+  final String four;
+  final bool account;
+  final List<Wallet> wallets;
+
+  @override
+  State<_WhichWalletSheet> createState() => _WhichWalletSheetState();
+}
+
+class _WhichWalletSheetState extends State<_WhichWalletSheet> {
+  int? _walletId;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return SafeArea(
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(
+            context.t(widget.account ? 'الحساب اللي آخره {0} تبع أنهي محفظة؟' : 'الكارت اللي آخره {0} تبع أنهي محفظة؟', [widget.four]),
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong),
+          ),
+          const SizedBox(height: 4),
+          Text(context.t('هنسألك مرة واحدة بس: بعد كده أي رسالة عنه هتتسجل على المحفظة دي لوحدها.'), style: TextStyle(fontSize: 12.5, height: 1.5, color: p.textMuted)),
+          const SizedBox(height: 12),
+          ChoiceGroup(label: context.t('المحفظة'), children: [
+            for (final w in widget.wallets) ChoicePill(label: w.name, dot: Color(w.color), selected: _walletId == w.id, onTap: () => setState(() => _walletId = w.id)),
+          ]),
+          const SizedBox(height: 14),
+          FilledButton.icon(onPressed: _walletId == null ? null : () => Navigator.of(context).pop(_walletId), icon: const Icon(LucideIcons.check, size: 18), label: Text(context.t('حفظ'))),
+          const SizedBox(height: 6),
+          Row(children: [
+            Expanded(child: TextButton(onPressed: () => Navigator.of(context).pop('later'), child: Text(context.t('بعدين')))),
+            Expanded(child: TextButton(onPressed: () => Navigator.of(context).pop('ignore'), child: Text(context.t('مش حسابي')))),
+          ]),
+        ]),
+      ),
+    );
+  }
+}
+
+/// Opens a suggestion in the add form; resolved once it is saved. A number the message names that no payment method
+/// has yet is asked about first ([linkUnknownEndings]). A move between two of the user's own accounts
+/// ([transferForSms]) opens as one transfer between their wallets, and its other bank's message goes with it.
+/// Returns the payment methods as they are now (one may have been added).
+Future<List<PaymentInstrument>> recordSuggestion(BuildContext context, SmsTransaction s, List<PaymentInstrument> instruments) async {
+  instruments = await linkUnknownEndings(context, s, instruments);
+  if (!context.mounted) return instruments;
+  final move = transferForSms(s, instruments);
   final i = instrumentForSms(s, instruments);
   final saved = await Navigator.of(context).push<String>(MaterialPageRoute(
     fullscreenDialog: true,
-    builder: (_) => TxFormScreen(
-      kind: s.direction == SmsDirection.debit ? FormKind.expense : FormKind.income,
-      prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: i?.id, description: s.merchant),
-    ),
+    builder: (_) => move != null
+        ? TxFormScreen(
+            kind: FormKind.transfer,
+            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: move.from.walletId, instrumentId: move.from.id, toWalletId: move.to.walletId, toInstrumentId: move.to.id),
+          )
+        : TxFormScreen(
+            kind: s.direction == SmsDirection.debit ? FormKind.expense : FormKind.income,
+            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: i?.id, description: s.merchant),
+          ),
   ));
-  if (saved == null) return;
-  await BankSms.instance.resolve(s);
+  if (saved == null) return instruments;
+  await BankSms.instance.resolve(s, asTransfer: move != null);
   if (context.mounted) showDone(context, context.t(saved));
+  return instruments;
 }
 
 class BankSmsScreen extends StatefulWidget {
@@ -133,14 +240,18 @@ class _BankSmsScreenState extends State<BankSmsScreen> {
                 if (_sms.pending.value.isEmpty)
                   GlassSurface(padding: const EdgeInsets.all(14), child: Text(context.t('مفيش عمليات مستنية. أي رسالة بنك جديدة هتظهر هنا لما تفتح التطبيق.'), style: text))
                 else
-                  for (final s in _sms.pending.value.reversed)
+                  for (final s in visibleSuggestions(_sms.pending.value, _instruments).reversed)
                     Padding(
                       padding: const EdgeInsets.only(bottom: 10),
                       child: SmsSuggestionCard(
                         suggestion: s,
                         instrument: instrumentForSms(s, _instruments),
-                        onRecord: () => recordSuggestion(context, s, _instruments),
-                        onDismiss: () => _sms.resolve(s),
+                        transfer: transferForSms(s, _instruments),
+                        onRecord: () async {
+                          final now = await recordSuggestion(context, s, _instruments);
+                          if (mounted) setState(() => _instruments = now);
+                        },
+                        onDismiss: () => _sms.resolve(s, asTransfer: transferForSms(s, _instruments) != null),
                       ),
                     ),
               ],
@@ -167,12 +278,14 @@ class _BankSmsScreenState extends State<BankSmsScreen> {
   }
 }
 
-/// One suggestion: in or out, the amount, the shop, the card and its wallet, the day; «تسجيل» and «تجاهل».
+/// One suggestion: in or out, the amount, the shop, the card and its wallet, the day; «تسجيل» and «تجاهل». A move
+/// between two of the user's own accounts shows as one transfer, from one wallet to the other.
 class SmsSuggestionCard extends StatelessWidget {
-  const SmsSuggestionCard({super.key, required this.suggestion, required this.instrument, required this.onRecord, required this.onDismiss, this.dismissLabel = 'تجاهل'});
+  const SmsSuggestionCard({super.key, required this.suggestion, required this.instrument, required this.onRecord, required this.onDismiss, this.dismissLabel = 'تجاهل', this.transfer});
 
   final SmsTransaction suggestion;
   final PaymentInstrument? instrument;
+  final ({PaymentInstrument from, PaymentInstrument to})? transfer;
   final VoidCallback onRecord;
   final VoidCallback onDismiss;
   final String dismissLabel;
@@ -183,6 +296,32 @@ class SmsSuggestionCard extends StatelessWidget {
     final s = suggestion;
     final out = s.direction == SmsDirection.debit;
     final amount = Money.parse(s.amount);
+    final move = transfer;
+    if (move != null) {
+      return GlassSurface(
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 8),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(LucideIcons.arrowLeftRight, size: 18, color: p.brandText),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.t('تحويل بين حساباتك'), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.textStrong))),
+            MoneyText(amount, currency: s.currency, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: p.textStrong)),
+          ]),
+          const SizedBox(height: 4),
+          Text(
+            '${context.t('من {0} إلى {1}', [move.from.walletName, move.to.walletName])} · ${context.shortDate(s.date)} · ${s.sender}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: p.textMuted),
+          ),
+          Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+            TextButton(onPressed: onDismiss, child: Text(context.t(dismissLabel))),
+            const SizedBox(width: 4),
+            FilledButton.icon(onPressed: onRecord, icon: const Icon(LucideIcons.check, size: 16), label: Text(context.t('تسجيل'))),
+          ]),
+        ]),
+      );
+    }
     final where = instrument != null
         ? '${instrument!.walletName} · ${instrumentLabel(instrument!, context.t)}'
         : s.lastFour != null
@@ -262,20 +401,22 @@ Future<bool> confirmBankSmsOnOpen(BuildContext context) async {
   }
   while (sms.pending.value.isNotEmpty) {
     if (!context.mounted) return false;
-    final s = sms.pending.value.first;
-    final left = sms.pending.value.length;
+    final visible = visibleSuggestions(sms.pending.value, instruments);
+    final s = visible.first;
+    final left = visible.length;
+    final move = transferForSms(s, instruments);
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (sheet) => _ConfirmSheet(suggestion: s, instrument: instrumentForSms(s, instruments), left: left),
+      builder: (sheet) => _ConfirmSheet(suggestion: s, instrument: instrumentForSms(s, instruments), transfer: move, left: left),
     );
     if (!context.mounted) return false;
     if (choice == 'record') {
-      await recordSuggestion(context, s, instruments);
+      instruments = await recordSuggestion(context, s, instruments);
       if (sms.pending.value.any((p) => p.key == s.key)) return true; // The form was closed without saving.
     } else if (choice == 'dismiss') {
-      await sms.resolve(s);
+      await sms.resolve(s, asTransfer: move != null);
     } else {
       return true;
     }
@@ -284,10 +425,11 @@ Future<bool> confirmBankSmsOnOpen(BuildContext context) async {
 }
 
 class _ConfirmSheet extends StatelessWidget {
-  const _ConfirmSheet({required this.suggestion, required this.instrument, required this.left});
+  const _ConfirmSheet({required this.suggestion, required this.instrument, required this.left, this.transfer});
 
   final SmsTransaction suggestion;
   final PaymentInstrument? instrument;
+  final ({PaymentInstrument from, PaymentInstrument to})? transfer;
   final int left;
 
   @override
@@ -298,7 +440,7 @@ class _ConfirmSheet extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(context.t(out ? 'أكّد المصروف ده؟' : 'أكّد الدخل ده؟'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong)),
+          Text(context.t(transfer != null ? 'أكّد التحويل ده؟' : (out ? 'أكّد المصروف ده؟' : 'أكّد الدخل ده؟')), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: p.textStrong)),
           const SizedBox(height: 4),
           Text(
             left > 1 ? context.t('لقيناه في رسالة من {0} — فيه {1} عمليات مستنية', [suggestion.sender, left]) : context.t('لقيناه في رسالة من {0}', [suggestion.sender]),
@@ -308,6 +450,7 @@ class _ConfirmSheet extends StatelessWidget {
           SmsSuggestionCard(
             suggestion: suggestion,
             instrument: instrument,
+            transfer: transfer,
             onRecord: () => Navigator.of(context).pop('record'),
             onDismiss: () => Navigator.of(context).pop('dismiss'),
             dismissLabel: 'مش عملية',

@@ -9,7 +9,7 @@ library;
 const List<String> kBankSmsSenders = [
   'NBE', 'AlAhly', 'Ahly', 'BanqueMisr', 'BMisr', 'CIB', 'QNB', 'AlexBank', 'HSBC', 'ADIB', 'FAB', 'FABMisr', 'ENBD', //
   'EmiratesNBD', 'AAIB', 'SAIB', 'BDC', 'Mashreq', 'CAE', 'AttijariWafa', 'AUB', 'Housing', 'NBK', 'Kuwait', 'Suez',
-  'UBE', 'Midbank', 'EGBank', 'AIB', 'ABK', 'Baraka', 'FaisalBank', 'InstaPay', 'IPN', 'VFCash', 'Vodafone',
+  'UBE', 'HDB', 'HDBank', 'Midbank', 'EGBank', 'AIB', 'ABK', 'Baraka', 'FaisalBank', 'InstaPay', 'IPN', 'VFCash', 'Vodafone',
   'EtisalatCash', 'eand', 'OrangeCash', 'WEPay', 'Fawry', 'ValU', 'Meeza',
   // Wallets under other names: «Vodafone Cash», «e& money» (once Etisalat Cash), «Orange Money», WE, and the apps' own.
   'VodafoneCash', 'Etisalat', 'emoney', 'eandmoney', 'Orange', 'OrangeMoney', 'WE', 'Telda', 'Halan', 'Khazna', 'MyFawry',
@@ -17,13 +17,13 @@ const List<String> kBankSmsSenders = [
 ];
 
 /// The reading's version: a newer one looks again at the last [BankSms.firstLook] once (what an older one skipped).
-const int kBankSmsReaderVersion = 2;
+const int kBankSmsReaderVersion = 3;
 
 enum SmsDirection { debit, credit }
 
 /// What a bank message said, as a record to suggest (the message's own text is not kept).
 class SmsTransaction {
-  const SmsTransaction({required this.smsId, required this.sender, required this.date, required this.direction, required this.amount, required this.currency, this.lastFour, this.merchant});
+  const SmsTransaction({required this.smsId, required this.sender, required this.date, required this.direction, required this.amount, required this.currency, this.lastFour, this.merchant, this.otherFour, this.lastFourIsAccount = false});
 
   factory SmsTransaction.fromJson(Map<String, dynamic> j) => SmsTransaction(
         smsId: j['smsId'] as int,
@@ -34,6 +34,8 @@ class SmsTransaction {
         currency: j['currency'] as String? ?? 'EGP',
         lastFour: j['lastFour'] as String?,
         merchant: j['merchant'] as String?,
+        otherFour: j['otherFour'] as String?,
+        lastFourIsAccount: j['account'] == true,
       );
 
   final int smsId;
@@ -47,6 +49,20 @@ class SmsTransaction {
   final String? lastFour;
   final String? merchant;
 
+  /// A move between two accounts the message names both of («من حساب رقم xxx4321 الى حساب رقم xxx8765»): the other
+  /// account's last four ([lastFour] is the one this message is about: the account money left, or came into).
+  final String? otherFour;
+
+  /// [lastFour] is a bank account's (the message says «حساب» / "account" before it), not a card's.
+  final bool lastFourIsAccount;
+
+  /// Money from [fromFour] to [toFour] (both named), whichever side the message was sent from.
+  String? get fromFour => otherFour == null ? null : (direction == SmsDirection.debit ? lastFour : otherFour);
+  String? get toFour => otherFour == null ? null : (direction == SmsDirection.debit ? otherFour : lastFour);
+
+  /// The same move as told by the account on its other side (the bank that sent it, and the one that received it).
+  String? get transferKey => otherFour == null ? null : 'xfer:$amount:$currency:$fromFour:$toFour';
+
   /// One message is suggested once, whatever happens to it.
   String get key => 'sms:$smsId:${date.millisecondsSinceEpoch}';
 
@@ -59,6 +75,8 @@ class SmsTransaction {
         'currency': currency,
         'lastFour': ?lastFour,
         'merchant': ?merchant,
+        'otherFour': ?otherFour,
+        if (lastFourIsAccount) 'account': true,
       };
 }
 
@@ -80,12 +98,19 @@ final _debit = RegExp(
   caseSensitive: false,
 );
 
+/// A transfer told without saying where («تم تحويل مبلغ …», «your IPN Transfer of EGP …»): out, when nothing else says.
+final _sentTransfer = RegExp(r'\b(?:ipn |instapay )?transfer of\b|تم تحويل|تحويل مبلغ', caseSensitive: false);
+
 /// Money that came to the user's own account / card / wallet: in, whatever word moved it («تحويل إلى حسابك»).
 final _toYou = RegExp(r'(?:إلى|الى|ل|في|على) ?(?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bto your (?:account|card|wallet)\b', caseSensitive: false);
 /// A wallet's transfer names the other phone or wallet: to it is out, from it is in («تحويل مبلغ 50 جنيه لرقم 010…»).
 final _toNumber = RegExp(r'(?:^|\s)(?:(?:إلى|الى) |لـ ?|ل)(?:رقم|الرقم|محفظة|المحفظة|موبايل|0\d{9})|\bto (?:number|mobile|wallet|0\d{9})', caseSensitive: false);
 final _fromNumber = RegExp(r'(?:^|\s)من (?:رقم|الرقم|محفظة|المحفظة|موبايل|0\d{9})|\bfrom (?:number|mobile|wallet|0\d{9})', caseSensitive: false);
 final _fromYou = RegExp(r'من (?:حسابك|حسابكم|بطاقتك|بطاقتكم|كارتك|كارتكم|محفظتك)|\bfrom your (?:account|card|wallet)\b', caseSensitive: false);
+
+/// The two accounts of a move between accounts: «من حساب رقم xxx4321» and «الى حساب رقم xxx8765» (from / to account …1234).
+final _fromAccount = RegExp(r'من حساب(?: رقم)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b|\bfrom (?:account|acc(?:t)?\.?|a/c)(?: no\.?| number)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b', caseSensitive: false);
+final _toAccount = RegExp(r'(?:إلى|الى|ل) ?حساب(?: رقم)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b|\bto (?:account|acc(?:t)?\.?|a/c)(?: no\.?| number)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b', caseSensitive: false);
 
 const _currency = r'(EGP|L\.?E\.?|E\.?G\.?P\.?|USD|US\$|\$|EUR|SAR|AED|GBP|جنيه(?: مصري)?|جنيها|جم|ج\.م\.?|دولار|يورو|ريال|درهم)';
 const _number = r'(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)';
@@ -122,8 +147,11 @@ SmsTransaction? parseBankSms({required int id, required String sender, required 
   final SmsDirection direction;
   final toYou = _toYou.hasMatch(moved) && !_fromYou.hasMatch(moved);
   final toNumber = _toNumber.hasMatch(moved), fromNumber = _fromNumber.hasMatch(moved);
-  if (credit == null && debit == null && !toYou && toNumber == fromNumber) return null;
-  if (toYou) {
+  final sentTransfer = credit == null && debit == null && !toYou && toNumber == fromNumber && _sentTransfer.hasMatch(moved);
+  if (credit == null && debit == null && !toYou && toNumber == fromNumber && !sentTransfer) return null;
+  if (sentTransfer) {
+    direction = SmsDirection.debit;
+  } else if (toYou) {
     direction = SmsDirection.credit;
   } else if (credit == null && debit == null) {
     direction = toNumber ? SmsDirection.debit : SmsDirection.credit;
@@ -154,10 +182,18 @@ SmsTransaction? parseBankSms({required int id, required String sender, required 
   final value = double.tryParse(amount);
   if (value == null || value <= 0) return null;
 
-  final four = _lastFour.firstMatch(moved)?.group(1);
+  var four = _lastFour.firstMatch(moved)?.group(1);
+  String? other;
+  final from = _fromAccount.firstMatch(moved), to = _toAccount.firstMatch(moved);
+  final fromFour = from == null ? null : from.group(1) ?? from.group(2);
+  final toFour = to == null ? null : to.group(1) ?? to.group(2);
+  if (fromFour != null && toFour != null && fromFour != toFour) {
+    four = direction == SmsDirection.debit ? fromFour : toFour;
+    other = direction == SmsDirection.debit ? toFour : fromFour;
+  }
   var merchant = _merchant.firstMatch(moved)?.group(1)?.trim();
   if (merchant != null && (merchant.isEmpty || RegExp(r'^\d').hasMatch(merchant))) merchant = null;
   if (merchant != null && merchant.length > 40) merchant = merchant.substring(0, 40).trim();
 
-  return SmsTransaction(smsId: id, sender: sender, date: date, direction: direction, amount: amount, currency: currency, lastFour: four, merchant: merchant);
+  return SmsTransaction(smsId: id, sender: sender, date: date, direction: direction, amount: amount, currency: currency, lastFour: four, merchant: merchant, otherFour: other, lastFourIsAccount: four != null && (other != null || RegExp('(?:حساب|account|acc\\.?|a/c)[^\\d]{0,20}$four', caseSensitive: false).hasMatch(moved)));
 }

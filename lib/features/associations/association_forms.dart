@@ -8,6 +8,7 @@ import '../../core/api/api_client.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/palette.dart';
 import '../../data/associations/associations_repository.dart';
+import '../../data/wallets/payment_instruments.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/form_controls.dart';
@@ -278,6 +279,9 @@ class _MoneyFormState extends State<_MoneyForm> {
   late int? _walletId = widget.association.defaultWalletId;
   bool _applyFee = true;
   List<Wallet>? _wallets;
+  // How it was paid (InstaPay, a card… of the wallet): its own fee replaces the wallet's (server 0136).
+  List<PaymentInstrument> _instruments = const [];
+  int? _instrumentId;
   Map<String, String> _errors = const {};
   String? _formError;
   ButtonPhase _phase = ButtonPhase.idle;
@@ -288,10 +292,18 @@ class _MoneyFormState extends State<_MoneyForm> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final list = await Repos.of(context).wallets.list();
+      final repos = Repos.of(context);
+      final list = await repos.wallets.list();
+      List<PaymentInstrument> instruments = const [];
+      try {
+        instruments = await repos.instruments.list();
+      } catch (_) {
+        // Without them the payment is made from the wallet, as before.
+      }
       if (!mounted) return;
       setState(() {
         _wallets = [for (final w in list) if (w.isActive && !w.isCreditCard) w];
+        _instruments = [for (final i in instruments) if (i.isActive) i];
         if (!_wallets!.any((w) => w.id == _walletId)) _walletId = _wallets!.firstOrNull?.id;
       });
     });
@@ -304,6 +316,9 @@ class _MoneyFormState extends State<_MoneyForm> {
   }
 
   Wallet? get _wallet => _wallets?.where((w) => w.id == _walletId).firstOrNull;
+  List<PaymentInstrument> get _methods => [for (final i in _instruments) if (i.walletId == _walletId) i];
+  PaymentInstrument? get _instrument => _methods.where((i) => i.id == _instrumentId).firstOrNull;
+  bool get _feeOn => (_wallet?.fee.enabled ?? false) || (_instrument?.fee.enabled ?? false);
 
   Future<void> _save() async {
     if (_phase != ButtonPhase.idle) return;
@@ -320,7 +335,7 @@ class _MoneyFormState extends State<_MoneyForm> {
         final full = _amount.text.trim() == widget.turn!.remaining.formatAbs().replaceAll(',', '');
         await repos.associations.collect(a.id, widget.turn!.id, date: _date, walletId: _walletId!, amount: full ? null : _amount.text.trim(), requestId: _requestId);
       } else {
-        await repos.associations.pay(a.id, date: _date, walletId: _walletId!, applyFee: _applyFee, requestId: _requestId);
+        await repos.associations.pay(a.id, date: _date, walletId: _walletId!, applyFee: _applyFee, instrumentId: _instrument?.id, requestId: _requestId);
       }
       repos.changed();
       if (!mounted) return;
@@ -363,14 +378,38 @@ class _MoneyFormState extends State<_MoneyForm> {
         if (_wallets != null)
           FormSection(
             child: ChoiceGroup(label: context.t(_collect ? 'إلى محفظة' : 'من محفظة'), error: _err('walletId'), children: [
-              for (final w in _wallets!) ChoicePill(label: w.name, dot: Color(w.color), selected: _walletId == w.id, onTap: () => setState(() => _walletId = w.id)),
+              for (final w in _wallets!)
+                ChoicePill(
+                  label: w.name,
+                  dot: Color(w.color),
+                  selected: _walletId == w.id,
+                  onTap: () => setState(() {
+                    _walletId = w.id;
+                    _instrumentId = null;
+                  }),
+                ),
             ]),
           ),
-        if (!_collect && (_wallet?.fee.enabled ?? false))
+        if (!_collect && _methods.isNotEmpty)
+          FormSection(
+            child: ChoiceGroup(label: context.t('وسيلة الدفع'), children: [
+              ChoicePill(label: context.t('بدون'), selected: _instrumentId == null, onTap: () => setState(() => _instrumentId = null)),
+              for (final i in _methods) ChoicePill(label: i.lastFour == null ? i.name : '${i.name} •••• ${i.lastFour}', icon: i.fee.enabled ? LucideIcons.receipt : null, selected: _instrumentId == i.id, onTap: () => setState(() => _instrumentId = i.id)),
+            ]),
+          ),
+        if (!_collect && _feeOn)
           FormSection(
             child: GlassSurface(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
-              child: ToggleRow(icon: LucideIcons.receipt, title: context.t('تطبيق رسوم العملية'), subtitle: context.t('تُحسب الرسوم حسب قاعدة المحفظة وتُسجّل كمصروف منفصل.'), value: _applyFee, onChanged: (v) => setState(() => _applyFee = v)),
+              child: ToggleRow(
+                icon: LucideIcons.receipt,
+                title: context.t('تطبيق رسوم العملية'),
+                subtitle: (_instrument?.fee.enabled ?? false)
+                    ? context.t('تُحسب رسوم «{0}» على هذه الدفعة وتُسجّل كمصروف منفصل.', [_instrument!.name])
+                    : context.t('تُحسب الرسوم حسب قاعدة المحفظة وتُسجّل كمصروف منفصل.'),
+                value: _applyFee,
+                onChanged: (v) => setState(() => _applyFee = v),
+              ),
             ),
           ),
         if (_collect) Padding(padding: const EdgeInsets.only(top: 10), child: Text(context.t('القبض ليس دخلاً: هو استرداد لما دفعته في الجمعية.'), style: TextStyle(fontSize: 12, color: p.textMuted))),

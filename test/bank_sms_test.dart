@@ -85,6 +85,25 @@ void main() {
       expect(read('تم شحن رصيدك بنجاح'), isNull);
     });
 
+    test('a bank\'s instant transfer told without «to» (invented values): out, the amount', () {
+      final ipn = read('Dear Valued Customer, your IPN Transfer of EGP 1250.00 with transaction no. FT0000000ABC on 2026-01-01 is done successfully, For any assistance, please call 10000.', sender: 'HDB')!;
+      expect((ipn.direction, ipn.amount, ipn.currency, ipn.otherFour), (SmsDirection.debit, '1250.00', 'EGP', null));
+      expect(kBankSmsSenders, contains('HDB'));
+    });
+
+    test('a move between two accounts, as each bank tells it (invented values): both accounts, one move', () {
+      final sent = read('تم تحويل مبلغ 700EGP      من حساب رقم xxx1111      الى حساب رقم xxx2222      فى 01-JAN-2026')!;
+      expect((sent.direction, sent.amount, sent.lastFour, sent.otherFour), (SmsDirection.debit, '700', '1111', '2222'));
+      final came = read('تم اضافة مبلغ 700EGP       الى حساب رقم xxx2222      من حساب رقم xxx1111      فى 01-JAN-2026', sender: 'CIB')!;
+      expect((came.direction, came.amount, came.lastFour, came.otherFour), (SmsDirection.credit, '700', '2222', '1111'));
+      expect((sent.fromFour, sent.toFour), ('1111', '2222'));
+      expect((came.fromFour, came.toFour), ('1111', '2222'));
+      expect(sent.transferKey, came.transferKey);
+      // A wallet's transfer told the same way is still read by its own words.
+      expect(read('تم تحويل 30.5 جنيه من 01100000000')!.direction, SmsDirection.credit);
+      expect(SmsTransaction.fromJson(sent.toJson()).otherFour, '2222');
+    });
+
     test('wallet senders as phones name them are asked for (the phone keeps letters and digits, case ignored)', () {
       String fold(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
       bool known(String address) => kBankSmsSenders.map(fold).any((w) => fold(address) == w || (w.length >= 3 && fold(address).contains(w)));
@@ -132,6 +151,86 @@ void main() {
       expect(instrumentForSms(s, [card(1, 2, '4821'), card(2, 3, '4821')]), isNull);
       expect(instrumentForSms(s, [card(1, 2, '4821', status: 'archived')]), isNull);
       expect(instrumentForSms(read('تم خصم 99 جنيه لدى صيدلية')!, [card(1, 2, '4821')]), isNull);
+    });
+  });
+
+  group('a move between your own accounts', () {
+    PaymentInstrument account(int id, int wallet, String name, String four) => PaymentInstrument(id: id, walletId: wallet, walletName: name, kind: InstrumentKind.bankingApp, name: 'الحساب', lastFour: four, status: 'active');
+    final mine = [account(1, 10, 'البنك الأول', '1111'), account(2, 20, 'البنك التاني', '2222')];
+    SmsTransaction at(int id, String body, {String sender = 'NBE'}) => parseBankSms(id: id, sender: sender, body: body, date: day)!;
+    final sent = at(1, 'تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222 فى 01-JAN-2026');
+    final came = at(2, 'تم اضافة مبلغ 700EGP الى حساب رقم xxx2222 من حساب رقم xxx1111 فى 01-JAN-2026', sender: 'CIB');
+
+    test('both accounts are yours: one transfer from one wallet to the other, its other bank\'s message hidden', () {
+      final move = transferForSms(sent, mine)!;
+      expect((move.from.walletId, move.to.walletId), (10, 20));
+      expect(transferForSms(came, mine)!.from.walletId, 10);
+      expect(visibleSuggestions([sent, came], mine).map((s) => s.smsId), [1]);
+    });
+
+    test('only one of them is yours (paying someone): an expense and an income as before', () {
+      expect(transferForSms(sent, [mine.first]), isNull);
+      expect(visibleSuggestions([sent, came], [mine.first]).map((s) => s.smsId), [1, 2]);
+      expect(transferForSms(sent, [account(1, 10, 'أ', '1111'), account(2, 10, 'أ', '2222')]), isNull, reason: 'the same wallet');
+    });
+
+    test('recorded as a transfer: its other side goes, now or when it arrives later', () async {
+      final source = _FakeSource()..messages = [_sms(1, 'تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222 فى 01-JAN-2026')];
+      final sms = BankSms(source: source, store: MemorySmsStateStore(), clock: () => DateTime(2026, 12, 8, 12));
+      await sms.enable();
+      expect(sms.pending.value, hasLength(1));
+      await sms.resolve(sms.pending.value.single, asTransfer: true);
+      source.messages = [...source.messages, _sms(2, 'تم اضافة مبلغ 700EGP الى حساب رقم xxx2222 من حساب رقم xxx1111 فى 01-JAN-2026', sender: 'CIB')];
+      await sms.scan();
+      expect(sms.pending.value, isEmpty);
+      // Another move of the same amount between them, a week later, is its own.
+      source.messages = [...source.messages, (id: 3, sender: 'NBE', body: 'تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222', date: DateTime(2026, 12, 15, 9))];
+      final later = BankSms(source: source, store: sms.store, clock: () => DateTime(2026, 12, 15, 12));
+      await later.scan();
+      expect(later.pending.value.map((s) => s.smsId), [3]);
+    });
+
+    test('both waiting, put aside together', () async {
+      final source = _FakeSource()
+        ..messages = [
+          _sms(1, 'تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222'),
+          _sms(2, 'تم اضافة مبلغ 700EGP الى حساب رقم xxx2222 من حساب رقم xxx1111', sender: 'CIB'),
+        ];
+      final sms = BankSms(source: source, store: MemorySmsStateStore(), clock: () => DateTime(2026, 12, 8, 12));
+      await sms.enable();
+      expect(sms.pending.value, hasLength(2));
+      await sms.resolve(sms.pending.value.first, asTransfer: true);
+      expect(sms.pending.value, isEmpty);
+    });
+  });
+
+  group('which wallet an account number belongs to (asked once)', () {
+    PaymentInstrument account(int id, int wallet, String four, {String status = 'active'}) => PaymentInstrument(id: id, walletId: wallet, walletName: 'x', kind: InstrumentKind.bankingApp, name: 'حساب', lastFour: four, status: status);
+
+    test('an account’s number is told from a card’s', () {
+      expect(read('تم اضافة مبلغ 700EGP الى حساب رقم xxx2222 من حساب رقم xxx1111')!.lastFourIsAccount, isTrue);
+      expect(read('تم إضافة تحويل لحسابكم رقم xxx1111 بمبلغ 5 جم')!.lastFourIsAccount, isTrue);
+      expect(read('تم خصم 99 جنيه من بطاقتكم رقم ****4821')!.lastFourIsAccount, isFalse);
+      expect(SmsTransaction.fromJson(read('تم إضافة تحويل لحسابكم رقم xxx1111 بمبلغ 5 جم')!.toJson()).lastFourIsAccount, isTrue);
+    });
+
+    test('asked about the numbers no active payment method has, and not those put aside', () {
+      final move = read('تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222')!;
+      expect(unknownEndings(move, const [], const {}), [(four: '1111', account: true), (four: '2222', account: true)]);
+      expect(unknownEndings(move, [account(1, 10, '1111')], const {}), [(four: '2222', account: true)]);
+      expect(unknownEndings(move, [account(1, 10, '1111', status: 'archived')], const {'2222'}), [(four: '1111', account: true)]);
+      expect(unknownEndings(read('تم خصم 99 جنيه لدى صيدلية')!, const [], const {}), isEmpty);
+    });
+
+    test('«مش حسابي» is kept on the phone, and forgotten on sign-out', () async {
+      final store = MemorySmsStateStore();
+      final sms = BankSms(source: _FakeSource(), store: store);
+      await sms.ignoreFour('3333');
+      final again = BankSms(source: _FakeSource(), store: store);
+      await again.load();
+      expect(again.ignoredFours, {'3333'});
+      await again.forget();
+      expect(again.ignoredFours, isEmpty);
     });
   });
 
@@ -346,6 +445,56 @@ void main() {
       expect(BankSms.instance.pending.value, isEmpty);
       final page = (await tester.runAsync(() => repos.transactions.fetchPage(TxQuery(kind: TxKind.expense, year: 2026, month: 12, instrumentId: 501))))!;
       expect(page.items.where((r) => r.amount == Money.parse('125')).map((r) => (r.walletId, r.instrumentName, r.description)), [(2, 'كارت البنك', 'صيدلية الحي')]);
+    });
+
+    testWidgets('an unknown account number: asked once which wallet; then the two banks’ messages are one transfer', (tester) async {
+      source.messages = [
+        _sms(1, 'تم تحويل مبلغ 700EGP من حساب رقم xxx1111 الى حساب رقم xxx2222'),
+        _sms(2, 'تم اضافة مبلغ 700EGP الى حساب رقم xxx2222 من حساب رقم xxx1111', sender: 'CIB'),
+      ];
+      await tester.runAsync(() => BankSms.instance.enable());
+      final repos = await host(tester, const BankSmsScreen());
+      await steps(tester);
+      expect(find.text('تسجيل'), findsNWidgets(2), reason: 'not known yet: an expense and an income');
+      await tester.tap(find.text('تسجيل').first);
+      await steps(tester, 12);
+      // Asked about each number once: 1111 → «كاش», 2222 → «البنك».
+      for (var i = 0; i < 2; i++) {
+        final cash = find.textContaining('آخره 1111').evaluate().isNotEmpty;
+        expect(find.textContaining(cash ? 'الحساب اللي آخره 1111' : 'الحساب اللي آخره 2222'), findsOneWidget);
+        await tester.tap(find.widgetWithText(ChoicePill, cash ? 'كاش' : 'البنك').last);
+        await steps(tester, 2);
+        await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+        await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+        await steps(tester, 12);
+      }
+      final made = (await tester.runAsync(repos.instruments.list))!.where((i) => i.lastFour == '1111' || i.lastFour == '2222').map((i) => (i.lastFour, i.walletId, i.name, i.kind)).toSet();
+      expect(made, {('1111', 1, 'حساب •••• 1111', InstrumentKind.bankingApp), ('2222', 2, 'حساب •••• 2222', InstrumentKind.bankingApp)});
+      // The form that opens is one transfer, from «كاش» to «البنك».
+      expect(find.text('من محفظة'), findsOneWidget);
+      await tester.binding.handlePopRoute();
+      await steps(tester, 12);
+      expect(find.text('تحويل بين حساباتك'), findsOneWidget, reason: 'the two messages are now one suggestion');
+    });
+
+    testWidgets('«مش حسابي»: never asked about that number again; the suggestion opens without a wallet', (tester) async {
+      source.messages = [_sms(3, 'تم إضافة تحويل لحسابكم رقم xxx3333 بمبلغ 50 جم')];
+      await tester.runAsync(() => BankSms.instance.enable());
+      await host(tester, const BankSmsScreen());
+      await steps(tester);
+      await tester.tap(find.text('تسجيل'));
+      await steps(tester, 12);
+      expect(find.text('الحساب اللي آخره 3333 تبع أنهي محفظة؟'), findsOneWidget);
+      await tester.tap(find.text('مش حسابي'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 300)));
+      await steps(tester, 12);
+      expect(BankSms.instance.ignoredFours, {'3333'});
+      expect(find.widgetWithText(TextField, '50'), findsOneWidget, reason: 'the add form, filled in');
+      await tester.binding.handlePopRoute();
+      await steps(tester, 12);
+      await tester.tap(find.text('تسجيل'));
+      await steps(tester, 12);
+      expect(find.textContaining('آخره 3333'), findsNothing);
     });
 
     testWidgets('opening the app: each suggestion asked one by one — «مش عملية» drops it, «بعدين» leaves the rest waiting', (tester) async {

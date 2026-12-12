@@ -14,6 +14,8 @@ import '../../ui/widgets/form_page.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/states.dart';
 import '../../ui/widgets/surfaces.dart';
+import 'fee_rule_editor.dart';
+import 'wallet_settings.dart' show walletFeeSummary;
 
 /// Payment instruments on the phone (P1·S7, as the web's features/instruments): the picker in the expense, income
 /// and transfer forms, a record's instrument beside its wallet, a wallet's instruments section, and the form that
@@ -264,6 +266,7 @@ class _InstrumentRow extends StatelessWidget {
               if (!i.isActive) DotBadge(label: context.t(instrumentStatusLabels[i.status] ?? i.status), background: p.neutralSoft, foreground: p.textMuted, height: 20, fontSize: 10.5),
             ]),
             Text(details.join(' · '), maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+            if (i.fee.enabled) Text(context.t('رسوم: {0}', [walletFeeSummary(context, i.fee, 'EGP') ?? '']), maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: p.warning)),
           ]),
         ),
         IconButton(tooltip: context.t('تعديل {0}', [i.name]), onPressed: busy ? null : onEdit, icon: Icon(LucideIcons.pencil, size: 18, color: p.text)),
@@ -300,6 +303,8 @@ class _InstrumentFormScreenState extends State<InstrumentFormScreen> {
   late InstrumentKind _kind = widget.instrument?.kind ?? InstrumentKind.debitCard;
   late String _status = widget.instrument?.status ?? 'active';
   late int _walletId = widget.instrument?.walletId ?? widget.wallet.id;
+  // Its own fee (InstaPay's), in place of the wallet's on what is paid with it.
+  late final _fee = FeeRuleController(widget.instrument?.fee ?? const WalletFeeRule());
   List<Wallet>? _wallets;
   Map<String, String> _errors = const {};
   String? _formError;
@@ -335,6 +340,7 @@ class _InstrumentFormScreenState extends State<InstrumentFormScreen> {
     for (final c in [_name, _provider, _lastFour, _notes]) {
       c.dispose();
     }
+    _fee.dispose();
     super.dispose();
   }
 
@@ -352,6 +358,7 @@ class _InstrumentFormScreenState extends State<InstrumentFormScreen> {
         if (_name.text.trim().isEmpty) 'name': 'هذا الحقل مطلوب',
         if (_name.text.trim().length > 60) 'name': 'الاسم طويل جداً',
         if (!validLastFour(_lastFour.text)) 'lastFour': 'اكتب آخر 4 أرقام فقط',
+        ..._fee.problems(),
       };
 
   Future<void> _save() async {
@@ -367,7 +374,9 @@ class _InstrumentFormScreenState extends State<InstrumentFormScreen> {
       _formError = null;
     });
     final repos = Repos.of(context);
-    final input = InstrumentInput(walletId: _walletId, kind: _kind, name: _name.text, provider: _provider.text, lastFour: _lastFour.text, status: _status, notes: _notes.text);
+    // The fee fields go only when used (a server before 0136 refuses them): turned on now, or turned off from on.
+    final sendFee = _fee.enabled || (widget.instrument?.fee.enabled ?? false);
+    final input = InstrumentInput(walletId: _walletId, kind: _kind, name: _name.text, provider: _provider.text, lastFour: _lastFour.text, status: _status, notes: _notes.text, fee: sendFee ? _fee.rule : null);
     try {
       if (_editing) {
         await repos.instruments.update(widget.instrument!.id, input);
@@ -477,6 +486,7 @@ class _InstrumentFormScreenState extends State<InstrumentFormScreen> {
             ),
           ),
         ],
+        FormSection(child: FeeRuleEditor(controller: _fee, errors: _errors, currency: widget.wallet.currency, onChanged: _touch)),
         FormSection(child: MallyTextField(label: context.t('ملاحظات'), controller: _notes, maxLines: 3, error: _err('notes'), onChanged: (_) => _touch())),
       ],
     );
