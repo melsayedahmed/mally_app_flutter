@@ -1,0 +1,21 @@
+name: mally_lock
+description: "Mally's app lock: the phone's own fingerprint / face prompt, with its screen lock (PIN, pattern, password) as the fallback. Part of the Mally app, not published."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mali.lock
+        pluginClass: MallyLockPlugin
+      ios:
+        pluginClass: MallyLockPlugin

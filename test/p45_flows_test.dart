@@ -287,6 +287,36 @@ Future<void> main() async {
     await scrollTo(tester, find.textContaining('وليست فتوى'));
   });
 
+  testWidgets('zakat: a checkbox for every wallet and holding; ticking saves the choice, nothing else', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 340);
+    await entry(tester, 'الزكاة');
+    await scrollTo(tester, find.text('اختار اللي يدخل في الزكاة'));
+    expect(find.text('الكاش والحسابات والمحافظ'), findsOneWidget);
+    // Leave one wallet out.
+    await scrollTo(tester, find.text('الكاش'));
+    await tester.tap(find.text('الكاش'));
+    await settle(tester);
+    expect(f.wealth.writes.last.$1, 'setZakatChoices');
+    expect(f.wealth.writes.last.$2, {'extra': {'parts': ['wallets'], 'excludedWallets': [2], 'assetCategories': <String>[]}});
+    // Choose the stocks too, and the debts to be deducted.
+    await scrollTo(tester, find.text('الأسهم والصناديق'));
+    await tester.tap(find.text('الأسهم والصناديق'));
+    await settle(tester);
+    expect(f.wealth.writes.last.$2, {'extra': {'parts': ['wallets', 'stocks'], 'excludedWallets': <int>[], 'assetCategories': <String>[]}});
+    await scrollTo(tester, find.text('ديون عليك'));
+    await tester.tap(find.text('ديون عليك'));
+    await settle(tester);
+    expect((f.wealth.writes.last.$2 as Map)['extra']['parts'], ['wallets', 'debts']);
+    // The gold is its own checkbox (a settings flag).
+    await scrollTo(tester, find.text('الذهب الاستثماري'));
+    await tester.tap(find.text('الذهب الاستثماري'));
+    await settle(tester);
+    expect(f.wealth.writes.last.$2, {'includeGold': false});
+    expect(f.wealth.writes.map((w) => w.$1).toSet(), {'setZakatChoices'});
+    await scrollTo(tester, find.text('الأموال الأخرى المختارة'));
+  });
+
   testWidgets('intelligence (EN): the month with what changed and why; the week on demand', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, english: true);

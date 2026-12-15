@@ -7,6 +7,7 @@ import '../core/theme/palette.dart';
 
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 
+import '../core/security/app_lock.dart';
 import '../core/settings/app_settings.dart';
 import '../core/theme/app_theme.dart';
 import '../core/theme/tokens.dart';
@@ -17,6 +18,7 @@ import '../features/auth/mfa_screen.dart';
 import '../features/auth/register_screen.dart';
 import '../features/auth/start_screen.dart';
 import '../features/onboarding/onboarding_screen.dart';
+import 'app_lock_gate.dart';
 import 'app_shell.dart';
 import 'modules.dart';
 import 'repositories.dart';
@@ -27,9 +29,12 @@ import 'routes.dart';
 /// Cairo everywhere. Data comes through [AppRepositories] — the server or the
 /// demo, never mixed — reachable from any screen with [Repos.of].
 class MallyApp extends StatefulWidget {
-  const MallyApp({super.key, required this.repositories});
+  const MallyApp({super.key, required this.repositories, this.lock});
 
   final AppRepositories repositories;
+
+  /// «قفل التطبيق» (tests pass their own; the app uses [AppLock.instance]).
+  final AppLock? lock;
 
   @override
   State<MallyApp> createState() => _MallyAppState();
@@ -38,6 +43,8 @@ class MallyApp extends StatefulWidget {
 class _MallyAppState extends State<MallyApp> {
   final _settings = AppSettings();
   final _navigator = GlobalKey<NavigatorState>();
+  late final AppLock _lock = widget.lock ?? AppLock.instance;
+  late final _lockObserver = AppLockObserver(_lock);
   static final _light = AppTheme.light();
   static final _dark = AppTheme.dark();
 
@@ -46,11 +53,14 @@ class _MallyAppState extends State<MallyApp> {
     super.initState();
     registerModules();
     widget.repositories.api?.sessionExpired.addListener(_onSessionExpired);
+    WidgetsBinding.instance.addObserver(_lockObserver);
+    _lock.load();
   }
 
   @override
   void dispose() {
     widget.repositories.api?.sessionExpired.removeListener(_onSessionExpired);
+    WidgetsBinding.instance.removeObserver(_lockObserver);
     _settings.dispose();
     super.dispose();
   }
@@ -58,6 +68,17 @@ class _MallyAppState extends State<MallyApp> {
   /// The server no longer knows the session (expired, revoked from another device): back to sign-in, saying why.
   void _onSessionExpired() {
     _navigator.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false, arguments: const LoginNotice('انتهت جلستك. سجّل الدخول مرة أخرى.'));
+  }
+
+  /// Signing out from the lock screen: the lock goes off with the session (the next sign-in needs the password).
+  Future<void> _signOutFromLock() async {
+    await _lock.turnOff();
+    try {
+      await widget.repositories.auth.signOut();
+    } catch (_) {
+      // Signed out on this phone even when the server can't be reached.
+    }
+    _navigator.currentState?.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
   }
 
   Route<void> _route(RouteSettings route) {
@@ -112,7 +133,11 @@ class _MallyAppState extends State<MallyApp> {
                   systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
                   systemNavigationBarDividerColor: dark ? MallyColors.slate900 : MallyColors.slate200,
                 ),
-                child: OfflineFrame(api: widget.repositories.api, changes: widget.repositories.changes, child: child!),
+                child: AppLockGate(
+                  lock: _lock,
+                  onSignOut: _signOutFromLock,
+                  child: OfflineFrame(api: widget.repositories.api, changes: widget.repositories.changes, child: child!),
+                ),
               );
             },
             initialRoute: AppRoutes.start,

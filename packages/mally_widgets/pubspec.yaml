@@ -1,0 +1,21 @@
+name: mally_widgets
+description: "Mally's home-screen widgets (Android AppWidget, iOS WidgetKit): «فاضل كام» with «سجّل مصروف», and «عم فلوس»'s last comment. Part of the Mally app, not published."
+publish_to: 'none'
+version: 0.1.0
+
+environment:
+  sdk: ^3.14.2
+  flutter: '>=3.19.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      android:
+        package: app.mali.widgets
+        pluginClass: MallyWidgetsPlugin
+      ios:
+        pluginClass: MallyWidgetsPlugin

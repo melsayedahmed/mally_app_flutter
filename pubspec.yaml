@@ -1,7 +1,7 @@
 name: mally
 description: "Mally «مالي» — native mobile app (Flutter). The existing Mally API stays the source of truth."
 publish_to: 'none'
-version: 1.2.0+1
+version: 1.3.0+1
 
 environment:
   sdk: ^3.14.2
@@ -24,9 +24,15 @@ dependencies:
     path: packages/mally_files
   mally_sms:
     path: packages/mally_sms
+  # The app lock's prompt (packages/mally_lock: Android BiometricPrompt, iOS LocalAuthentication — the phone's own APIs only).
+  mally_lock:
+    path: packages/mally_lock
   # The app's own encrypted offline copy (packages/mally_vault: Java with the Android Keystore, Swift with the iOS Keychain).
   mally_vault:
     path: packages/mally_vault
+  # The home-screen widgets (packages/mally_widgets: Android's own AppWidget, Java, no library).
+  mally_widgets:
+    path: packages/mally_widgets
   firebase_crashlytics: ^6.1.0
   package_info_plus: ^10.2.2
 

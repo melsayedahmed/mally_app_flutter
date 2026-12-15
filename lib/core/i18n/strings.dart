@@ -3306,6 +3306,45 @@ const Map<String, String> _en = {
   'الكارت أو التطبيق يختار محفظته معه — الرصيد يتغير في المحفظة وحدها.': 'A card or app chooses its wallet with it — only the wallet’s balance changes.', // not in en.ts
   'دمج المحافظ غير متاح في وضع التجربة': 'Merging wallets isn’t available in the demo', // not in en.ts
   'الاسترداد غير متاح في وضع التجربة': 'Refunds aren’t available in the demo', // not in en.ts
+  // App lock (fingerprint)
+  'افتح مالي': 'Unlock Mally',
+  'استخدم البصمة أو قفل الشاشة': 'Use your fingerprint or screen lock',
+  'مالي مقفول': 'Mally is locked',
+  'افتحه بالبصمة أو بقفل شاشة الموبايل.': "Unlock it with your fingerprint or your phone's screen lock.",
+  'افتح بالبصمة': 'Unlock',
+  'اضغط تاني لتسجيل الخروج (هتحتاج كلمة المرور)': "Tap again to sign out (you'll need your password)",
+  'تشغيل قفل التطبيق': 'Turn on app lock',
+  'أكّد إنك صاحب الموبايل': "Confirm you're the phone's owner",
+  'اتشغل قفل التطبيق: مالي هيطلب البصمة كل ما يتفتح': 'App lock is on: Mally asks for your fingerprint every time it opens',
+  'اعمل قفل شاشة للموبايل (بصمة أو PIN) الأول': 'Set a screen lock on your phone (fingerprint or PIN) first',
+  'اتقفل قفل التطبيق': 'App lock is off',
+  'قفل التطبيق بالبصمة': 'Fingerprint app lock',
+  // Home-screen widgets
+  'فاضل {0} يوم للمرتب': '{0} days to payday',
+  'فاضل {0} يوم في الشهر': '{0} days left this month',
+  'سجّل دخل الشهر عشان نحسب': 'Record this month\'s income to work it out',
+  'صرفت دخل الشهر كله': 'You\'ve spent all of this month\'s income',
+  'تقدر تصرف النهارده': 'You can spend today',
+  'صرفت {0}% من دخل الشهر': 'Spent {0}% of this month\'s income',
+  'الأرقام مخفية — افتح مالي': 'Amounts hidden — open Mally',
+  '+ مصروف': '+ Expense',
+  // «عم فلوس»
+  'بيتكتب من أرقامك: المبلغ، الوقت، الفئة، اللي اتصرف في الشهر، والميزانية. من غير ذكاء اصطناعي، ومفيش حاجة بتخرج برة السيرفر.': 'Written from your figures: the amount, the time, the category, the month\'s spending and the budget. No AI, and nothing leaves the server.',
+  'عم فلوس': 'Uncle Money',
+  'تعليق صريح على كل مصروف بعد ما تسجله': 'A frank comment on each expense after you record it',
+  'بعد كل مصروف بـ {0} دقايق، عم فلوس بيبص عليه ويبعتلك تعليق صريح.': '{0} minutes after each expense, Uncle Money looks at it and sends you a frank comment.',
+  'اختار أسلوب الرد': 'Choose the tone',
+  'بيوصلك كإشعار على الموبايل والمتصفح لو الإشعارات شغالة، بحد أقصى {0} تعليق في اليوم.': 'It arrives as a notification on your phone and browser if notifications are on, at most {0} comments a day.',
+  'مش بيعلّق على المصروفات القديمة، ولا الاستيراد، ولا رسوم التحويل، ولا لو مسحت المصروف قبل ما يوصل.': 'It doesn\'t comment on past expenses, imports or transfer fees, or if you delete the expense before it arrives.',
+  'اتبعت النهارده: {0}': 'Sent today: {0}',
+  'بلطف': 'Gently',
+  'بصراحة': 'Frankly',
+  'من غير رحمة': 'No mercy',
+  'مثال': 'Example',
+  'دفعت 350 ج.م الساعة 2 بالليل. مش مشكلة مرة، بس خلّي بالك إن السهر بيغلّي الحاجات. بكرة يوم جديد.': 'You paid EGP 350 at 2 a.m. Once is fine, but late nights make things pricier. Tomorrow is a new day.',
+  '350 ج.م الساعة 2 بالليل؟ ده مش احتياج، ده سهر. لو كنت استنيت للصبح كنت هتدفعهم؟': 'EGP 350 at 2 a.m.? That\'s not a need, that\'s staying up. Would you have paid it if you\'d waited till morning?',
+  'الساعة 2 بالليل والناس نايمة إلا محفظتك. 350 ج.م على حاجة مش لازمة، وآخر الشهر هتشتكي إن المرتب مش مكفّي. اقفل الموبايل ونام.': 'It\'s 2 a.m. and everyone\'s asleep except your wallet. EGP 350 on something you don\'t need, and at the end of the month you\'ll complain your salary isn\'t enough. Put the phone down and sleep.',
+  'يطلب البصمة أو قفل الشاشة لما مالي يتفتح': 'Asks for your fingerprint or screen lock when Mally opens',
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

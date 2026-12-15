@@ -8,6 +8,7 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mally_notify/mally_notify.dart';
 
 import '../../app/repositories.dart' show apiBaseUrl;
+import '../widgets/home_widgets.dart';
 import '../api/api_client.dart';
 import '../api/cookie_store.dart';
 import '../api/json.dart';
@@ -254,6 +255,11 @@ class AppPush {
       );
     }
     if (fresh.isNotEmpty) await _storage.write(key: _lastShownKey, value: '${fresh.last['id']}');
+    // «عم فلوس»'s new comment on the home-screen widget too.
+    final uncle = fresh.where((n) => n['type'] == 'uncle_money').lastOrNull;
+    if (uncle != null) {
+      await HomeWidgetsSync.uncle(text: uncle['message'] as String?, at: DateTime.tryParse(uncle['createdAt'] as String? ?? '')?.toLocal()).catchError((_) {});
+    }
   }
 }
 

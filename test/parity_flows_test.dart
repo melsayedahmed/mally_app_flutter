@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mally/app/mally_app.dart';
 import 'package:mally/features/auth/login_screen.dart';
+import 'package:mally/features/smart/uncle_money_screen.dart';
 import 'package:mally/app/repositories.dart';
 import 'package:mally/core/files/file_actions.dart';
 import 'package:mally/features/utilities/import_screens.dart';
@@ -124,6 +125,30 @@ Future<void> main() async {
     final sent = f.api.writes().single;
     expect(sent.$1, 'POST /account/change-password');
     expect(sent.$3, {'currentPassword': 'OldPass2026', 'password': 'NewPass2026x', 'confirmPassword': 'NewPass2026x'});
+  });
+
+  testWidgets('عم فلوس: the tone and its example; the switch saves', (tester) async {
+    final f = ParityTestRepos();
+    var state = <String, Object?>{'enabled': false, 'tone': 'honest', 'delayMinutes': 3, 'dailyCap': 10, 'sentToday': 0};
+    f.api.routes['GET /uncle-money'] = (_, _) => state;
+    f.api.routes['PUT /uncle-money'] = (_, body) => state = {...state, ...(body as Map<String, Object?>)};
+    await openMore(tester, f.repos);
+    Navigator.of(tester.element(find.text('المزيد').first)).push(MaterialPageRoute<void>(builder: (_) => const UncleMoneyScreen()));
+    await settle(tester);
+    expect(find.text('عم فلوس'), findsWidgets);
+    expect(find.textContaining('ده مش احتياج، ده سهر'), findsOneWidget);
+
+    await tester.tap(find.text('من غير رحمة'));
+    await settle(tester);
+    expect(f.api.writes().last.$1, 'PUT /uncle-money');
+    expect(f.api.writes().last.$3, {'tone': 'ruthless'});
+    expect(find.textContaining('اقفل الموبايل ونام'), findsOneWidget);
+
+    await tester.tap(find.byType(Switch).first);
+    await settle(tester);
+    expect(f.api.writes().last.$3, {'enabled': true});
+    expect(f.api.writes().where((w) => w.$1.contains('/ai/')), isEmpty);
+    expect(find.text('اتبعت النهارده: 0'), findsOneWidget);
   });
 
   testWidgets('More: the account card shows the name and the plan, and opens the profile', (tester) async {

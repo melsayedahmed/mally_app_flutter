@@ -187,8 +187,33 @@ class AiConversation {
   final DateTime updatedAt;
 }
 
+/// «عم فلوس»: a short comment on each expense a few minutes after it is recorded (the server writes it by rules —
+/// no AI — and sends it).
+class UncleMoney {
+  const UncleMoney({required this.enabled, required this.tone, required this.delayMinutes, required this.dailyCap, required this.sentToday});
+  factory UncleMoney.fromJson(Json j) => UncleMoney(
+        enabled: j['enabled'] as bool? ?? false,
+        tone: j.text('tone').isEmpty ? 'honest' : j.text('tone'),
+        delayMinutes: j.intOr('delayMinutes', 3),
+        dailyCap: j.intOr('dailyCap', 10),
+        sentToday: j.intOr('sentToday'),
+      );
+  final bool enabled;
+  /// gentle / honest / ruthless.
+  final String tone;
+  final int delayMinutes;
+  final int dailyCap;
+  final int sentToday;
+}
+
 class AiRepository extends ServerRepo {
   const AiRepository(super.api);
+
+  Future<UncleMoney> uncleMoney() async => UncleMoney.fromJson(await fetchObj('/uncle-money'));
+
+  /// On/off and the tone.
+  Future<UncleMoney> setUncleMoney({bool? enabled, String? tone}) async =>
+      UncleMoney.fromJson(await put('/uncle-money', {'enabled': ?enabled, 'tone': ?tone}) as Json);
 
   Future<AiStatus> status() async => AiStatus.fromJson(await fetchObj('/ai/status'));
 

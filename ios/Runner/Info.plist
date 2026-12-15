@@ -84,5 +84,19 @@
 		<string>UIInterfaceOrientationLandscapeLeft</string>
 		<string>UIInterfaceOrientationLandscapeRight</string>
 	</array>
+	<key>NSFaceIDUsageDescription</key>
+	<string>يستخدم مالي Face ID لفتح التطبيق لما تشغّل «قفل التطبيق».</string>
+	<!-- A tap on a home-screen widget opens the app on a page (mally-widget://expense, …/notifications). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>app.mali.mally.widgets</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>mally-widget</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

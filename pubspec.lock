@@ -395,6 +395,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  mally_lock:
+    dependency: "direct main"
+    description:
+      path: "packages/mally_lock"
+      relative: true
+    source: path
+    version: "0.1.0"
   mally_notify:
     dependency: "direct main"
     description:
@@ -413,6 +420,13 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/mally_vault"
+      relative: true
+    source: path
+    version: "0.1.0"
+  mally_widgets:
+    dependency: "direct main"
+    description:
+      path: "packages/mally_widgets"
       relative: true
     source: path
     version: "0.1.0"

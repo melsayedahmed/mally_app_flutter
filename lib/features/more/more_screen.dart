@@ -2,12 +2,15 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 
+import '../../app/app_lock_gate.dart';
 import '../../app/mally_app.dart';
 import '../../app/navigation.dart';
 import '../../app/routes.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/security/app_lock.dart';
 import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
+import '../../core/theme/tokens.dart';
 import '../../data/account/account_repository.dart';
 import '../../data/auth/auth_repository.dart';
 import '../../data/sms/bank_sms_service.dart';
@@ -21,6 +24,7 @@ import '../../ui/widgets/surfaces.dart' show DirectionalIcon;
 import '../account/account_screens.dart' show AccountScreen;
 import '../notifications/notifications_screen.dart';
 import '../sms/bank_sms_screen.dart';
+import '../smart/uncle_money_screen.dart';
 
 /// An entry of «المزيد»: a module of the app.
 class MoreEntry {
@@ -176,6 +180,14 @@ class MoreScreen extends StatelessWidget {
                             )
                           : const SizedBox.shrink(),
                     ),
+                  const _AppLockRow(),
+                  if (Repos.of(context).api != null)
+                    _Row(
+                      icon: LucideIcons.coins,
+                      label: context.t('عم فلوس'),
+                      hint: context.t('تعليق صريح على كل مصروف بعد ما تسجله'),
+                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UncleMoneyScreen())),
+                    ),
                   for (final e in settingsEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
                   _Row(icon: LucideIcons.languages, label: context.isEnglish ? 'العربية' : 'English', hint: context.t('لغة التطبيق'), onTap: settings.toggleLanguage),
                   _Row(
@@ -199,6 +211,82 @@ class MoreScreen extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// «قفل التطبيق بالبصمة»: on only after the phone's prompt succeeds, off with a tap. Shown only on a phone that
+/// can ask (a screen lock is set); a phone without one has nothing to fall back on.
+class _AppLockRow extends StatefulWidget {
+  const _AppLockRow();
+
+  @override
+  State<_AppLockRow> createState() => _AppLockRowState();
+}
+
+class _AppLockRowState extends State<_AppLockRow> {
+  Future<bool>? _available;
+  bool _busy = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _available ??= AppLockScope.of(context).available();
+  }
+
+  Future<void> _toggle(AppLock lock, bool on) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    if (on) {
+      final why = await lock.turnOn(title: context.t('تشغيل قفل التطبيق'), subtitle: context.t('أكّد إنك صاحب الموبايل'));
+      if (mounted) {
+        if (why == null) showDone(context, context.t('اتشغل قفل التطبيق: مالي هيطلب البصمة كل ما يتفتح'));
+        if (why == 'unavailable') showProblem(context, context.t('اعمل قفل شاشة للموبايل (بصمة أو PIN) الأول'));
+      }
+    } else {
+      await lock.turnOff();
+      if (mounted) showDone(context, context.t('اتقفل قفل التطبيق'));
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final lock = AppLockScope.of(context);
+    final p = context.palette;
+    return FutureBuilder<bool>(
+      future: _available,
+      builder: (context, snap) {
+        if (snap.data != true) return const SizedBox.shrink();
+        return ValueListenableBuilder<bool>(
+          valueListenable: lock.enabled,
+          builder: (context, on, _) => MergeSemantics(
+            child: Pressable(
+              onTap: _busy ? null : () => _toggle(lock, !on),
+              scale: 0.985,
+              haptic: PressHaptic.selection,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 58),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                  child: Row(children: [
+                    Container(width: 36, height: 36, decoration: BoxDecoration(color: p.neutralSoft, borderRadius: BorderRadius.circular(12)), child: Icon(LucideIcons.fingerprintPattern, size: 18, color: p.textMuted)),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text(context.t('قفل التطبيق بالبصمة'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text)),
+                        Text(context.t('يطلب البصمة أو قفل الشاشة لما مالي يتفتح'), style: TextStyle(fontSize: 12, color: p.textMuted)),
+                      ]),
+                    ),
+                    const SizedBox(width: 8),
+                    Switch.adaptive(value: on, onChanged: _busy ? null : (v) => _toggle(lock, v), activeTrackColor: MallyColors.brand600),
+                  ]),
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }

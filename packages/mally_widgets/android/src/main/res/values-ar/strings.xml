@@ -1,0 +1,7 @@
+<resources>
+    <string name="mally_widget_spend_label">مالي · فاضل كام</string>
+    <string name="mally_widget_spend_description">تقدر تصرف كام النهارده، وزرار تسجيل مصروف</string>
+    <string name="mally_widget_uncle_label">مالي · عم فلوس</string>
+    <string name="mally_widget_uncle_description">آخر تعليق لعم فلوس على مصروفك</string>
+    <string name="mally_widget_open">افتح مالي عشان يتحدّث</string>
+</resources>

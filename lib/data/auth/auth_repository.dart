@@ -1,3 +1,5 @@
+import 'package:mally_widgets/mally_widgets.dart';
+
 import '../../core/push/app_push.dart';
 import '../sms/bank_sms_service.dart';
 import '../../core/api/api_client.dart';
@@ -245,6 +247,8 @@ class ApiAuthRepository implements AuthRepository {
     // This phone stops getting this account's notices (while the session still works), and forgets its bank messages.
     await AppPush.stop(_api);
     await BankSms.instance.forget();
+    // Nothing of this account stays on the home screen.
+    await MallyWidgets.clear();
     try {
       await _api.post('/auth/logout');
     } on ApiException {

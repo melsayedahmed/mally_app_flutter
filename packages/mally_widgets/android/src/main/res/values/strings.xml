@@ -1,0 +1,7 @@
+<resources>
+    <string name="mally_widget_spend_label">Mally · left to spend</string>
+    <string name="mally_widget_spend_description">What you can spend today, with a quick expense button</string>
+    <string name="mally_widget_uncle_label">Mally · Uncle Money</string>
+    <string name="mally_widget_uncle_description">Uncle Money\'s last comment on your spending</string>
+    <string name="mally_widget_open">Open Mally to update</string>
+</resources>

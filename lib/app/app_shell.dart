@@ -2,6 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import '../core/i18n/strings.dart';
 import '../core/push/app_push.dart';
+import 'dart:async';
+
+import 'package:mally_widgets/mally_widgets.dart';
+
+import '../core/security/app_lock.dart';
+import '../core/settings/app_settings.dart';
+import '../core/widgets/home_widgets.dart';
 
 import 'package:mally_notify/mally_notify.dart';
 
@@ -57,6 +64,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _repos.changes.addListener(_refreshUnread);
       final api = _repos.api;
       if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice);
+      // Home-screen widgets: kept up to date while signed in; their taps open the expense form or the notifications.
+      if (api != null) {
+        _repos.changes.addListener(_scheduleWidgets);
+        AppLock.instance.enabled.addListener(_widgetsHidden);
+        _amountsHidden = SettingsScope.of(context).amountsHidden..addListener(_widgetsHidden);
+        _widgetsHidden();
+        _syncWidgets();
+        _widgetTaps = MallyWidgets.actions.listen(_onWidget);
+        MallyWidgets.launchAction().then((a) {
+          if (a != null) _onWidget(a);
+        });
+      }
       // Bank messages (direct-download Android build, when the user turned it on): a look each time the app opens,
       // with the bank formats the administrator taught.
       if (api != null) {
@@ -79,6 +98,50 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed && api != null) {
       AppPush.retryIfNeeded(api);
       _bankSmsLook();
+      _syncWidgets();
+    }
+  }
+
+  StreamSubscription<String>? _widgetTaps;
+  Timer? _widgetsTimer;
+  ValueNotifier<bool>? _amountsHidden;
+
+  /// Amounts hidden on the home screen while the app lock or «إخفاء المبالغ» is on.
+  void _widgetsHidden() => MallyWidgets.setHidden(AppLock.instance.enabled.value || (_amountsHidden?.value ?? false));
+
+  /// After a save: once things settle (a few saves in a row update once).
+  void _scheduleWidgets() {
+    _widgetsTimer?.cancel();
+    _widgetsTimer = Timer(const Duration(seconds: 2), _syncWidgets);
+  }
+
+  /// This month's «فاضل كام» and «عم فلوس»'s last comment — only when a widget is on the home screen.
+  Future<void> _syncWidgets() async {
+    final api = _repos.api;
+    if (api == null || await MallyWidgets.placed() == 0 || !mounted) return;
+    final now = DateTime.now();
+    final english = context.isEnglish;
+    try {
+      final d = await _repos.dashboard.fetchOverview(year: now.year, month: now.month);
+      if (mounted) await HomeWidgetsSync.spend(context, d);
+    } catch (_) {}
+    try {
+      await HomeWidgetsSync.uncleFromApi(api, english: english);
+    } catch (_) {}
+  }
+
+  /// A widget was tapped: the expense form (on a category), the notifications, or just the app.
+  Future<void> _onWidget(String action) async {
+    final context = _inner ?? this.context;
+    if (!context.mounted) return;
+    final uri = Uri.parse('w://$action');
+    if (uri.host == 'expense') {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      final message = await openTxForm(context, kind: FormKind.expense, categoryId: int.tryParse(uri.queryParameters['category'] ?? ''));
+      if (message != null && context.mounted) showDone(context, context.t(message));
+    } else if (uri.host == 'notifications') {
+      Navigator.of(context).popUntil((r) => r.isFirst);
+      _openNotifications();
     }
   }
 
@@ -137,6 +200,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _repos.changes.removeListener(_refreshUnread);
+    _repos.changes.removeListener(_scheduleWidgets);
+    AppLock.instance.enabled.removeListener(_widgetsHidden);
+    _amountsHidden?.removeListener(_widgetsHidden);
+    _widgetTaps?.cancel();
+    _widgetsTimer?.cancel();
     _period.dispose();
     _unread.dispose();
     super.dispose();

@@ -196,6 +196,10 @@ class ApiDashboardRepository implements DashboardRepository {
       ),
       budgetAlerts: [for (final l in alerts.list('overBudget')) alert(l), for (final l in alerts.list('nearLimit')) alert(l)],
       topCategory: categories.isEmpty ? null : categories.first['name'] as String,
+      topCategories: [
+        for (final c in categories.take(3))
+          if (c['id'] is int) (id: c['id'] as int, name: c['name'] as String),
+      ],
       walletCount: wallets.where((w) => w['isCard'] != true).length,
       topWalletName: top?.str('name'),
       days: [

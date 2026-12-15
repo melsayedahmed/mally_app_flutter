@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
 import '../../data/wealth/wealth_repository.dart';
 import '../../ui/widgets/choices.dart';
@@ -21,10 +22,12 @@ const _nisabLabels = {'met': 'بلغ النصاب', 'not_met': 'أقل من ال
 const _hawlLabels = {'completed': 'اكتمل الحول', 'not_completed': 'لم يكتمل الحول', 'unknown': 'بداية الحول غير محددة', 'not_applicable': 'لا ينطبق'};
 const _statusLabels = {'estimate': 'تقدير حسابي', 'conditions_met': 'الشروط مكتملة حسب الإعدادات المختارة', 'needs_review': 'يحتاج مراجعة', 'not_due': 'غير مستحق حسب الإعدادات المختارة'};
 
-/// «الزكاة» (web ZakatPage): the zakat base of investment gold and bank
-/// certificates against the nisab (85 g of 21K at the recorded price) and the
-/// hawl, the estimated amount at 2.5%, what you confirm, saved calculations and
-/// payments. An estimate from your records — never a fatwa.
+/// «الزكاة» (web ZakatPage): the zakat base of investment gold, bank
+/// certificates and whatever else you tick (each wallet, stocks and funds,
+/// silver, money lent, assets by category; debts to deduct) against the nisab
+/// (85 g of 21K at the recorded price) and the hawl, the estimated amount at
+/// 2.5%, what you confirm, saved calculations and payments. An estimate from
+/// your records — never a fatwa.
 class ZakatScreen extends StatefulWidget {
   const ZakatScreen({super.key});
 
@@ -83,10 +86,16 @@ class _ZakatScreenState extends State<ZakatScreen> {
           child: OptionalDateChoice(label: context.t('تاريخ بداية الحول'), value: o.hawlStartDate, onChanged: (d) => runAction(context, () => repos.wealth.setHawlStart(d), 'تم الحفظ')),
         ),
       ]),
+      PageHeading(context.t('اختار اللي يدخل في الزكاة')),
+      ZakatChoicesCard(preview: z, overview: o),
       PageHeading(context.t('الأموال الخاضعة للزكاة')),
-      part(context.t('الذهب والفضة للادخار'), z.gold),
+      part(context.t('الذهب للادخار'), z.gold),
       const SizedBox(height: 10),
       part(context.t('الشهادات وعوائدها'), z.certificates),
+      if (z.others != null && z.others!.part.included) ...[
+        const SizedBox(height: 10),
+        part(context.t('الأموال الأخرى المختارة'), z.others!.part),
+      ],
       PageHeading(context.t('ما تؤكده')),
       GlassSurface(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
@@ -187,4 +196,108 @@ class _ZakatPaymentFormScreenState extends State<ZakatPaymentFormScreen> with Fo
           FormSection(child: Notice(text: context.t('للمتابعة فقط: لا تُغير الدفعة أي محفظة ولا تُسجل مصروفاً — سجّل المصروف بنفسك إن أردت.'))),
         ],
       );
+}
+
+/// «اختار اللي يدخل في الزكاة»: a checkbox for the gold, the certificates, each
+/// wallet, the stocks and funds, the silver, the money lent, the assets by
+/// category, and each debt that can be deducted — each with today's value.
+/// Ticking saves the choice in the zakat settings (the calculation reloads);
+/// nothing else changes.
+class ZakatChoicesCard extends StatelessWidget {
+  const ZakatChoicesCard({super.key, required this.preview, required this.overview});
+
+  final ZakatPreview preview;
+  final ZakatOverview overview;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    final repos = Repos.of(context);
+    final extra = overview.extra;
+    final others = preview.others;
+    final items = others?.items ?? const <ZakatOtherItem>[];
+    final wallets = [for (final i in items) if (i.part == 'wallets') i];
+    final assets = [for (final i in items) if (!i.deduction && i.part != 'wallets') i];
+    final deductions = [for (final i in items) if (i.deduction) i];
+    int walletId(ZakatOtherItem i) => int.parse(i.key.split(':')[1]);
+
+    Future<void> save(Map<String, Object?> patch) => runAction(context, () => repos.wealth.setZakatChoices(patch), 'تم الحفظ');
+    Future<void> saveExtra(ZakatExtra next) => save({'extra': next.toJson()});
+    Future<void> setPart(String part, bool on) => saveExtra(extra.copyWith(parts: on ? [...extra.parts.where((x) => x != part), part] : [for (final x in extra.parts) if (x != part) x]));
+    Future<void> setWallet(int id, bool on) {
+      if (on && !extra.parts.contains('wallets')) {
+        // Ticking one wallet alone: that wallet only.
+        return saveExtra(extra.copyWith(parts: [...extra.parts, 'wallets'], excludedWallets: [for (final w in wallets) if (walletId(w) != id) walletId(w)]));
+      }
+      return saveExtra(extra.copyWith(excludedWallets: on ? [for (final w in extra.excludedWallets) if (w != id) w] : [...extra.excludedWallets, id]));
+    }
+
+    Future<void> toggle(ZakatOtherItem i, bool on) {
+      if (i.part != 'assets') return setPart(i.part, on);
+      final category = i.key.split(':')[1];
+      return saveExtra(extra.copyWith(assetCategories: on ? [...extra.assetCategories, category] : [for (final c in extra.assetCategories) if (c != category) c]));
+    }
+
+    Widget row(String label, Money? amount, bool value, ValueChanged<bool> onChanged, {String? hint, bool nested = false}) => InkWell(
+          onTap: () => onChanged(!value),
+          child: Padding(
+            padding: EdgeInsetsDirectional.only(start: nested ? 28 : 0, top: 2, bottom: 2),
+            child: Row(children: [
+              Checkbox(value: value, onChanged: (v) => onChanged(v ?? false), visualDensity: VisualDensity.compact),
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(label, style: TextStyle(fontSize: 14, color: p.textStrong)),
+                  if (hint != null) Text(hint, style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                ]),
+              ),
+              if (amount != null) SignedMoney(amount),
+            ]),
+          ),
+        );
+
+    Widget heading(String text) => Padding(padding: const EdgeInsets.only(top: 8, bottom: 2), child: Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.textMuted)));
+
+    return GlassSurface(
+      padding: const EdgeInsets.fromLTRB(8, 6, 14, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(context.t('علّم على اللي عايزه يتحسب، والحساب بيتحدّث على طول. الاختيار بيتحفظ في إعداداتك، ومفيش أي حاجة تانية بتتغير.'), style: TextStyle(fontSize: 12, color: p.textMuted)),
+        heading(context.t('أموالك')),
+        row(context.t('الذهب الاستثماري'), preview.goldValue, overview.includeGold, (v) => save({'includeGold': v})),
+        row(context.t('الشهادات البنكية'), preview.certificatesHeld, overview.includeCertificates, (v) => save({'includeCertificates': v})),
+        if (others == null || !others.available)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Notice(text: context.t('المحافظ والأسهم وباقي أموالك معروفة بقيمتها النهارده بس، فبتظهر هنا وتتحسب لما يكون تاريخ الحساب النهارده.')),
+          )
+        else ...[
+          if (wallets.isNotEmpty) ...[
+            row(
+              context.t('الكاش والحسابات والمحافظ'),
+              null,
+              extra.parts.contains('wallets') && wallets.any((w) => w.included),
+              (v) => saveExtra(extra.copyWith(parts: v ? [...extra.parts.where((x) => x != 'wallets'), 'wallets'] : [for (final x in extra.parts) if (x != 'wallets') x], excludedWallets: v ? const [] : extra.excludedWallets)),
+              hint: context.t('كل المحافظ، أو علّم على اللي عايزه بس'),
+            ),
+            for (final w in wallets) row(w.label, w.amount, w.included, (v) => setWallet(walletId(w), v), nested: true),
+          ],
+          for (final i in assets)
+            row(
+              i.part == 'assets' ? context.t('{0} (أصول)', [context.t(i.label)]) : context.t(i.label),
+              i.amount,
+              i.included,
+              (v) => toggle(i, v),
+              hint: i.part == 'assets' ? context.t('الأصول اللي بتستخدمها (بيتك، عربيتك) غالبًا مالهاش زكاة؛ علّم على اللي للتجارة أو الاستثمار.') : null,
+            ),
+          if (items.isEmpty) Text(context.t('مفيش محافظ أو أموال تانية برصيد النهارده.'), style: TextStyle(fontSize: 12, color: p.textMuted)),
+          heading(context.t('ديون تتخصم من الأموال المختارة')),
+          if (deductions.isEmpty)
+            Text(context.t('مفيش ديون عليك مسجلة.'), style: TextStyle(fontSize: 12, color: p.textMuted))
+          else
+            for (final i in deductions) row(context.t(i.label), i.amount, i.included, (v) => toggle(i, v)),
+          const SizedBox(height: 4),
+          Text(context.t('خصم الديون رأي فقهي؛ اختاره لو ده اللي بتتبعه. بيتخصم من الأموال المختارة هنا بس، مش من الذهب والشهادات.'), style: TextStyle(fontSize: 11.5, color: p.textFaint)),
+        ],
+      ]),
+    );
+  }
 }

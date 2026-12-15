@@ -603,8 +603,31 @@ class ZakatPart {
   final List<Json> lines;
 }
 
+/// One thing else the account holds (or owes, `deduction`), valued today, and whether it is chosen.
+typedef ZakatOtherItem = ({String key, String part, String label, Money amount, bool deduction, bool included});
+
+/// Everything else chosen into the calculation (server engine v2); `available` false for another date than today.
+class ZakatOthers {
+  const ZakatOthers({required this.part, required this.available, required this.items, required this.assets, required this.deductions});
+  factory ZakatOthers.fromJson(Json j) => ZakatOthers(
+        part: ZakatPart.fromJson(j),
+        available: j['available'] as bool? ?? false,
+        items: [
+          for (final i in j.list('items'))
+            (key: i.str('key') ?? '', part: i.str('part') ?? '', label: i.str('label') ?? '', amount: i.money('amount'), deduction: i.str('kind') == 'deduction', included: i['included'] as bool? ?? false),
+        ],
+        assets: j.obj('totals').money('assets'),
+        deductions: j.obj('totals').money('deductions'),
+      );
+  final ZakatPart part;
+  final bool available;
+  final List<ZakatOtherItem> items;
+  final Money assets;
+  final Money deductions;
+}
+
 class ZakatPreview {
-  const ZakatPreview({required this.date, required this.hijriDate, required this.gold, required this.certificates, required this.nisabValue, required this.nisabGrams, required this.nisabKarat, required this.nisabPrice, required this.nisabPriceDate, required this.nisabMode, required this.hawlStart, required this.hawlCompletesOn, required this.hawlState, required this.combinedBase, required this.calculatedAmount, required this.estimatedZakat, required this.warnings});
+  const ZakatPreview({required this.date, required this.hijriDate, required this.gold, required this.certificates, this.others, required this.goldValue, required this.certificatesHeld, required this.nisabValue, required this.nisabGrams, required this.nisabKarat, required this.nisabPrice, required this.nisabPriceDate, required this.nisabMode, required this.hawlStart, required this.hawlCompletesOn, required this.hawlState, required this.combinedBase, required this.calculatedAmount, required this.estimatedZakat, required this.warnings});
   factory ZakatPreview.fromJson(Json j) {
     final n = j.obj('nisab');
     final price = n['price'] as Json?;
@@ -614,6 +637,9 @@ class ZakatPreview {
       hijriDate: j.str('hijriDate') ?? '',
       gold: ZakatPart.fromJson(j.obj('gold')),
       certificates: ZakatPart.fromJson(j.obj('certificates')),
+      others: j['others'] is Map ? ZakatOthers.fromJson(j.obj('others')) : null,
+      goldValue: j.obj('gold').obj('totals').money('valuedTotal'),
+      certificatesHeld: j.obj('certificates').obj('totals').money('principalHeld'),
       nisabValue: n.moneyOrNull('value'),
       nisabGrams: n.str('grams') ?? '',
       nisabKarat: n['karat'] as int? ?? 21,
@@ -633,6 +659,10 @@ class ZakatPreview {
   final String hijriDate;
   final ZakatPart gold;
   final ZakatPart certificates;
+  /// Null from a server before everything else could be chosen.
+  final ZakatOthers? others;
+  final Money goldValue;
+  final Money certificatesHeld;
   final Money? nisabValue;
   final String nisabGrams;
   final int nisabKarat;
@@ -649,13 +679,14 @@ class ZakatPreview {
 }
 
 class ZakatOverview {
-  const ZakatOverview({required this.hawlStartDate, required this.includeGold, required this.includeCertificates, required this.calculations, required this.payments, required this.paid});
+  const ZakatOverview({required this.hawlStartDate, required this.includeGold, required this.includeCertificates, required this.extra, required this.calculations, required this.payments, required this.paid});
   factory ZakatOverview.fromJson(Json j) {
     final s = j.obj('settings');
     return ZakatOverview(
       hawlStartDate: s.dayOrNull('hawlStartDate'),
       includeGold: s['includeGold'] as bool? ?? true,
       includeCertificates: s['includeCertificates'] as bool? ?? true,
+      extra: ZakatExtra.fromJson(s['extra'] is Map ? s.obj('extra') : const {}),
       calculations: [for (final c in j.list('calculations')) (id: c['id'] as int, date: c.day('date'), label: c.str('label'), status: c.str('status') ?? '', base: c.money('base'), estimatedZakat: c.money('estimatedZakat'), paid: c.money('paid'), remaining: c.money('remaining'))],
       payments: [for (final p in j.list('payments')) (id: p['id'] as int, date: p.day('date'), amount: p.money('amount'), notes: p.str('notes'))],
       paid: j.obj('totals').money('paid'),
@@ -664,9 +695,26 @@ class ZakatOverview {
   final DateTime? hawlStartDate;
   final bool includeGold;
   final bool includeCertificates;
+  final ZakatExtra extra;
   final List<({int id, DateTime date, String? label, String status, Money base, Money estimatedZakat, Money paid, Money remaining})> calculations;
   final List<({int id, DateTime date, Money amount, String? notes})> payments;
   final Money paid;
+}
+
+/// What else is chosen into the zakat (the settings' `extra`): parts, wallets left out, asset categories.
+class ZakatExtra {
+  const ZakatExtra({this.parts = const [], this.excludedWallets = const [], this.assetCategories = const []});
+  factory ZakatExtra.fromJson(Json j) => ZakatExtra(
+        parts: [for (final p in (j['parts'] as List? ?? const [])) '$p'],
+        excludedWallets: [for (final w in (j['excludedWallets'] as List? ?? const [])) (w as num).toInt()],
+        assetCategories: [for (final c in (j['assetCategories'] as List? ?? const [])) '$c'],
+      );
+  final List<String> parts;
+  final List<int> excludedWallets;
+  final List<String> assetCategories;
+  Json toJson() => {'parts': parts, 'excludedWallets': excludedWallets, 'assetCategories': assetCategories};
+  ZakatExtra copyWith({List<String>? parts, List<int>? excludedWallets, List<String>? assetCategories}) =>
+      ZakatExtra(parts: parts ?? this.parts, excludedWallets: excludedWallets ?? this.excludedWallets, assetCategories: assetCategories ?? this.assetCategories);
 }
 
 const zakatConfirmationKeys = ['nisabMaintained', 'debtsAndNeedsConsidered', 'goldForSaving', 'certificateTermsReviewed', 'returnsStillOwned'];
@@ -726,6 +774,8 @@ abstract class WealthRepository {
   Future<void> deleteZakat(int id);
   Future<void> addZakatPayment(Json body);
   Future<void> deleteZakatPayment(int id);
+  /// Save what counts for zakat (includeGold, includeCertificates, extra): a settings patch.
+  Future<void> setZakatChoices(Json patch);
   Future<void> setHawlStart(DateTime? date);
 }
 
@@ -817,6 +867,9 @@ class ApiWealthRepository implements WealthRepository {
   @override
   Future<void> deleteZakatPayment(int id) => guardWrite(() => _api.delete('/zakat/payments/$id'));
   @override
+  Future<void> setZakatChoices(Json patch) => guardWrite(() => _api.put('/zakat/settings', patch));
+
+  @override
   Future<void> setHawlStart(DateTime? date) => guardWrite(() => _api.put('/zakat/settings', {'hawlStartDate': date == null ? null : isoDay(date)}));
 }
 
@@ -901,6 +954,9 @@ class UnavailableWealthRepository implements WealthRepository {
   Future<void> addZakatPayment(Json body) async => throw serverOnly;
   @override
   Future<void> deleteZakatPayment(int id) async => throw serverOnly;
+
+  @override
+  Future<void> setZakatChoices(Json patch) async => throw serverOnly;
   @override
   Future<void> setHawlStart(DateTime? date) async => throw serverOnly;
 }

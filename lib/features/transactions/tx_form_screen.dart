@@ -33,8 +33,8 @@ enum FormKind {
 }
 
 /// Opens the form; resolves to a confirmation message (Arabic key) once the server saved, or null.
-Future<String?> openTxForm(BuildContext context, {FormKind kind = FormKind.expense, TxRecord? record, Transfer? transfer, int? walletId}) =>
-    Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => TxFormScreen(kind: kind, record: record, transfer: transfer, walletId: walletId)));
+Future<String?> openTxForm(BuildContext context, {FormKind kind = FormKind.expense, TxRecord? record, Transfer? transfer, int? walletId, int? categoryId}) =>
+    Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => TxFormScreen(kind: kind, record: record, transfer: transfer, walletId: walletId, categoryId: categoryId)));
 
 /// Recording or changing income, an expense or a transfer (web
 /// TransactionFormModal / TransferFormModal), amount first. Nothing changes on
@@ -42,7 +42,7 @@ Future<String?> openTxForm(BuildContext context, {FormKind kind = FormKind.expen
 /// whole time the form is open, so a retry after a dropped connection can never
 /// record it twice. Fees are the server's: the form only says whether to apply them.
 class TxFormScreen extends StatefulWidget {
-  const TxFormScreen({super.key, this.kind = FormKind.expense, this.record, this.transfer, this.walletId, this.prefill});
+  const TxFormScreen({super.key, this.kind = FormKind.expense, this.record, this.transfer, this.walletId, this.prefill, this.categoryId});
 
   final FormKind kind;
   final TxRecord? record;
@@ -53,6 +53,9 @@ class TxFormScreen extends StatefulWidget {
 
   /// A new record started from what something else read (a bank message): every field stays editable.
   final TxPrefill? prefill;
+
+  /// A new expense started on this category (a home-screen widget's button); still editable.
+  final int? categoryId;
 
   @override
   State<TxFormScreen> createState() => _TxFormScreenState();
@@ -134,6 +137,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _toInstrumentId = t.toInstrumentId;
     } else {
       _walletId = widget.walletId;
+      _refId = widget.categoryId;
       _applyFee = false;
       final f = widget.prefill;
       if (f != null) {

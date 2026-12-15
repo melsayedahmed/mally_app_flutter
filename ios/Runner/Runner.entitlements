@@ -4,5 +4,10 @@
 <dict>
 	<key>aps-environment</key>
 	<string>production</string>
+	<!-- Shared with the home-screen widgets (ios/MallyWidgets): what they show. -->
+	<key>com.apple.security.application-groups</key>
+	<array>
+		<string>group.app.mali.mally</string>
+	</array>
 </dict>
 </plist>

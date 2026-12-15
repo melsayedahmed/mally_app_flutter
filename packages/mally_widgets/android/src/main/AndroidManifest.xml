@@ -1,0 +1,18 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- «فاضل كام»: what you can spend today, with «سجّل مصروف» and the month's top categories. -->
+        <receiver android:name="app.mali.widgets.SpendWidget" android:exported="false" android:label="@string/mally_widget_spend_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mally_widget_spend_info" />
+        </receiver>
+        <!-- «عم فلوس»: his last comment on your spending. -->
+        <receiver android:name="app.mali.widgets.UncleWidget" android:exported="false" android:label="@string/mally_widget_uncle_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mally_widget_uncle_info" />
+        </receiver>
+    </application>
+</manifest>

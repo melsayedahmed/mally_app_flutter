@@ -253,6 +253,8 @@ class FakeWealth implements WealthRepository {
   Future<void> deleteZakatPayment(int id) => script.run('deleteZakatPayment', () => _w('deleteZakatPayment', id));
   @override
   Future<void> setHawlStart(DateTime? date) => script.run('setHawlStart', () => _w('setHawlStart', date));
+  @override
+  Future<void> setZakatChoices(Json patch) => script.run('setZakatChoices', () => _w('setZakatChoices', patch));
 }
 
 /// The demo app with P3 faked as before and P4 / P5 answered by the fakes above.
