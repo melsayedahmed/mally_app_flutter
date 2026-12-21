@@ -110,7 +110,7 @@ class _Details extends StatelessWidget {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     if (r.refColor != null) ...[ColorDot(color: Color(r.refColor!), size: 10), const SizedBox(width: 8)],
-                    Flexible(child: Text(r.refName, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong))),
+                    Flexible(child: Text(r.refLabel, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong))),
                   ],
                 ),
                 const SizedBox(height: 6),

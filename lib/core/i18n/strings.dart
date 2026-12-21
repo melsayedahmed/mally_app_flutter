@@ -9,6 +9,58 @@ import 'package:material_ui/material_ui.dart';
 const Map<String, String> _en = {
   // Brand
   'مالي': 'Mally',
+  // «ملخص السنة» and the home banner (not in en.ts)
+  '{0} جرام': '{0} g',
+  'أضف معاملة': 'Add a transaction',
+  'أغلبها على {0}': 'Mostly on {0}',
+  'أغلى شهر — صرفت فيه': 'Priciest month — you spent',
+  'أكبر مصروف في السنة': 'Biggest expense of the year',
+  'أكتر 3 حاجات صرفت عليها': 'Your top 3 spending categories',
+  'أكتر حاجة صرفت عليها': 'Top spending category',
+  'أهدى شهر — صرفت فيه بس': 'Calmest month — you only spent',
+  'إنجاز فتحته': 'achievements unlocked',
+  'اتقدمت قد إيه؟': 'How far did you get?',
+  'استثماراتك السنة دي': 'Your investing this year',
+  'اضغط علشان تكمل': 'Tap to continue',
+  'السنة دي سجّلت': 'This year you recorded',
+  'المستوى': 'Level',
+  'المشاركة من غير أي مبالغ': 'Shared without any amounts',
+  'اليوم اللي الفلوس طارت فيه': 'The day the money flew',
+  'تعذر تحميل ملخص السنة': 'Couldn\'t load your year in review',
+  'خلصت': 'Done',
+  'دخل وطلع': 'In and out',
+  'دهب اشتريته': 'gold bought',
+  'رحلتك في مالي': 'Your journey in Mally',
+  'زادت': 'Up',
+  'سنة كاملة من فلوسك… يلا نشوفها سوا': 'A whole year of your money… let\'s look at it together',
+  'سنتك شهر بشهر': 'Your year, month by month',
+  'شارك': 'Share',
+  'شخصيتك المالية في {0}': 'Your money personality in {0}',
+  'صافي ثروتك': 'Your net worth',
+  'صرفت السنة دي': 'You spent this year',
+  'صرفت زيادة عن دخلك': 'You spent more than you earned',
+  'صرفت في يوم واحد': 'You spent in a single day',
+  'عائد شهادات': 'certificate returns',
+  'على {0} لوحده صرفت': 'On {0} alone you spent',
+  'عم فلوس بيقولك': 'Uncle Money says',
+  'عملية شرا أسهم': 'stock purchases',
+  'فاضل {0} معاملة ونجهزهولك.': '{0} more transactions and it\'s ready.',
+  'فضة اشتريتها': 'silver bought',
+  'فلوسك اشتغلت كمان': 'Your money worked too',
+  'فلوسك راحت فين؟': 'Where did your money go?',
+  'في {0}': 'On {0}',
+  'قلّت': 'Down',
+  'مرة قبضت دورك في جمعية': 'association payouts received',
+  'معاملة': 'transactions',
+  'معاملة سجّلتها': 'Transactions recorded',
+  'ملخص {0} في مالي 🎉': 'My {0} in Mally 🎉',
+  'ملخص {0} لسه بيتجهز': 'Your {0} review is still on its way',
+  'نسبة التوفير': 'Savings rate',
+  'نقطة خبرة': 'XP earned',
+  'وفّرت': 'You saved',
+  'يعني {0} من دخلك': 'That\'s {0} of your income',
+  'يوم كنت فيه ماسك فلوسك': 'days you were on top of your money',
+  'يوم ورا بعض — أطول سلسلة ليك': 'days in a row — your longest streak',
   // P3 — planning & reports (budgets, income planning, payday, calendar & tasks, reports, export)
   // P4/P5 — wealth, investments & financial intelligence (en.ts, then the app's own)
   'منطقة الخطر': 'Danger zone', // not in en.ts
@@ -2408,6 +2460,7 @@ const Map<String, String> _en = {
   'القبض القادم': 'Next payday',
   ' · المتبقي بعد الخصومات': ' · remaining after deductions',
   'مستحق': 'Due',
+  'مستحق اليوم': 'Due today',
   'مدفوع': 'Paid',
   'القسط': 'Installment',
   'عائد شهادة {0}': 'Certificate {0} return',
@@ -3280,6 +3333,7 @@ const Map<String, String> _en = {
   'تُحسب رسوم «{0}» على هذه الدفعة وتُسجّل كمصروف منفصل.': 'The fee of “{0}” is charged on this payment and recorded as a separate expense.',
   'الحساب اللي آخره {0} تبع أنهي محفظة؟': 'Which wallet is the account ending in {0}?',
   'الكارت اللي آخره {0} تبع أنهي محفظة؟': 'Which wallet is the card ending in {0}?',
+  'آخر 4 أرقام المحفوظة للبطاقة ({0}) هتتغير لـ {1}.': 'The card\'s saved last 4 digits ({0}) will change to {1}.', // not in en.ts
   'هنسألك مرة واحدة بس: بعد كده أي رسالة عنه هتتسجل على المحفظة دي لوحدها.': 'We only ask once: after that, every message about it goes to this wallet on its own.',
   'مش حسابي': 'Not mine',
   // P1·S7 — payment instruments (the rest come from en.ts through assets/en.json)
@@ -3345,6 +3399,142 @@ const Map<String, String> _en = {
   '350 ج.م الساعة 2 بالليل؟ ده مش احتياج، ده سهر. لو كنت استنيت للصبح كنت هتدفعهم؟': 'EGP 350 at 2 a.m.? That\'s not a need, that\'s staying up. Would you have paid it if you\'d waited till morning?',
   'الساعة 2 بالليل والناس نايمة إلا محفظتك. 350 ج.م على حاجة مش لازمة، وآخر الشهر هتشتكي إن المرتب مش مكفّي. اقفل الموبايل ونام.': 'It\'s 2 a.m. and everyone\'s asleep except your wallet. EGP 350 on something you don\'t need, and at the end of the month you\'ll complain your salary isn\'t enough. Put the phone down and sleep.',
   'يطلب البصمة أو قفل الشاشة لما مالي يتفتح': 'Asks for your fingerprint or screen lock when Mally opens',
+  // Card installments, statements and editing records (web parity, 2026-12-21)
+  '13 – 24 شهراً': '13 – 24 months',
+  '7 – 12 شهراً': '7 – 12 months',
+  'أصل متبقٍ': 'Remaining principal',
+  'أقساط محددة': 'Selected installments',
+  'أكثر من 24 شهراً': 'More than 24 months',
+  'إعادة جدولة الأقساط القادمة': 'Reschedule the upcoming installments',
+  'الأقساط التي تحمله': 'Installments carrying it',
+  'الأقساط غير المدفوعة': 'Unpaid installments',
+  'التراجع عن تسجيل المقدم': 'Undo down payment',
+  'الرقم': 'Number',
+  'السداد': 'Payment',
+  'الفترة': 'Period',
+  'الموعد الجديد': 'New date',
+  'بدون محفظة — لا تتأثر أي محفظة': 'No wallet — no wallet is affected',
+  'تأكيد إعادة الجدولة': 'Confirm the rescheduling',
+  'تأكيد التراجع': 'Confirm the reversal',
+  'تأكيد السداد': 'Confirm the payment',
+  'تأكيد السداد {0}': 'Confirm the {0} payment',
+  'تاريخ السداد': 'Payment date',
+  'تصحيح السداد': 'Correct the payment',
+  'تعديل الشهادة': 'Edit the certificate',
+  'تعديل بيانات الخطة': 'Edit the plan\'s details',
+  'تعديل دفعة القسط {0}': 'Edit the payment of installment {0}',
+  'تعديل دفعة زكاة': 'Edit a zakat payment',
+  'تعليم كغير مدفوع': 'Mark as unpaid',
+  'تم التراجع عن تسجيل المقدم': 'The down payment was undone',
+  'تم تصحيح السداد': 'The payment was corrected',
+  'تم تعديل الدفعة': 'The payment was edited',
+  'تم تغيير رقم القسط': 'The installment number was changed',
+  'تم حفظ القسط': 'The installment was saved',
+  'تم ربط السداد بهذا القسط': 'The payment was linked to this installment',
+  'تمت إعادة الجدولة': 'Rescheduled',
+  'تُعاد جدولة الأقساط التي لم تُفوتر بعد فقط. الأقساط المفوترة أو المدفوعة وكشوف الحساب المغلقة تبقى كما هي، والأقساط القديمة تُحفظ في السجل.': 'Only installments not yet billed are rescheduled. Billed or paid installments and closed statements stay as they are, and the old installments are kept in the history.',
+  'حتى 6 شهور': 'Up to 6 months',
+  'حدد نسبة الفائدة': 'Set the interest rate',
+  'حفظ التصحيح': 'Save the correction',
+  'حفظ الرقم': 'Save the number',
+  'حفظ الموعد': 'Save date',
+  'ربط سداد موجود': 'Link an existing payment',
+  'رصيد الكشف': 'Statement balance',
+  'رقم القسط': 'Installment number',
+  'سبب التصحيح': 'Correction reason',
+  'سبب التعديل (للسجل)': 'Reason for the edit (for the history)',
+  'سداد أقساط': 'Installment payments',
+  'سداد للبطاقة من محفظتك (ليس مصروفاً جديداً). مثل أي سداد للبطاقة، يُخصم من الأقدم استحقاقاً عليها أولاً.': 'A card payment from your wallet (not a new expense). Like any card payment, it\'s deducted from the earliest due on it first.',
+  'سُددت مبكراً': 'Paid early',
+  'فوائد حالية': 'Current interest',
+  'كشف {0}': 'Statement {0}',
+  'كشف الحساب': 'Statement',
+  'كل الأقساط مدفوعة.': 'All installments are paid.',
+  'كل البطاقات': 'All cards',
+  'كل الحالات': 'All statuses',
+  'كل المدد': 'All terms',
+  'لا تتحرك أي أموال: يُحسب السداد لهذا القسط أولاً بدلاً من الأقدم استحقاقاً.': 'No money moves: the payment counts toward this installment first instead of the earliest due.',
+  'لا توجد خطط تطابق الفلاتر.': 'No plans match the filters.',
+  'لا يتغير موعد قسط عليه سداد — تراجع عن السداد أولاً.': 'An installment with a payment keeps its date — undo the payment first.',
+  'لا يمكن التراجع الآن — لم يتغير شيء': 'Can\'t undo it now — nothing was changed',
+  'ما الذي تسدده': 'What you\'re paying',
+  'مبلغ (سداد جزئي)': 'Amount (partial payment)',
+  'مصاريف متبقية': 'Remaining charges',
+  'مفتوح': 'Open',
+  'مفتوحة (عليها متبقٍ)': 'Open (with a remaining amount)',
+  'من 1 إلى {0}. إن كان الرقم لقسط آخر يُبدَّل الرقمان. الاستحقاق والمبلغ والمدفوعات لا تتغير؛ ترتيب السداد العام يتبع تاريخ الاستحقاق.': 'From 1 to {0}. If the number belongs to another installment, the two numbers are swapped. The due date, amount and payments don\'t change; the order of general payments follows the due date.',
+  'من {0}': 'From {0}',
+  'موعد أول قسط جديد': 'New first installment date',
+  'موعد الاستحقاق': 'Due date',
+  'هذا القسط مسدد ضمن سداد عام للبطاقة (يُوزَّع على الأقدم استحقاقاً). لتعليمه كغير مدفوع أو تصحيح سداده، اربط ذلك السداد بهذا القسط أولاً من الأسفل.': 'This installment was paid within a general card payment (allocated to the earliest due). To mark it unpaid or correct its payment, link that payment to this installment first from below.',
+  'هذا القسط مُفوتر أو حل موعد فوترته — يبقى موعده كما هو.': 'This installment is billed or its billing date has come — its date stays as it is.',
+  'يتغير موعد هذا القسط وحده؛ المبلغ والأقساط الأخرى والمدفوعات لا تتغير. في بطاقة الكشف يُضبط الموعد على تاريخ استحقاق الكشف الذي يُفوتر فيه.': 'Only this installment\'s date changes; its amount, the other installments and the payments stay the same. On a statement card the date is set to the due date of the statement it\'s billed on.',
+  'يعود إلى {0}': 'Returns to {0}',
+  'يعود مبلغ المقدم إلى المبلغ الممول وتحمله الأقساط التي لم تُفوتر بعد بنفس شروط الخطة. مبلغ الشراء والأقساط المفوترة والمدفوعة لا تتغير.': 'The down payment returns to the financed amount and is carried by the installments not billed yet, on the plan\'s terms. The purchase amount and the billed and paid installments don\'t change.',
+  'يُتراجع عن سداد المقدم {0} بتاريخ {1}': 'The down payment\'s payment of {0} on {1} is reversed',
+  'أقساط على هذا الكشف': 'Installments on this statement', // not in en.ts
+  'إلغاء خطة': 'Plan cancelled', // not in en.ts
+  'اختر قسطاً واحداً على الأقل': 'Choose at least one installment', // not in en.ts
+  'اضغط سداداً لتصحيحه.': 'Tap a payment to correct it.', // not in en.ts
+  'اضغط قسطاً لسداده أو تصحيح سداده أو تغيير موعده ورقمه.': 'Tap an installment to pay it, correct its payment, or change its due date and number.', // not in en.ts
+  'القسط بعد': 'Installment after', // not in en.ts
+  'القسط قبل': 'Installment before', // not in en.ts
+  'الكشوف': 'Statements', // not in en.ts
+  'المشتريات والرسوم': 'Purchases and fees', // not in en.ts
+  'تراجع عن مقدم': 'Down payment undone', // not in en.ts
+  'تغيير محفظة استلام العائد ينقل العوائد غير المستلمة فقط؛ العوائد المستلمة لا تتغير.': 'Changing the wallet for returns moves only the returns not received yet; received returns never change.', // not in en.ts
+  'تم نقل موعد القسط': 'Installment due date moved', // not in en.ts
+  'حذف شراء': 'Purchase deleted', // not in en.ts
+  'خصومات بعد الإغلاق': 'Credits after closing', // not in en.ts
+  'دُفع من خارج التطبيق: لا يُخصم من أي محفظة': 'Paid outside the app: no wallet is charged', // not in en.ts
+  'عدد الأقساط الجديدة': 'New number of installments', // not in en.ts
+  'فلترة': 'Filter', // not in en.ts
+  'فلترة (مفعّلة)': 'Filter (on)', // not in en.ts
+  'لا توجد أقساط لم تُفوتر لإعادة جدولتها.': 'There are no unbilled installments to reschedule.', // not in en.ts
+  'لا توجد كشوف حساب بعد': 'No statements yet', // not in en.ts
+  'لا توجد مشتريات على هذا الكشف': 'No purchases on this statement', // not in en.ts
+  'مربوط بقسط آخر': 'linked to another installment', // not in en.ts
+  'مسدد': 'Paid', // not in en.ts
+  'مسدد جزئياً': 'Partly paid', // not in en.ts
+  'يستحق': 'Due', // not in en.ts
+  'يُستبدل السداد القديم بالجديد ويبقى القديم في السجل بالسبب.': 'The old payment is replaced by the new one and kept in the history with the reason.', // not in en.ts
+  // «السلسلة» (streak page, 2026-12-21)
+  'أطول سلسلة': 'Longest streak',
+  'أهدافك': 'Your goals',
+  'أيام {0}': 'Days in {0}',
+  'أيام متتالية': 'days in a row',
+  'أيام نشطة': 'Active days',
+  'أيام هذا الشهر': 'Days this month',
+  'السلسلة': 'Streak',
+  'بدأت أنظّم فلوسي في مالي 🔥': 'I started organizing my money in Mally 🔥',
+  'سجّل أي عملية مالية النهارده عشان تبدأ سلسلة جديدة.': 'Record any money activity today to start a new streak.',
+  'سجّل أي عملية مالية النهارده عشان توصل {0}.': 'Record any money activity today to reach {0}.',
+  'سجّلت النهارده — السلسلة مكمّلة. ارجع بكرة عشان توصل {0}.': 'You recorded today — the streak goes on. Come back tomorrow to reach {0}.',
+  'سلسلتي في مالي: {0} {1} بسجّل فيها فلوسي 🔥': 'My Mally streak: {0} {1} of tracking my money 🔥',
+  'مشاركة السلسلة': 'Share the streak',
+  'هدف {0} يوم': '{0}-day goal',
+  'هدف {0} يوم — تحقق': '{0}-day goal — reached',
+  'يوماً متتالياً': 'days in a row',
+  // Subcategories (2026-12-21)
+  '{0} من المصروفات عليه هتفضل في التصنيف الرئيسي من غير تصنيف فرعي.': '{0} expenses in it will stay in the main category, without a subcategory.',
+  'اختيارية. يمكن أن تبقى المعاملة تحت التصنيف الرئيسي.': 'Optional. A transaction can stay under the main category.',
+  'اسم التصنيف الفرعي': 'Subcategory name',
+  'اكتب اسم التصنيف الفرعي': 'Write the subcategory’s name',
+  'التصنيف الفرعي': 'Subcategory',
+  'التصنيف الفرعي (اختياري)': 'Subcategory (optional)',
+  'التصنيفات الفرعية': 'Subcategories',
+  'بدون تصنيف فرعي': 'No subcategory',
+  'بعد إضافة التصنيف تقدر تضيف له تصنيفات فرعية من «تعديل».': 'After adding the category, you can add subcategories to it from “Edit”.',
+  'تصنيف فرعي جديد': 'New subcategory',
+  'تعديل التصنيف الفرعي': 'Edit subcategory', // not in en.ts
+  'تم حذف «{0}»': '“{0}” deleted',
+  'تم حفظ التصنيف الفرعي': 'Subcategory saved',
+  'تمت إضافة «{0}»': '“{0}” added',
+  'حذف {0}': 'Delete {0}',
+  'حذف «{0}»': 'Delete “{0}”',
+  'كل التصنيفات الفرعية': 'All subcategories',
+  'مفيش مصروفات عليه.': 'No expenses are in it.',
+  'ميزانية شهرية (اختياري)': 'Monthly budget (optional)',
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

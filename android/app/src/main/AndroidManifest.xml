@@ -20,6 +20,10 @@
               android:name="io.flutter.embedding.android.NormalTheme"
               android:resource="@style/NormalTheme"
               />
+            <!-- A home-screen widget opens the app with a mally:// link that the widgets plugin handles.
+                 Flutter's own deep linking (on by default) would also push that link as a screen name,
+                 which the app doesn't know, so it showed the sign-in screen on every widget tap. -->
+            <meta-data android:name="flutter_deeplinking_enabled" android:value="false" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>

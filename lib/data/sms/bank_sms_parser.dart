@@ -11,13 +11,13 @@ const List<String> kBankSmsSenders = [
   'EmiratesNBD', 'AAIB', 'SAIB', 'BDC', 'Mashreq', 'CAE', 'AttijariWafa', 'AUB', 'Housing', 'NBK', 'Kuwait', 'Suez',
   'UBE', 'HDB', 'HDBank', 'Midbank', 'EGBank', 'AIB', 'ABK', 'Baraka', 'FaisalBank', 'InstaPay', 'IPN', 'VFCash', 'Vodafone',
   'EtisalatCash', 'eand', 'OrangeCash', 'WEPay', 'Fawry', 'ValU', 'Meeza',
-  // Wallets under other names: «Vodafone Cash», «e& money» (once Etisalat Cash), «Orange Money», WE, and the apps' own.
-  'VodafoneCash', 'Etisalat', 'emoney', 'eandmoney', 'Orange', 'OrangeMoney', 'WE', 'Telda', 'Halan', 'Khazna', 'MyFawry',
+  // Wallets under other names: «Vodafone Cash», «e& money» and «e& Cash» (once Etisalat Cash), «Orange Money», WE, and the apps' own.
+  'VodafoneCash', 'Etisalat', 'emoney', 'eandmoney', 'eCash', 'eandCash', 'Orange', 'OrangeMoney', 'WE', 'Telda', 'Halan', 'Khazna', 'MyFawry',
   'Momkn', 'BMWallet', 'AhlyWallet', 'Paymob',
 ];
 
 /// The reading's version: a newer one looks again at the last [BankSms.firstLook] once (what an older one skipped).
-const int kBankSmsReaderVersion = 3;
+const int kBankSmsReaderVersion = 4;
 
 enum SmsDirection { debit, credit }
 

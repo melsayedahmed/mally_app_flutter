@@ -4,4 +4,7 @@
     <string name="mally_widget_uncle_label">Mally · Uncle Money</string>
     <string name="mally_widget_uncle_description">Uncle Money\'s last comment on your spending</string>
     <string name="mally_widget_open">Open Mally to update</string>
+    <string name="mally_widget_expense_label">Mally · expense</string>
+    <string name="mally_widget_expense_description">One tap to record an expense</string>
+    <string name="mally_widget_expense_text">Expense</string>
 </resources>

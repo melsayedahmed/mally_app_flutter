@@ -12,6 +12,7 @@ import '../../../ui/widgets/glass.dart';
 import '../../../ui/widgets/list_row.dart';
 import '../../../ui/widgets/money_text.dart';
 import '../../../ui/widgets/surfaces.dart';
+import '../../smart/streak_screen.dart';
 
 /// A section title with optional links on the end side (web MobileSection header).
 class SectionHeader extends StatelessWidget {
@@ -102,7 +103,7 @@ class JourneyRow extends StatelessWidget {
                 ],
               ),
             ),
-            if (MediaQuery.sizeOf(context).width >= 360) ...[const SizedBox(width: 10), _StreakPill(days: journey.streakDays)],
+            if (MediaQuery.sizeOf(context).width >= 360) ...[const SizedBox(width: 10), InkWell(borderRadius: BorderRadius.circular(99), onTap: () => openStreak(context), child: _StreakPill(days: journey.streakDays))],
             const SizedBox(width: 2),
             DirectionalIcon(LucideIcons.chevronRight, size: 18, color: p.textFaint),
           ],

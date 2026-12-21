@@ -21,14 +21,21 @@ import '../../ui/widgets/money_text.dart';
 Future<String?> showRepaymentForm(BuildContext context, Settlement settlement, {LoanInstallment? installment}) =>
     Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _RepaymentForm(settlement: settlement, installment: installment)));
 
+/// Corrects a payment already recorded (web «تعديل الدفعة»): its date, amount, wallet and notes.
+Future<String?> showEditRepaymentForm(BuildContext context, Settlement settlement, Repayment repayment) =>
+    Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _RepaymentForm(settlement: settlement, editing: repayment)));
+
 /// Pays an installment loan off early (`POST /api/debts/:id/settle`): the server works out what is owed.
 Future<String?> showSettleLoanForm(BuildContext context, Settlement settlement) =>
     Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _RepaymentForm(settlement: settlement, settle: true)));
 
 class _RepaymentForm extends StatefulWidget {
-  const _RepaymentForm({required this.settlement, this.installment, this.settle = false});
+  const _RepaymentForm({required this.settlement, this.installment, this.settle = false, this.editing});
 
   final Settlement settlement;
+
+  /// A payment being corrected (null: a new one).
+  final Repayment? editing;
   final LoanInstallment? installment;
   final bool settle;
 
@@ -39,11 +46,11 @@ class _RepaymentForm extends StatefulWidget {
 class _RepaymentFormState extends State<_RepaymentForm> {
   late final Settlement _s = widget.settlement;
   final _requestId = ApiClient.requestId();
-  late final _amount = TextEditingController(text: (widget.installment?.remaining ?? _s.remaining).formatAbs().replaceAll(',', ''));
-  final _notes = TextEditingController();
-  DateTime _date = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-  late int? _walletId = _s.repaymentWalletId ?? _s.walletId;
-  bool _affects = true;
+  late final _amount = TextEditingController(text: (widget.editing?.amount ?? widget.installment?.remaining ?? _s.remaining).formatAbs().replaceAll(',', ''));
+  late final _notes = TextEditingController(text: widget.editing?.notes ?? '');
+  late DateTime _date = widget.editing?.date ?? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  late int? _walletId = widget.editing != null ? widget.editing!.walletId : (_s.repaymentWalletId ?? _s.walletId);
+  late bool _affects = widget.editing == null || widget.editing!.walletId != null;
   bool _waive = false;
   List<Wallet>? _wallets;
   Map<String, String> _errors = const {};
@@ -60,7 +67,7 @@ class _RepaymentFormState extends State<_RepaymentForm> {
       if (!mounted) return;
       setState(() {
         _wallets = [for (final w in list) if (w.isActive && !w.isCreditCard) w];
-        if (!_wallets!.any((w) => w.id == _walletId)) _walletId = _wallets!.firstOrNull?.id;
+        if (!_wallets!.any((w) => w.id == _walletId)) _walletId = widget.editing?.walletId ?? _wallets!.firstOrNull?.id;
       });
     });
   }
@@ -78,7 +85,7 @@ class _RepaymentFormState extends State<_RepaymentForm> {
       if (!widget.settle) 'amount': ?amountError(_amount.text),
       if ((_affects || widget.settle) && _walletId == null) 'walletId': 'اختر المحفظة',
     };
-    if (errors.isEmpty && !widget.settle && widget.installment == null && Money.parse(_amount.text.trim()) > _s.remaining) errors['amount'] = 'المبلغ أكبر من المتبقي';
+    if (errors.isEmpty && !widget.settle && widget.installment == null && widget.editing == null && Money.parse(_amount.text.trim()) > _s.remaining) errors['amount'] = 'المبلغ أكبر من المتبقي';
     if (errors.isNotEmpty) {
       HapticFeedback.mediumImpact();
       return setState(() => _errors = errors);
@@ -89,6 +96,8 @@ class _RepaymentFormState extends State<_RepaymentForm> {
     try {
       if (widget.settle) {
         await repos.settlements.settleLoan(_s.id, date: _date, walletId: _walletId!, waiveFutureInterest: _waive);
+      } else if (widget.editing != null) {
+        await repos.settlements.updateRepayment(_s.kind, _s.id, widget.editing!.id, RepaymentDraft(date: _date, amount: _amount.text.trim(), walletId: _walletId, affectsWallet: _affects, notes: _notes.text));
       } else {
         await repos.settlements.addRepayment(
           _s.kind,
@@ -101,7 +110,7 @@ class _RepaymentFormState extends State<_RepaymentForm> {
       if (!mounted) return;
       setState(() => _phase = ButtonPhase.success);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (mounted) Navigator.of(context).pop(widget.settle ? 'تم سداد القرض' : (_loan ? 'تم تسجيل الاسترداد' : 'تم تسجيل السداد'));
+      if (mounted) Navigator.of(context).pop(widget.settle ? 'تم سداد القرض' : widget.editing != null ? 'تم تعديل الدفعة' : (_loan ? 'تم تسجيل الاسترداد' : 'تم تسجيل السداد'));
     } on WriteFailure catch (e) {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
@@ -120,7 +129,7 @@ class _RepaymentFormState extends State<_RepaymentForm> {
     final p = context.palette;
     final inst = widget.installment;
     return FormPage(
-      title: context.t(widget.settle ? 'سداد مبكر للقرض' : (_loan ? 'تسجيل استرداد' : 'تسجيل سداد')),
+      title: context.t(widget.settle ? 'سداد مبكر للقرض' : widget.editing != null ? 'تعديل الدفعة' : (_loan ? 'تسجيل استرداد' : 'تسجيل سداد')),
       saveLabel: context.t(widget.settle ? 'سداد القرض' : 'حفظ'),
       phase: _phase,
       formError: _formError == null ? null : context.t(_formError!),

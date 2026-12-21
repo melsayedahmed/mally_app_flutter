@@ -29,9 +29,14 @@ class BudgetLine {
     required this.remaining,
     required this.usagePercent,
     required this.status,
+    this.subcategories = const [],
   });
 
   factory BudgetLine.fromJson(Json j) => BudgetLine(
+        subcategories: [
+          for (final s in j.list('subcategories'))
+            (name: s['name'] as String, actual: s.money('actual'), budget: s.moneyOrNull('budget'), status: s.str('status') ?? 'unbudgeted'),
+        ],
         categoryId: j['categoryId'] as int,
         name: j['name'] as String,
         color: j.colorOrNull('color'),
@@ -49,6 +54,9 @@ class BudgetLine {
   final int categoryId;
   final String name;
   final int? color;
+
+  /// Its subcategories with spending or their own budget (part of the category's figures, never added again).
+  final List<({String name, Money actual, Money? budget, String status})> subcategories;
 
   /// active · inactive · archived
   final String categoryStatus;

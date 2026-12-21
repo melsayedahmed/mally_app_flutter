@@ -66,6 +66,11 @@ class _AssociationDetailScreenState extends State<AssociationDetailScreen> {
     if (m != null && mounted) showDone(context, context.t(m));
   }
 
+  Future<void> _editPayment(AssociationPayment payment) async {
+    final m = await openAssociationPaymentEdit(context, _a!, payment);
+    if (m != null && mounted) showDone(context, context.t(m));
+  }
+
   Future<void> _reverse(AssociationPayment payment) async {
     if (!payment.canReverse) {
       if (payment.reverseBlockedReason != null) showProblem(context, context.t(payment.reverseBlockedReason!));
@@ -291,6 +296,7 @@ class _AssociationDetailScreenState extends State<AssociationDetailScreen> {
                     ]),
                   ),
                   MoneyText(pay.amount, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: pay.reversed ? p.textFaint : p.textStrong)),
+                  if (!pay.reversed) IconButton(tooltip: context.t('تعديل الدفعة'), onPressed: () => _editPayment(pay), icon: Icon(LucideIcons.pencil, size: 17, color: p.textFaint)),
                 ]),
               ),
             );

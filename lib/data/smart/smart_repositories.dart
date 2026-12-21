@@ -45,6 +45,26 @@ class ProgressRepository extends ServerRepo {
   Future<void> completeReview(int year, int month) => post('/gamification/reviews/monthly', {'year': year, 'month': month});
 
   Future<void> levelUpSeen() => post('/gamification/level-up/seen');
+
+  /// «السلسلة»: the streak, its goals and the active days of [month] (YYYY-MM; this month when null).
+  Future<StreakDetail> streak({String? month}) async => StreakDetail(await fetchObj('/gamification/streak', query: {'month': month}));
+}
+
+/// The streak page's figures (web StreakDetail), all the server's.
+class StreakDetail {
+  const StreakDetail(this.j);
+  final Json j;
+
+  int get current => j.intOr('current');
+  int get best => j.intOr('best');
+  bool get activeToday => j['activeToday'] == true;
+  String get month => j.text('month', '');
+  Set<String> get activeDays => j.strings('activeDays').toSet();
+  int get totalActiveDays => j.intOr('totalActiveDays');
+  String? get firstActiveDay => j['firstActiveDay'] as String?;
+
+  /// Each goal in days, whether the current run got there, and the points it awards (null: none).
+  List<({int days, bool reached, int? xp})> get goals => [for (final g in j.list('goals')) (days: g.intOr('days'), reached: g['reached'] == true, xp: g['xp'] as int?)];
 }
 
 // ---------------------------------------------------------------- referrals

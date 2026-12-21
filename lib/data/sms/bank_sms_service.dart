@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mally_sms/mally_sms.dart';
 
+import '../cards/cards_repository.dart';
 import '../wallets/payment_instruments.dart';
 import 'bank_sms_parser.dart';
 import 'sms_templates.dart';
@@ -102,6 +103,21 @@ SmsTransaction? readSms(PhoneSms m, List<SmsTemplateRule> templates) {
 }
 
 /// Where a suggestion's money is: the wallet of the active payment method whose last four digits the message names.
+/// A credit card's own last four (its card settings) read as one more way to pay: a message about it goes to the
+/// card's wallet. Never sent as a payment method: its id is the card's, negated ([isCreditCardEnding]).
+List<PaymentInstrument> withCreditCards(List<PaymentInstrument> instruments, List<CreditCard> cards) => [
+      ...instruments,
+      for (final c in cards)
+        if (c.status != 'archived' && RegExp(r'^\d{4}$').hasMatch(c.lastFour ?? ''))
+          PaymentInstrument(id: -c.id, walletId: c.walletId, walletName: c.name, kind: InstrumentKind.other, name: 'بطاقة ائتمان', lastFour: c.lastFour),
+    ];
+
+/// One of [withCreditCards]'s: a credit card, not a payment method.
+bool isCreditCardEnding(PaymentInstrument i) => i.id < 0;
+
+/// The payment method to send with a record ([isCreditCardEnding] has none: its wallet is the card).
+int? instrumentIdForRecord(PaymentInstrument? i) => i == null || isCreditCardEnding(i) ? null : i.id;
+
 PaymentInstrument? instrumentForSms(SmsTransaction s, List<PaymentInstrument> instruments) {
   final four = s.lastFour;
   if (four == null) return null;

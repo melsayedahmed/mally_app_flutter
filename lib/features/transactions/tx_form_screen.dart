@@ -88,6 +88,9 @@ class _TxFormScreenState extends State<TxFormScreen> {
   int? _walletId;
   int? _toWalletId;
   int? _refId;
+
+  /// Expenses: a subcategory of [_refId] (optional).
+  int? _subId;
   bool _applyFee = true;
   final _tags = <int>{};
 
@@ -122,6 +125,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _date = r.date;
       _walletId = r.walletId;
       _refId = r.refId;
+      _subId = r.subcategoryId;
       _applyFee = r.hasFee;
       _tags.addAll(r.tags.map((t) => t.id));
       _instrumentId = r.instrumentId;
@@ -224,6 +228,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
     setState(() {
       _kind = kind;
       _refId = null;
+      _subId = null;
       _tags.clear();
       _toInstrumentId = null;
       _errors = const {};
@@ -309,6 +314,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
           applyFee: kind == TxKind.expense && (hasFeeRule || (widget.record?.hasFee ?? false)) ? _applyFee : null,
           tagIds: _tags.toList(),
           instrumentId: _instrumentId,
+          subcategoryId: kind == TxKind.expense ? _subId : null,
         );
         if (widget.record != null) {
           await repos.writes.updateTx(widget.record!.id, draft);
@@ -398,7 +404,31 @@ class _TxFormScreenState extends State<TxFormScreen> {
                   selected: _refId == r.id,
                   onTap: () {
                     _touch();
-                    setState(() => _refId = r.id);
+                    setState(() {
+                      // Another category: its subcategory goes with the old one.
+                      if (_refId != r.id) _subId = null;
+                      _refId = r.id;
+                    });
+                  },
+                ),
+            ],
+          ),
+        ),
+      if (_kind == FormKind.expense && (refs.where((r) => r.id == _refId).firstOrNull?.subcategories.isNotEmpty ?? false))
+        FormSection(
+          top: 12,
+          child: ChoiceGroup(
+            label: context.t('التصنيف الفرعي (اختياري)'),
+            error: _err('subcategoryId'),
+            children: [
+              ChoicePill(label: context.t('بدون'), selected: _subId == null, onTap: () => setState(() => _subId = null)),
+              for (final s in refs.firstWhere((r) => r.id == _refId).subcategories)
+                ChoicePill(
+                  label: s.name,
+                  selected: _subId == s.id,
+                  onTap: () {
+                    _touch();
+                    setState(() => _subId = s.id);
                   },
                 ),
             ],

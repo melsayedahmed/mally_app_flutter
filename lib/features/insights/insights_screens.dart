@@ -259,6 +259,27 @@ class _SpendingBody extends StatelessWidget {
                 if (c.average != null) Text(context.t('المتوسط {0}', [moneyLabel(context, c.average!)]), style: TextStyle(fontSize: 11.5, color: p.textMuted)),
                 if (c.trend != null) ToneBadge(label: context.t(switch (c.trend) { 'rising' => 'يزيد', 'falling' => 'يقل', _ => 'مستقر' }), tone: c.trend == 'rising' ? Tone.warn : c.trend == 'falling' ? Tone.good : Tone.neutral),
               ]),
+              // Its spending by subcategory (share of the category), and what is left without one.
+              if (c.subcategories.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                for (final s in c.subcategories)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 18, top: 2),
+                    child: Row(children: [
+                      Expanded(child: Text(s.name, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.text))),
+                      Text('${percentText(s.sharePercent)}  ', style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+                      SignedMoney(s.amount, style: const TextStyle(fontSize: 12.5)),
+                    ]),
+                  ),
+                if ((c.current - c.subcategories.fold(Money.zero, (a, s) => a + s.amount)).isPositive)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 18, top: 2),
+                    child: Row(children: [
+                      Expanded(child: Text(context.t('بدون تصنيف فرعي'), style: TextStyle(fontSize: 12.5, color: p.textMuted))),
+                      SignedMoney(c.current - c.subcategories.fold(Money.zero, (a, s) => a + s.amount), style: const TextStyle(fontSize: 12.5)),
+                    ]),
+                  ),
+              ],
             ]),
           ),
         ),

@@ -215,6 +215,25 @@ class _BudgetRow extends StatelessWidget {
             ]),
           ] else if (!l.archived)
             Padding(padding: const EdgeInsets.only(top: 8), child: Text(context.t('اضغط لوضع ميزانية'), style: TextStyle(fontSize: 12, color: p.brandText, fontWeight: FontWeight.w700))),
+          if (l.subcategories.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            for (final s in l.subcategories)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(start: 18, top: 3),
+                child: Row(children: [
+                  Expanded(child: Text(s.name, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.text))),
+                  MoneyText(s.actual, currency: currency, style: TextStyle(fontSize: 12.5, color: p.text)),
+                  if (s.budget != null) ...[
+                    Text(' / ', style: TextStyle(fontSize: 12, color: p.textFaint)),
+                    MoneyText(s.budget!, currency: currency, style: TextStyle(fontSize: 12, color: p.textMuted)),
+                    if (s.status == 'over_budget' || s.status == 'near_limit') ...[
+                      const SizedBox(width: 6),
+                      ToneBadge(label: context.t(budgetStatusLabels[s.status] ?? s.status), tone: budgetTone(s.status)),
+                    ],
+                  ],
+                ]),
+              ),
+          ],
         ]),
       ),
     );

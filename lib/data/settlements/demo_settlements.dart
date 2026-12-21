@@ -148,6 +148,9 @@ class DemoSettlementsRepository implements SettlementsRepository {
   }
 
   @override
+  Future<Settlement> updateRepayment(SettlementKind kind, int id, int repaymentId, RepaymentDraft draft) async => throw const WriteFailure(message: 'هذه العملية تحتاج الاتصال بالخادم');
+
+  @override
   Future<Settlement> deleteRepayment(SettlementKind kind, int id, int repaymentId) async {
     await _wait();
     final old = _find(kind, id);

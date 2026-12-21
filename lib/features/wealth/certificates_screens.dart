@@ -177,6 +177,8 @@ class _Detail extends StatelessWidget {
         if (c.returnWalletName != null) FigureRow(label: context.t('محفظة استلام العائد'), value: Text(c.returnWalletName!)),
       ]),
       const SizedBox(height: 12),
+      OutlinedButton.icon(onPressed: () => openForm(context, CertificateFormScreen(editing: c)), icon: const Icon(LucideIcons.pencil, size: 18), label: Text(context.t('تعديل الشهادة'))),
+      const SizedBox(height: 8),
       if (c.redeemedDate == null)
         OutlinedButton.icon(onPressed: () => openForm(context, RedeemFormScreen(certificate: c)), icon: const Icon(LucideIcons.arrowDownToLine, size: 18), label: Text(context.t('استرداد الأصل')))
       else
@@ -231,22 +233,42 @@ class _Detail extends StatelessWidget {
 }
 
 class CertificateFormScreen extends StatefulWidget {
-  const CertificateFormScreen({super.key});
+  const CertificateFormScreen({super.key, this.editing});
+
+  /// A certificate being edited (web «تعديل الشهادة»); null: a new one.
+  final Certificate? editing;
 
   @override
   State<CertificateFormScreen> createState() => _CertificateFormScreenState();
 }
 
 class _CertificateFormScreenState extends State<CertificateFormScreen> with FormStateKit {
-  final _number = TextEditingController();
-  final _bank = TextEditingController();
-  final _principal = TextEditingController();
-  final _rate = TextEditingController();
-  String _frequency = 'quarterly';
-  int _years = 3;
-  late DateTime _maturity = DateTime(today().year + 3, today().month, today().day);
-  int? _walletId;
-  int? _returnWalletId;
+  late final Certificate? _old = widget.editing;
+  late final _number = TextEditingController(text: _old?.number ?? '');
+  late final _bank = TextEditingController(text: _old?.bankName ?? '');
+  late final _principal = TextEditingController(text: _old?.principal.formatAbs().replaceAll(',', '') ?? '');
+  late final _rate = TextEditingController(text: _old?.currentRatePercent ?? '');
+  late String _frequency = _old?.payoutFrequency ?? 'quarterly';
+  late int _years = _old?.durationYears ?? 3;
+  late DateTime _maturity = _old?.maturityDate ?? DateTime(today().year + 3, today().month, today().day);
+  late int? _walletId = _old?.walletId;
+  late int? _returnWalletId = _old?.returnWalletId;
+
+  /// Only what changed, so an edit never re-sends what the server would refuse to change.
+  Json _changes() {
+    final o = _old!;
+    return {
+      if (_number.text.trim() != o.number) 'certificateNumber': _number.text.trim(),
+      if (_bank.text.trim() != (o.bankName ?? '')) 'bankName': _bank.text.trim(),
+      if (_principal.text.trim() != o.principal.formatAbs().replaceAll(',', '')) 'principal': _principal.text.trim(),
+      if (o.rateType == 'fixed' && _rate.text.trim() != o.currentRatePercent) 'annualRatePercent': _rate.text.trim(),
+      if (_frequency != o.payoutFrequency) 'payoutFrequency': _frequency,
+      if (_years != o.durationYears) 'durationYears': _years,
+      if (!DateUtils.isSameDay(_maturity, o.maturityDate)) 'maturityDate': isoDay(_maturity),
+      if (_walletId != o.walletId) 'walletId': _walletId,
+      if (_returnWalletId != o.returnWalletId) ...{'returnWalletId': _returnWalletId, 'maturityWalletId': _returnWalletId},
+    };
+  }
   List<Wallet>? _wallets;
 
   @override
@@ -268,8 +290,8 @@ class _CertificateFormScreenState extends State<CertificateFormScreen> with Form
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: context.t('شهادة جديدة'),
-        saveLabel: context.t('إضافة'),
+        title: context.t(_old == null ? 'شهادة جديدة' : 'تعديل الشهادة'),
+        saveLabel: context.t(_old == null ? 'إضافة' : 'حفظ'),
         phase: phase,
         dirty: dirty,
         formError: formError == null ? null : context.t(formError!),
@@ -280,6 +302,12 @@ class _CertificateFormScreenState extends State<CertificateFormScreen> with Form
             if (!decimalOk(_rate.text)) 'annualRatePercent': 'أدخل نسبة صحيحة',
           };
           if (invalid(found)) return;
+          if (_old != null) {
+            final changes = _changes();
+            if (changes.isEmpty) return Navigator.of(context).pop();
+            submit(() => Repos.of(context).wealth.updateCertificate(_old.id, changes), 'تم حفظ التعديلات');
+            return;
+          }
           submit(
             () => Repos.of(context).wealth.createCertificate({
               'certificateNumber': _number.text.trim(),
@@ -314,7 +342,8 @@ class _CertificateFormScreenState extends State<CertificateFormScreen> with Form
                   selected: _years == y,
                   onTap: () => setState(() {
                     _years = y;
-                    _maturity = DateTime(today().year + y, today().month, today().day);
+                    final from = _old?.startDate ?? today();
+                    _maturity = DateTime(from.year + y, from.month, from.day);
                   }),
                 ),
             ]),
@@ -322,7 +351,8 @@ class _CertificateFormScreenState extends State<CertificateFormScreen> with Form
           FormSection(child: PickDate(label: context.t('تاريخ الاستحقاق'), value: _maturity, error: err('maturityDate'), onChanged: (d) => setState(() => _maturity = d))),
           FormSection(child: WalletChoice(label: context.t('دُفعت من محفظة (اختياري)'), wallets: _wallets, value: _walletId, noneLabel: 'بدون', onChanged: (v) => setState(() => _walletId = v))),
           FormSection(child: WalletChoice(label: context.t('محفظة استلام العائد (اختياري)'), wallets: _wallets, value: _returnWalletId, noneLabel: 'بدون', onChanged: (v) => setState(() => _returnWalletId = v))),
-          FormSection(child: Notice(text: context.t('دفع الشهادة من محفظة ينقل المال إلى استثماراتك ولا يُعد مصروفاً.'))),
+          if (_old == null) FormSection(child: Notice(text: context.t('دفع الشهادة من محفظة ينقل المال إلى استثماراتك ولا يُعد مصروفاً.'))),
+          if (_old != null) FormSection(child: Notice(text: context.t('تغيير محفظة استلام العائد ينقل العوائد غير المستلمة فقط؛ العوائد المستلمة لا تتغير.'))),
         ],
       );
 }

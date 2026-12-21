@@ -228,7 +228,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
                     ],
                   ),
                 ),
-              SliverToBoxAdapter(child: _Footer(state: state, onRetry: _controller.retry)),
+              SliverToBoxAdapter(child: _Footer(state: state, onRetry: _controller.retry, onLoadMore: _controller.loadMore)),
             ],
           ),
         ),
@@ -371,14 +371,20 @@ class _LedgerNotice extends StatelessWidget {
 
 /// Under the list: the next page loading, or its retry.
 class _Footer extends StatelessWidget {
-  const _Footer({required this.state, required this.onRetry});
+  const _Footer({required this.state, required this.onRetry, required this.onLoadMore});
 
   final ResultsReady state;
   final VoidCallback onRetry;
+  final VoidCallback onLoadMore;
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
+    // Built = the end of the list is on (or near) the screen: ask for the next page now. A short first page
+    // never scrolls, so waiting for a scroll left the spinner turning with nothing loading.
+    if (state.hasMore && !state.loadingMore && !state.loadMoreFailed && !state.stale) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => onLoadMore());
+    }
     if (state.loadMoreFailed) {
       return Padding(
         padding: const EdgeInsets.only(top: 14),

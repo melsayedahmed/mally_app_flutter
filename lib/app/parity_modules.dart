@@ -1,6 +1,7 @@
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/smart/streak_screen.dart';
 import '../features/extras/about_screen.dart';
 import '../features/account/account_screens.dart';
 import '../features/account/plan_screen.dart';
@@ -79,6 +80,7 @@ void registerParityModules() {
     return push(c, id == null ? const LifeEventsScreen() : LifeEventScreen(id: id));
   };
   moduleLinks['/progress'] = (c, _) async => push(c, const ProgressScreen());
+  moduleLinks['/progress/streak'] = (c, _) async => push(c, const StreakScreen());
   moduleLinks['/referrals'] = (c, _) async => push(c, const ReferralsScreen());
   moduleLinks['/freelance'] = (c, uri) async {
     final seg = uri.pathSegments.length >= 3 ? uri.pathSegments[1] : '';

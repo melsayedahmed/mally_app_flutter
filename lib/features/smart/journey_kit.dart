@@ -10,6 +10,7 @@ import '../../core/theme/tokens.dart';
 import '../../data/server_repo.dart';
 import '../../data/smart/smart_repositories.dart';
 import '../../ui/widgets/glass.dart';
+import 'streak_screen.dart';
 
 // The visual pieces of «رحلتك المالية» (web features/gamification/ui.tsx):
 // the level ring, progress bars, the streak pill, the league badge, rarity
@@ -158,7 +159,7 @@ class _Pill extends StatelessWidget {
       );
 }
 
-/// «🔥 3 أيام» — the current streak.
+/// «🔥 3 أيام» — the current streak; a tap opens «السلسلة».
 class StreakPill extends StatelessWidget {
   const StreakPill({super.key, required this.days});
 
@@ -169,6 +170,15 @@ class StreakPill extends StatelessWidget {
     final dark = _dark(context);
     final on = days > 0;
     final label = on ? '${context.count(days)} ${context.t(days == 1 ? 'يوم' : (days <= 10 ? 'أيام' : 'يوماً'))}' : context.t('لا سلسلة بعد');
+    // A tap opens «السلسلة» (the goals and the calendar of active days).
+    return Semantics(
+      button: true,
+      label: '${context.t('السلسلة')}: $label',
+      child: InkWell(borderRadius: BorderRadius.circular(99), onTap: () => openStreak(context), child: _pill(context, on, dark, label)),
+    );
+  }
+
+  Widget _pill(BuildContext context, bool on, bool dark, String label) {
     return _Pill(
       icon: LucideIcons.flame,
       label: label,

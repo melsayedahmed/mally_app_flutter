@@ -44,6 +44,8 @@ TxRecord txRecordFromJson(TxKind kind, Json j) {
     instrumentId: j['instrumentId'] as int?,
     instrumentName: j.str('instrumentName'),
     instrumentKind: j.str('instrumentKind'),
+    subcategoryId: income ? null : j['subcategoryId'] as int?,
+    subcategoryName: income ? null : j.str('subcategoryName'),
   );
 }
 
@@ -79,4 +81,9 @@ LedgerMovement ledgerMovementFromJson(Json j) => LedgerMovement(
 /// Active wallets only are offered as filters (as the web's master list).
 WalletOption walletOptionFromJson(Json j) => WalletOption(id: j['id'] as int, name: j['name'] as String, currency: j['currency'] as String? ?? 'EGP');
 
-RefOption refOptionFromJson(Json j) => RefOption(id: j['id'] as int, name: j['name'] as String, color: j.colorOrNull('color'));
+RefOption refOptionFromJson(Json j) => RefOption(
+      id: j['id'] as int,
+      name: j['name'] as String,
+      color: j.colorOrNull('color'),
+      subcategories: [for (final s in j.list('subcategories')) RefOption(id: s['id'] as int, name: s['name'] as String)],
+    );

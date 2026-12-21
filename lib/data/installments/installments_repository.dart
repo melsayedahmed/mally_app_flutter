@@ -3,11 +3,66 @@ import '../../core/api/json.dart';
 import '../../core/money/money.dart';
 import '../wallets/wallets_repository.dart';
 
+/// A payment assigned to one installment (paid from a wallet as a card repayment, or recorded without a wallet).
+class LinePayment {
+  const LinePayment({required this.id, required this.method, required this.date, required this.amount, required this.fromWalletId, required this.fromWalletName, required this.notes});
+
+  factory LinePayment.fromJson(Json j) => LinePayment(
+        id: j['id'] as int,
+        method: j.str('method') ?? 'wallet',
+        date: j.day('date'),
+        amount: j.money('amount'),
+        fromWalletId: j['fromWalletId'] as int?,
+        fromWalletName: j.str('fromWalletName'),
+        notes: j.str('notes'),
+      );
+
+  final int id;
+
+  /// wallet · external
+  final String method;
+  final DateTime date;
+  final Money amount;
+  final int? fromWalletId;
+  final String? fromWalletName;
+  final String? notes;
+
+  bool get isExternal => method == 'external';
+}
+
+/// A payment toward the card since the purchase (web plan.payments): what «ربط سداد موجود» picks from.
+class PlanPayment {
+  const PlanPayment({required this.method, required this.transferId, required this.date, required this.amount, required this.fromWalletName, required this.reversed, required this.lineId});
+
+  factory PlanPayment.fromJson(Json j) => PlanPayment(
+        method: j.str('method') ?? 'wallet',
+        transferId: j['transferId'] as int?,
+        date: j.day('date'),
+        amount: j.money('amount'),
+        fromWalletName: j.str('fromWalletName'),
+        reversed: j['reversedAt'] != null,
+        lineId: j['lineId'] as int?,
+      );
+
+  final String method;
+  final int? transferId;
+  final DateTime date;
+  final Money amount;
+  final String? fromWalletName;
+  final bool reversed;
+
+  /// The installment it pays first; null = the card applies it oldest due first.
+  final int? lineId;
+}
+
 /// One installment of a card plan.
 class PlanLine {
-  const PlanLine({required this.id, required this.number, required this.kind, required this.billingDate, required this.dueDate, required this.principal, required this.interest, required this.fees, required this.amount, required this.paid, required this.remaining, required this.status, required this.locked});
+  const PlanLine({required this.id, required this.number, required this.kind, required this.billingDate, required this.dueDate, required this.principal, required this.interest, required this.fees, required this.amount, required this.paid, required this.remaining, required this.status, required this.locked, this.dueDateEditable = false, this.superseded = false, this.payments = const []});
 
   factory PlanLine.fromJson(Json j) => PlanLine(
+        dueDateEditable: j['dueDateEditable'] as bool? ?? false,
+        superseded: j['superseded'] as bool? ?? false,
+        payments: [for (final p in j.list('payments')) LinePayment.fromJson(p)],
         id: j['id'] as int? ?? 0,
         number: j['number'] as int,
         kind: j.str('kind') ?? 'installment',
@@ -40,6 +95,15 @@ class PlanLine {
   /// upcoming · due · partial · paid · overdue · cancelled
   final String status;
   final bool locked;
+
+  /// An unpaid installment not billed yet: its due date can be moved.
+  final bool dueDateEditable;
+
+  /// Replaced by a reschedule (kept for the record).
+  final bool superseded;
+
+  /// The payments assigned to this installment.
+  final List<LinePayment> payments;
 
   bool get isPaid => status == 'paid' || status == 'cancelled';
 }
@@ -74,6 +138,9 @@ class InstallmentPlan {
     required this.canCancel,
     required this.cancelBlockedReason,
     this.lines = const [],
+    this.payments = const [],
+    this.rate,
+    this.rateBasis,
   });
 
   factory InstallmentPlan.fromJson(Json j) => InstallmentPlan(
@@ -104,6 +171,9 @@ class InstallmentPlan {
         canCancel: j['canCancel'] as bool? ?? false,
         cancelBlockedReason: j.str('cancelBlockedReason'),
         lines: [for (final l in j.list('lines')) PlanLine.fromJson(l)],
+        payments: [for (final p in j.list('payments')) PlanPayment.fromJson(p)],
+        rate: j.str('rate'),
+        rateBasis: j.str('rateBasis'),
       );
 
   final int id;
@@ -137,8 +207,51 @@ class InstallmentPlan {
   final bool canCancel;
   final String? cancelBlockedReason;
   final List<PlanLine> lines;
+  final List<PlanPayment> payments;
+  final String? rate;
+
+  /// monthly · annual_nominal · annual_effective
+  final String? rateBasis;
 
   bool get isActive => status == 'active';
+}
+
+/// The plans list filters (installmentPlansQuerySchema), as on the web page.
+class PlanFilters {
+  const PlanFilters({this.cardId, this.status, this.minCount, this.maxCount});
+
+  final int? cardId;
+
+  /// open · active · completed · settled · cancelled
+  final String? status;
+  final int? minCount;
+  final int? maxCount;
+
+  bool get isEmpty => cardId == null && status == null && minCount == null && maxCount == null;
+
+  Map<String, Object?> toQuery() => {'cardId': ?cardId, 'status': ?status, 'minCount': ?minCount, 'maxCount': ?maxCount};
+}
+
+/// What «إعادة جدولة الأقساط القادمة» sends (installmentRescheduleSchema).
+class RescheduleDraft {
+  const RescheduleDraft({required this.count, required this.firstDueDate, required this.method, this.rate, this.rateBasis, this.financeCharge, this.reason = ''});
+
+  final int count;
+  final DateTime firstDueDate;
+  final String method;
+  final String? rate;
+  final String? rateBasis;
+  final String? financeCharge;
+  final String reason;
+
+  Json toJson() => {
+        'count': count,
+        'firstDueDate': isoDay(firstDueDate),
+        'method': method,
+        if (method == 'flat_rate' || method == 'reducing_balance') ...{'rate': rate, 'rateBasis': rateBasis ?? 'monthly'},
+        if (method == 'fixed_charge') 'financeCharge': financeCharge,
+        'reason': reason.trim(),
+      };
 }
 
 class InstallmentsOverview {
@@ -232,7 +345,33 @@ class SettlementQuote {
 }
 
 abstract interface class InstallmentsRepository {
-  Future<InstallmentsOverview> overview();
+  Future<InstallmentsOverview> overview([PlanFilters filters = const PlanFilters()]);
+
+  /// «تعديل بيانات الخطة»: the description, category and notes.
+  Future<void> update(int planId, {required String description, required int categoryId, required String notes});
+
+  /// «إعادة جدولة الأقساط القادمة»: the installments not billed yet get new terms.
+  Future<void> reschedule(int planId, RescheduleDraft draft);
+
+  /// Pays the plan from a wallet: the chosen installments ([lineIds]) or an [amount].
+  Future<void> pay(int planId, {required int fromWalletId, required DateTime date, List<int> lineIds = const [], String? amount, required String requestId});
+
+  /// What «التراجع عن تسجيل المقدم» would do, or why it can't.
+  Future<Json> downPaymentUndoPreview(int planId);
+
+  Future<void> undoDownPayment(int planId, String reason);
+
+  /// Moves one unpaid installment not billed yet.
+  Future<void> moveLineDueDate(int lineId, DateTime dueDate);
+
+  /// Changes an installment's number (swaps with the one that has it).
+  Future<void> renumberLine(int lineId, int number);
+
+  /// Assigns a card repayment already recorded to this installment (no money moves).
+  Future<void> assignLinePayment(int lineId, int transferId);
+
+  /// Corrects one payment of an installment (its source, date or amount), keeping the old one with [reason].
+  Future<void> correctLinePayment(int lineId, int paymentId, {required String reason, int? fromWalletId, required DateTime date, required String amount, String notes = '', required String requestId});
 
   Future<InstallmentPlan> get(int id);
 
@@ -263,8 +402,46 @@ class ApiInstallmentsRepository implements InstallmentsRepository {
   final ApiClient _api;
 
   @override
-  Future<InstallmentsOverview> overview() => guardWrite(() async {
-        final j = await _api.get('/credit-cards/installments') as Json;
+  Future<void> update(int planId, {required String description, required int categoryId, required String notes}) =>
+      guardWrite(() => _api.put('/credit-cards/installments/$planId', {'description': description.trim(), 'categoryId': categoryId, 'notes': notes.trim()}));
+
+  @override
+  Future<void> reschedule(int planId, RescheduleDraft draft) => guardWrite(() => _api.post('/credit-cards/installments/$planId/reschedule', draft.toJson()));
+
+  @override
+  Future<void> pay(int planId, {required int fromWalletId, required DateTime date, List<int> lineIds = const [], String? amount, required String requestId}) =>
+      guardWrite(() => _api.post('/credit-cards/installments/$planId/pay', {'fromWalletId': fromWalletId, 'date': isoDay(date), 'lineIds': lineIds, 'amount': amount, 'requestId': requestId}));
+
+  @override
+  Future<Json> downPaymentUndoPreview(int planId) => guardWrite(() async => await _api.get('/credit-cards/installments/$planId/down-payment-undo') as Json);
+
+  @override
+  Future<void> undoDownPayment(int planId, String reason) => guardWrite(() => _api.post('/credit-cards/installments/$planId/down-payment-undo', {'reason': reason.trim()}));
+
+  @override
+  Future<void> moveLineDueDate(int lineId, DateTime dueDate) => guardWrite(() => _api.put('/credit-cards/installment-lines/$lineId/due-date', {'dueDate': isoDay(dueDate)}));
+
+  @override
+  Future<void> renumberLine(int lineId, int number) => guardWrite(() => _api.put('/credit-cards/installment-lines/$lineId/number', {'number': number}));
+
+  @override
+  Future<void> assignLinePayment(int lineId, int transferId) => guardWrite(() => _api.post('/credit-cards/installment-lines/$lineId/assign', {'transferId': transferId}));
+
+  @override
+  Future<void> correctLinePayment(int lineId, int paymentId, {required String reason, int? fromWalletId, required DateTime date, required String amount, String notes = '', required String requestId}) =>
+      guardWrite(() => _api.post('/credit-cards/installment-lines/$lineId/payments/$paymentId/correct', {
+            'reason': reason.trim(),
+            'method': fromWalletId == null ? 'external' : 'wallet',
+            'fromWalletId': fromWalletId,
+            'date': isoDay(date),
+            'amount': amount,
+            'notes': notes.trim(),
+            'requestId': requestId,
+          }));
+
+  @override
+  Future<InstallmentsOverview> overview([PlanFilters filters = const PlanFilters()]) => guardWrite(() async {
+        final j = await _api.get('/credit-cards/installments', query: filters.toQuery()) as Json;
         return InstallmentsOverview(
           plans: [for (final p in j.list('plans')) InstallmentPlan.fromJson(p)],
           totals: [

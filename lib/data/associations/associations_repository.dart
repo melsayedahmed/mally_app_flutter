@@ -73,7 +73,7 @@ class AssociationPeriod {
 }
 
 class AssociationPayment {
-  const AssociationPayment({required this.id, required this.installmentNumber, required this.date, required this.amount, required this.walletName, required this.feeAmount, required this.reversed, required this.canReverse, required this.reverseBlockedReason});
+  const AssociationPayment({required this.id, required this.installmentNumber, required this.date, required this.amount, required this.walletName, required this.feeAmount, required this.reversed, required this.canReverse, required this.reverseBlockedReason, this.walletId, this.notes, this.applyFee = false, this.instrumentId});
 
   factory AssociationPayment.fromJson(Json j) => AssociationPayment(
         id: j['id'] as int,
@@ -85,9 +85,17 @@ class AssociationPayment {
         reversed: j['reversedAt'] != null,
         canReverse: j['canReverse'] as bool? ?? false,
         reverseBlockedReason: j.str('reverseBlockedReason'),
+        walletId: j['walletId'] as int?,
+        notes: j.str('notes'),
+        applyFee: j['applyFee'] as bool? ?? false,
+        instrumentId: j['instrumentId'] as int?,
       );
 
   final int id;
+  final int? walletId;
+  final String? notes;
+  final bool applyFee;
+  final int? instrumentId;
   final int installmentNumber;
   final DateTime date;
   final Money amount;
@@ -292,6 +300,9 @@ abstract interface class AssociationsRepository {
   /// The payment is reversed (kept in the history with the reason).
   Future<void> reversePayment(int id, int paymentId, {String reason = ''});
 
+  /// «تعديل الدفعة»: its date, wallet, payment method, fee and notes (the amount stays the installment's).
+  Future<void> updatePayment(int id, int paymentId, {required DateTime date, required int walletId, required bool applyFee, int? instrumentId, String notes = ''});
+
   /// Collects a turn's pot (all that is left of it, or part) into [walletId].
   Future<Association> collect(int id, int turnId, {required DateTime date, required int walletId, String? amount, required String requestId});
 
@@ -324,6 +335,10 @@ class ApiAssociationsRepository implements AssociationsRepository {
   @override
   Future<Association> pay(int id, {required DateTime date, required int walletId, bool applyFee = true, int? instrumentId, required String requestId}) => guardWrite(() async => Association.fromJson(
       await _api.post('/associations/$id/payments', {'date': isoDay(date), 'walletId': walletId, 'applyFee': applyFee, 'instrumentId': ?instrumentId, 'requestId': requestId}) as Json));
+
+  @override
+  Future<void> updatePayment(int id, int paymentId, {required DateTime date, required int walletId, required bool applyFee, int? instrumentId, String notes = ''}) =>
+      guardWrite(() => _api.patch('/associations/$id/payments/$paymentId', {'date': isoDay(date), 'walletId': walletId, 'applyFee': applyFee, 'instrumentId': instrumentId, 'notes': notes.trim()}));
 
   @override
   Future<void> reversePayment(int id, int paymentId, {String reason = ''}) => guardWrite(() => _api.post('/associations/$id/payments/$paymentId/reverse', {'reason': reason.trim()}));

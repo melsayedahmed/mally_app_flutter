@@ -265,7 +265,154 @@ class _CategoryFormScreenState extends State<CategoryFormScreen> with FormSaving
           ]),
         ),
         FormSection(label: context.t('اللون'), child: ColorChoices(value: _color, colors: categoryPalette, onChanged: (c) => setState(() => _color = c))),
+        FormSection(
+          child: _c == null
+              ? Text(context.t('بعد إضافة التصنيف تقدر تضيف له تصنيفات فرعية من «تعديل».'), style: TextStyle(fontSize: 12.5, color: context.palette.textMuted))
+              : SubcategoriesSection(category: _c, color: hexColor(_color)),
+        ),
       ],
+    );
+  }
+}
+
+/// «التصنيفات الفرعية» of a category (web Subcategories): each one with its own monthly budget; add, rename or
+/// set its budget, delete (its expenses stay in the category). Saved at once, apart from the category's form.
+class SubcategoriesSection extends StatefulWidget {
+  const SubcategoriesSection({super.key, required this.category, required this.color});
+
+  final Json category;
+  final Color color;
+
+  @override
+  State<SubcategoriesSection> createState() => _SubcategoriesSectionState();
+}
+
+class _SubcategoriesSectionState extends State<SubcategoriesSection> {
+  late List<Json> _subs = widget.category.list('subcategories');
+  bool _busy = false;
+
+  Future<void> _run(Future<Json> Function() call, String done) async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final repos = Repos.of(context);
+    try {
+      final category = await call();
+      repos.changed();
+      if (!mounted) return;
+      setState(() => _subs = category.list('subcategories'));
+      showDone(context, context.t(done));
+    } on WriteFailure catch (e) {
+      if (mounted) showProblem(context, context.t(e.fields.values.firstOrNull ?? e.message));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  Future<void> _edit([Json? sub]) async {
+    final result = await showModalBottomSheet<(String, String?)>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (_) => _SubcategorySheet(sub: sub),
+    );
+    if (result == null || !mounted) return;
+    final repo = Repos.of(context).parity.extras;
+    final (name, budget) = result;
+    if (sub == null) {
+      await _run(() => repo.addSubcategory(widget.category.intOr('id'), name: name, monthlyBudget: budget), context.t('تمت إضافة «{0}»', [name]));
+    } else {
+      await _run(() => repo.saveSubcategory(sub.intOr('id'), name: name, monthlyBudget: budget), 'تم حفظ التصنيف الفرعي');
+    }
+  }
+
+  Future<void> _delete(Json sub) async {
+    final used = sub.intOr('usageCount');
+    final ok = await confirmAction(
+      context,
+      title: context.t('حذف «{0}»', [sub.text('name')]),
+      message: used > 0 ? context.t('{0} من المصروفات عليه هتفضل في التصنيف الرئيسي من غير تصنيف فرعي.', [used]) : context.t('مفيش مصروفات عليه.'),
+      confirmLabel: context.t('حذف'),
+    );
+    if (!ok || !mounted) return;
+    await _run(() => Repos.of(context).parity.extras.deleteSubcategory(sub.intOr('id')), context.t('تم حذف «{0}»', [sub.text('name')]));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return GlassSurface(
+      padding: const EdgeInsets.fromLTRB(14, 12, 6, 6),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(context.t('التصنيفات الفرعية'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textStrong)),
+        const SizedBox(height: 2),
+        Text(context.t('اختيارية. يمكن أن تبقى المعاملة تحت التصنيف الرئيسي.'), style: TextStyle(fontSize: 12, color: p.textMuted)),
+        const SizedBox(height: 6),
+        for (final s in _subs)
+          Row(children: [
+            Container(width: 9, height: 9, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text(s.text('name'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: p.text)),
+                if (s['monthlyBudget'] != null) Text(context.t('ميزانية {0}', [moneyLabel(context, Money.parse('${s['monthlyBudget']}'))]), style: TextStyle(fontSize: 11.5, color: p.textMuted)),
+              ]),
+            ),
+            IconButton(tooltip: context.t('تعديل {0}', [s.text('name')]), onPressed: _busy ? null : () => _edit(s), icon: Icon(LucideIcons.pencil, size: 17, color: p.textMuted)),
+            IconButton(tooltip: context.t('حذف {0}', [s.text('name')]), onPressed: _busy ? null : () => _delete(s), icon: Icon(LucideIcons.trash2, size: 17, color: p.expense)),
+          ]),
+        TextButton.icon(
+          onPressed: _busy ? null : () => _edit(),
+          icon: Icon(LucideIcons.plus, size: 18, color: p.brandText),
+          label: Text(context.t('تصنيف فرعي جديد'), style: TextStyle(fontWeight: FontWeight.w800, color: p.brandText)),
+        ),
+      ]),
+    );
+  }
+}
+
+/// A subcategory's name and its optional monthly budget; returns them (null: cancelled).
+class _SubcategorySheet extends StatefulWidget {
+  const _SubcategorySheet({this.sub});
+
+  final Json? sub;
+
+  @override
+  State<_SubcategorySheet> createState() => _SubcategorySheetState();
+}
+
+class _SubcategorySheetState extends State<_SubcategorySheet> {
+  late final _name = TextEditingController(text: widget.sub?.text('name') ?? '');
+  late final _budget = TextEditingController(text: widget.sub?['monthlyBudget'] as String? ?? '');
+  String? _error;
+
+  @override
+  void dispose() {
+    _name.dispose();
+    _budget.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(20, 0, 20, 20 + MediaQuery.viewInsetsOf(context).bottom),
+      child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        Text(context.t(widget.sub == null ? 'تصنيف فرعي جديد' : 'تعديل التصنيف الفرعي'), style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: context.palette.textStrong)),
+        const SizedBox(height: 14),
+        MallyTextField(label: context.t('اسم التصنيف الفرعي'), controller: _name, maxLength: 60, error: _error),
+        const SizedBox(height: 8),
+        MoneyField(label: context.t('ميزانية شهرية (اختياري)'), controller: _budget),
+        const SizedBox(height: 16),
+        PrimaryButton(
+          label: context.t('حفظ'),
+          onPressed: () {
+            if (_name.text.trim().isEmpty) return setState(() => _error = context.t('اكتب اسم التصنيف الفرعي'));
+            final budget = amountText(_budget.text);
+            Navigator.of(context).pop((_name.text.trim(), budget.isEmpty ? null : budget));
+          },
+        ),
+      ]),
     );
   }
 }

@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mally/app/mally_app.dart';
 import 'package:mally/features/auth/login_screen.dart';
+import 'package:mally/features/smart/journey_kit.dart' show StreakPill;
 import 'package:mally/features/smart/uncle_money_screen.dart';
 import 'package:mally/app/repositories.dart';
 import 'package:mally/core/files/file_actions.dart';
@@ -358,6 +359,54 @@ Future<void> main() async {
     expect(f.api.calls.where((c) => c.$1 == 'POST /ai/consent'), hasLength(1));
     expect(find.text('لخّص وضعي المالي هذا الشهر'), findsOneWidget);
     expect(f.api.calls.where((c) => c.$1 == 'POST /ai/ask'), isEmpty, reason: 'no question is sent until you send one');
+  });
+
+  testWidgets('«السلسلة»: the streak pill opens it — the run, the goals reached and next, the month’s active days, and sharing', (tester) async {
+    final f = ParityTestRepos();
+    final now = DateTime.now();
+    final month = '${now.year}-${now.month.toString().padLeft(2, '0')}';
+    f.api.routes['GET /gamification/streak'] = (q, _) => {
+          'current': 8,
+          'best': 12,
+          'activeToday': false,
+          'lastDay': null,
+          'nextMilestone': 14,
+          'startedOn': null,
+          'goals': [
+            {'days': 3, 'reached': true, 'xp': null},
+            {'days': 7, 'reached': true, 'xp': 50},
+            {'days': 14, 'reached': false, 'xp': 100},
+            {'days': 30, 'reached': false, 'xp': 300},
+            {'days': 60, 'reached': false, 'xp': 600},
+            {'days': 100, 'reached': false, 'xp': 1000},
+          ],
+          'month': q?['month'] ?? month,
+          'activeDays': ['$month-01', '$month-02'],
+          'totalActiveDays': 40,
+          'firstActiveDay': '$month-01',
+        };
+    await openMore(tester, f.repos);
+    await entry(tester, 'رحلتي المالية');
+    await tester.tap(find.byType(StreakPill).first);
+    await settle(tester);
+    expect(find.text('أيام متتالية'), findsOneWidget);
+    expect(find.text('سجّل أي عملية مالية النهارده عشان توصل 9.'), findsOneWidget);
+    expect(find.text('أهدافك'), findsOneWidget);
+    expect(find.text('+100'), findsOneWidget);
+    expect(find.text('12'), findsWidgets);
+    expect(find.text('40'), findsOneWidget);
+    expect(f.api.calls.where((c) => c.$1 == 'GET /gamification/streak'), isNotEmpty);
+    expect(f.api.writes(), isEmpty);
+    final share = find.text('مشاركة السلسلة');
+    await tester.scrollUntilVisible(share, 300, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
+    Finder day(String d) => find.byWidgetPredicate((w) => w is Semantics && w.properties.label == '$month-$d — نشط');
+    expect(day('01'), findsOneWidget);
+    expect(day('02'), findsOneWidget);
+    expect(day('03'), findsNothing);
+    await tester.tap(share);
+    await tester.pumpAndSettle();
+    expect(files.actions.last, contains('سلسلتي في مالي: 8 أيام متتالية'));
   });
 
   testWidgets('life events: the overview and an event\'s figures; a contribution without a transaction sends no wallet', (tester) async {

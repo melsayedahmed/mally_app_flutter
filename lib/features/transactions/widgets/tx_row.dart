@@ -115,7 +115,7 @@ class TxRow extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (r.refColor != null) ...[ColorDot(color: Color(r.refColor!)), const SizedBox(width: 6)],
-        Flexible(child: Text(r.refName, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle(p))),
+        Flexible(child: Text(r.refLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: _titleStyle(p))),
       ],
     );
   }

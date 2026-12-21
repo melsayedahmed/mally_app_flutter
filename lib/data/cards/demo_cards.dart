@@ -17,6 +17,7 @@ class DemoCardsRepository implements CardsRepository {
   String _status = 'active';
   var _limit = Money.parse('20000.00');
   var _name = 'فيزا البنك';
+  var _lastFour = '7310';
 
   Future<void> _wait() => Future<void>.delayed(const Duration(milliseconds: 400));
 
@@ -38,7 +39,7 @@ class DemoCardsRepository implements CardsRepository {
       currency: 'EGP',
       name: _name,
       issuer: 'البنك الأهلي',
-      lastFour: '4821',
+      lastFour: _lastFour,
       creditLimit: _limit,
       repaymentMode: 'statement',
       repaymentDays: null,
@@ -98,6 +99,7 @@ class DemoCardsRepository implements CardsRepository {
   Future<CreditCard> update(int id, CardDraft draft, {Json keep = const {}}) async {
     await _wait();
     _name = draft.name.trim();
+    _lastFour = draft.lastFour.trim();
     _limit = Money.parse(draft.creditLimit);
     return _card();
   }
@@ -136,4 +138,7 @@ class DemoCardsRepository implements CardsRepository {
 
   @override
   Future<void> deleteRepayment(int cardId, int transferId) async => _payments.removeWhere((p) => p.sourceId == transferId);
+
+  @override
+  Future<Json> statement(int cardId, int statementId) async => throw const WriteFailure(message: 'هذه العملية تحتاج الاتصال بالخادم');
 }

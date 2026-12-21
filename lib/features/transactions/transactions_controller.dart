@@ -38,7 +38,7 @@ enum TypeChip {
 /// What the list is filtered by. The search text is what is typed; the list follows it after a short pause.
 @immutable
 class TxFilters {
-  const TxFilters({this.chip = TypeChip.all, this.search = '', this.walletId, this.currency, this.refId, this.instrumentId, this.tagIds = const []});
+  const TxFilters({this.chip = TypeChip.all, this.search = '', this.walletId, this.currency, this.refId, this.subcategoryId, this.instrumentId, this.tagIds = const []});
 
   final TypeChip chip;
   final String search;
@@ -47,6 +47,9 @@ class TxFilters {
 
   /// Income source (income chip) or category (expenses chip).
   final int? refId;
+
+  /// Expenses: a subcategory of [refId].
+  final int? subcategoryId;
 
   /// Records made with this payment instrument (income and expenses).
   final int? instrumentId;
@@ -57,12 +60,14 @@ class TxFilters {
 
   bool get any => count > 0 || search.isNotEmpty;
 
-  TxFilters copyWith({TypeChip? chip, String? search, int? Function()? walletId, String? Function()? currency, int? Function()? refId, int? Function()? instrumentId, List<int>? tagIds}) => TxFilters(
+  TxFilters copyWith({TypeChip? chip, String? search, int? Function()? walletId, String? Function()? currency, int? Function()? refId, int? Function()? subcategoryId, int? Function()? instrumentId, List<int>? tagIds}) => TxFilters(
         chip: chip ?? this.chip,
         search: search ?? this.search,
         walletId: walletId == null ? this.walletId : walletId(),
         currency: currency == null ? this.currency : currency(),
         refId: refId == null ? this.refId : refId(),
+        // Another category lets its subcategory go.
+        subcategoryId: subcategoryId != null ? subcategoryId() : (refId != null ? null : this.subcategoryId),
         instrumentId: instrumentId == null ? this.instrumentId : instrumentId(),
         tagIds: tagIds ?? this.tagIds,
       );
@@ -319,6 +324,11 @@ class TransactionsController {
     _loadList();
   }
 
+  void setSubcategory(int? id) {
+    filters.value = filters.value.copyWith(subcategoryId: () => id);
+    _loadList();
+  }
+
   void toggleTag(int id) {
     final tags = filters.value.tagIds;
     filters.value = filters.value.copyWith(tagIds: tags.contains(id) ? [for (final t in tags) if (t != id) t] : [...tags, id]);
@@ -446,6 +456,7 @@ class TransactionsController {
       walletId: f.walletId,
       currency: f.currency,
       refId: f.refId,
+      subcategoryId: kind == TxKind.expense ? f.subcategoryId : null,
       instrumentId: f.instrumentId,
       search: _appliedSearch.isEmpty ? null : _appliedSearch,
       tagIds: f.tagIds,

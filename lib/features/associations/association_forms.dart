@@ -23,6 +23,10 @@ Future<String?> openAssociationForm(BuildContext context, {Association? associat
 Future<String?> openAssociationPay(BuildContext context, Association association) =>
     Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _MoneyForm(association: association)));
 
+/// Corrects a payment already recorded (web «تعديل الدفعة»).
+Future<String?> openAssociationPaymentEdit(BuildContext context, Association association, AssociationPayment payment) =>
+    Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _MoneyForm(association: association, editing: payment)));
+
 Future<String?> openAssociationCollect(BuildContext context, Association association, AssociationTurn turn) =>
     Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _MoneyForm(association: association, turn: turn)));
 
@@ -261,9 +265,12 @@ class _AssociationFormState extends State<_AssociationForm> {
 
 /// Paying the next installment, or collecting a turn: the amount is the server's; date and wallet are chosen.
 class _MoneyForm extends StatefulWidget {
-  const _MoneyForm({required this.association, this.turn});
+  const _MoneyForm({required this.association, this.turn, this.editing});
 
   final Association association;
+
+  /// A payment being corrected (its date, wallet, method, fee, notes).
+  final AssociationPayment? editing;
 
   /// Collecting this turn; null: paying the next installment.
   final AssociationTurn? turn;
@@ -275,9 +282,10 @@ class _MoneyForm extends StatefulWidget {
 class _MoneyFormState extends State<_MoneyForm> {
   final _requestId = ApiClient.requestId();
   late final _amount = TextEditingController(text: widget.turn?.remaining.formatAbs().replaceAll(',', '') ?? '');
-  DateTime _date = DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-  late int? _walletId = widget.association.defaultWalletId;
-  bool _applyFee = true;
+  late DateTime _date = widget.editing?.date ?? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
+  late int? _walletId = widget.editing?.walletId ?? widget.association.defaultWalletId;
+  late bool _applyFee = widget.editing?.applyFee ?? true;
+  late final _notes = TextEditingController(text: widget.editing?.notes ?? '');
   List<Wallet>? _wallets;
   // How it was paid (InstaPay, a card… of the wallet): its own fee replaces the wallet's (server 0136).
   List<PaymentInstrument> _instruments = const [];
@@ -287,6 +295,7 @@ class _MoneyFormState extends State<_MoneyForm> {
   ButtonPhase _phase = ButtonPhase.idle;
 
   bool get _collect => widget.turn != null;
+  bool get _editing => widget.editing != null;
 
   @override
   void initState() {
@@ -305,6 +314,7 @@ class _MoneyFormState extends State<_MoneyForm> {
         _wallets = [for (final w in list) if (w.isActive && !w.isCreditCard) w];
         _instruments = [for (final i in instruments) if (i.isActive) i];
         if (!_wallets!.any((w) => w.id == _walletId)) _walletId = _wallets!.firstOrNull?.id;
+        _instrumentId = widget.editing?.instrumentId;
       });
     });
   }
@@ -312,6 +322,7 @@ class _MoneyFormState extends State<_MoneyForm> {
   @override
   void dispose() {
     _amount.dispose();
+    _notes.dispose();
     super.dispose();
   }
 
@@ -331,7 +342,9 @@ class _MoneyFormState extends State<_MoneyForm> {
     final repos = Repos.of(context);
     final a = widget.association;
     try {
-      if (_collect) {
+      if (_editing) {
+        await repos.associations.updatePayment(a.id, widget.editing!.id, date: _date, walletId: _walletId!, applyFee: _applyFee, instrumentId: _instrument?.id, notes: _notes.text);
+      } else if (_collect) {
         final full = _amount.text.trim() == widget.turn!.remaining.formatAbs().replaceAll(',', '');
         await repos.associations.collect(a.id, widget.turn!.id, date: _date, walletId: _walletId!, amount: full ? null : _amount.text.trim(), requestId: _requestId);
       } else {
@@ -341,7 +354,7 @@ class _MoneyFormState extends State<_MoneyForm> {
       if (!mounted) return;
       setState(() => _phase = ButtonPhase.success);
       await Future<void>.delayed(const Duration(milliseconds: 300));
-      if (mounted) Navigator.of(context).pop(_collect ? 'تم تسجيل القبض' : 'تم دفع القسط');
+      if (mounted) Navigator.of(context).pop(_editing ? 'تم حفظ القسط' : _collect ? 'تم تسجيل القبض' : 'تم دفع القسط');
     } on WriteFailure catch (e) {
       if (!mounted) return;
       HapticFeedback.mediumImpact();
@@ -360,7 +373,7 @@ class _MoneyFormState extends State<_MoneyForm> {
     final p = context.palette;
     final a = widget.association;
     return FormPage(
-      title: context.t(_collect ? 'قبض الدور' : 'دفع القسط {0}', [a.next?.number ?? '']),
+      title: _editing ? context.t('تعديل دفعة القسط {0}', [widget.editing!.installmentNumber]) : context.t(_collect ? 'قبض الدور' : 'دفع القسط {0}', [a.next?.number ?? '']),
       saveLabel: context.t('حفظ'),
       phase: _phase,
       formError: _formError == null ? null : context.t(_formError!),
@@ -370,7 +383,7 @@ class _MoneyFormState extends State<_MoneyForm> {
           padding: const EdgeInsets.all(14),
           child: Row(children: [
             Expanded(child: Text(_collect ? '${a.name} · ${context.t(widget.turn!.label)}' : a.name, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.textStrong))),
-            MoneyText(_collect ? widget.turn!.remaining : (a.next?.remaining ?? a.installmentAmount), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _collect ? p.income : p.textStrong)),
+            MoneyText(_editing ? widget.editing!.amount : _collect ? widget.turn!.remaining : (a.next?.remaining ?? a.installmentAmount), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _collect ? p.income : p.textStrong)),
           ]),
         ),
         if (_collect) FormSection(child: MoneyField(label: context.t('المبلغ المقبوض'), controller: _amount, error: _err('amount'))),
@@ -412,6 +425,7 @@ class _MoneyFormState extends State<_MoneyForm> {
               ),
             ),
           ),
+        if (_editing) FormSection(child: MallyTextField(label: context.t('ملاحظات (اختياري)'), controller: _notes, maxLines: 2)),
         if (_collect) Padding(padding: const EdgeInsets.only(top: 10), child: Text(context.t('القبض ليس دخلاً: هو استرداد لما دفعته في الجمعية.'), style: TextStyle(fontSize: 12, color: p.textMuted))),
       ],
     );

@@ -92,6 +92,11 @@ class _FilterSheet extends StatelessWidget {
             FilterChoice(label: context.t(kind == TxKind.income ? 'كل المصادر' : 'كل التصنيفات'), selected: f.refId == null, onTap: () => controller.setRef(null)),
             for (final r in refs) FilterChoice(label: r.name, dot: r.color == null ? null : Color(r.color!), selected: f.refId == r.id, onTap: () => controller.setRef(r.id)),
           ]),
+          if (kind == TxKind.expense && (refs.where((r) => r.id == f.refId).firstOrNull?.subcategories.isNotEmpty ?? false))
+            _ChipGroup(label: context.t('التصنيف الفرعي'), children: [
+              FilterChoice(label: context.t('كل التصنيفات الفرعية'), selected: f.subcategoryId == null, onTap: () => controller.setSubcategory(null)),
+              for (final s in refs.firstWhere((r) => r.id == f.refId).subcategories) FilterChoice(label: s.name, selected: f.subcategoryId == s.id, onTap: () => controller.setSubcategory(s.id)),
+            ]),
           if (instruments.isNotEmpty)
             _ChipGroup(label: context.t('وسيلة الدفع'), children: [
               FilterChoice(label: context.t('كل وسائل الدفع'), selected: f.instrumentId == null, onTap: () => controller.setInstrument(null)),

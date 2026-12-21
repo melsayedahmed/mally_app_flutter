@@ -26,6 +26,7 @@ import '../smart/journey_kit.dart';
 import '../sms/bank_sms_screen.dart';
 import '../smart/journey_screen.dart';
 import '../wallets/wallet_form_screen.dart';
+import '../year_review/home_banner.dart';
 import 'dashboard_controller.dart';
 import 'widgets/daily_spending.dart';
 import 'widgets/month_summary.dart';
@@ -270,6 +271,8 @@ class _DashboardScreenState extends State<DashboardScreen> {
           // Records suggested from bank messages, waiting for the user (never in the demo).
           if (!data.isDemo) const BankSmsBanner(),
           if (!_swipedOnce) box(1, const _SwipeHint()),
+          // The administrator's banner (e.g. «ملخص السنة»), above «أحدث العمليات» — the app only.
+          HomeBanner(stamp: identityHashCode(data)),
           box(2, top: _swipedOnce ? 22 : 10, SectionHeader(title: context.t('أحدث العمليات'), actions: [SectionLink(label: context.t('الكل'), onTap: widget.onOpenTransactions)])),
           const SizedBox(height: 6),
         ]),

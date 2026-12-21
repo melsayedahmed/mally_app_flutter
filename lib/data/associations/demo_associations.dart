@@ -95,4 +95,7 @@ class DemoAssociationsRepository implements AssociationsRepository {
 
   @override
   Future<void> deletePayout(int id, int payoutId) async => throw _refused;
+
+  @override
+  Future<void> updatePayment(int id, int paymentId, {required DateTime date, required int walletId, required bool applyFee, int? instrumentId, String notes = ''}) async => throw const WriteFailure(message: 'هذه العملية تحتاج الاتصال بالخادم');
 }

@@ -2,9 +2,11 @@ import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/mally_app.dart';
+import '../../app/repositories.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
+import '../../data/cards/cards_repository.dart';
 import '../../data/sms/bank_sms_parser.dart';
 import '../../data/sms/bank_sms_service.dart';
 import '../../data/wallets/payment_instruments.dart';
@@ -23,6 +25,16 @@ import '../transactions/tx_form_screen.dart';
 /// method has yet. The answer is kept as a payment method on that wallet (on the server: every phone knows it after),
 /// so the next messages about it find their wallet, and a move between two known accounts becomes one transfer.
 /// «مش حسابي» never asks about it again; «بعدين» asks next time. Returns the payment methods as they are now.
+/// The payment methods a message is matched against, with the credit cards' own last four ([withCreditCards]).
+Future<List<PaymentInstrument>> smsInstruments(AppRepositories repos) async {
+  final list = await repos.instruments.list();
+  try {
+    return withCreditCards(list, (await repos.cards.overview()).cards);
+  } catch (_) {
+    return list;
+  }
+}
+
 Future<List<PaymentInstrument>> linkUnknownEndings(BuildContext context, SmsTransaction s, List<PaymentInstrument> instruments) async {
   final sms = BankSms.instance;
   final unknown = unknownEndings(s, instruments, sms.ignoredFours);
@@ -34,7 +46,14 @@ Future<List<PaymentInstrument>> linkUnknownEndings(BuildContext context, SmsTran
   } on WriteFailure {
     return instruments;
   }
-  if (wallets.isEmpty) return instruments;
+  // Credit cards too: their number is kept on the card itself (its «آخر 4 أرقام»).
+  var cards = <CreditCard>[];
+  try {
+    cards = [for (final c in (await repos.cards.overview()).cards) if (c.status != 'archived') c];
+  } catch (_) {
+    // Without them only the wallets are offered.
+  }
+  if (wallets.isEmpty && cards.isEmpty) return instruments;
   var changed = false;
   for (final e in unknown) {
     if (!context.mounted) break;
@@ -42,10 +61,18 @@ Future<List<PaymentInstrument>> linkUnknownEndings(BuildContext context, SmsTran
       context: context,
       showDragHandle: true,
       isScrollControlled: true,
-      builder: (_) => _WhichWalletSheet(four: e.four, account: e.account, wallets: wallets),
+      builder: (_) => _WhichWalletSheet(four: e.four, account: e.account, wallets: wallets, cards: e.account ? const [] : cards),
     );
     if (answer == 'ignore') {
       await sms.ignoreFour(e.four);
+    } else if (answer is _CardPick) {
+      try {
+        final c = await repos.cards.get(answer.cardId);
+        await repos.cards.update(c.id, cardDraftOf(c, lastFour: e.four), keep: c.raw);
+        changed = true;
+      } on WriteFailure catch (err) {
+        if (context.mounted) showProblem(context, context.t(err.message));
+      }
     } else if (answer is int) {
       try {
         await repos.instruments.create(InstrumentInput(
@@ -63,18 +90,28 @@ Future<List<PaymentInstrument>> linkUnknownEndings(BuildContext context, SmsTran
   if (!changed) return instruments;
   repos.changed();
   try {
-    return await repos.instruments.list();
+    return await smsInstruments(repos);
   } on WriteFailure {
     return instruments;
   }
 }
 
+/// A credit card chosen in [_WhichWalletSheet] (a wallet is its id).
+class _CardPick {
+  const _CardPick(this.cardId);
+
+  final int cardId;
+}
+
 class _WhichWalletSheet extends StatefulWidget {
-  const _WhichWalletSheet({required this.four, required this.account, required this.wallets});
+  const _WhichWalletSheet({required this.four, required this.account, required this.wallets, this.cards = const []});
 
   final String four;
   final bool account;
   final List<Wallet> wallets;
+
+  /// Credit cards (a card number only): choosing one keeps the number on the card.
+  final List<CreditCard> cards;
 
   @override
   State<_WhichWalletSheet> createState() => _WhichWalletSheetState();
@@ -82,6 +119,13 @@ class _WhichWalletSheet extends StatefulWidget {
 
 class _WhichWalletSheetState extends State<_WhichWalletSheet> {
   int? _walletId;
+  int? _cardId;
+
+  /// The chosen card's own number, when it has another one (it is replaced).
+  String? get _replacing {
+    final four = widget.cards.where((c) => c.id == _cardId).firstOrNull?.lastFour ?? '';
+    return four.isEmpty || four == widget.four ? null : four;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -97,11 +141,39 @@ class _WhichWalletSheetState extends State<_WhichWalletSheet> {
           const SizedBox(height: 4),
           Text(context.t('هنسألك مرة واحدة بس: بعد كده أي رسالة عنه هتتسجل على المحفظة دي لوحدها.'), style: TextStyle(fontSize: 12.5, height: 1.5, color: p.textMuted)),
           const SizedBox(height: 12),
-          ChoiceGroup(label: context.t('المحفظة'), children: [
-            for (final w in widget.wallets) ChoicePill(label: w.name, dot: Color(w.color), selected: _walletId == w.id, onTap: () => setState(() => _walletId = w.id)),
-          ]),
+          if (widget.wallets.isNotEmpty)
+            ChoiceGroup(label: context.t('المحفظة'), children: [
+              for (final w in widget.wallets)
+                ChoicePill(label: w.name, dot: Color(w.color), selected: _walletId == w.id, onTap: () => setState(() {
+                    _walletId = w.id;
+                    _cardId = null;
+                  })),
+            ]),
+          if (widget.cards.isNotEmpty) ...[
+            const SizedBox(height: 10),
+            ChoiceGroup(label: context.t('بطاقات الائتمان'), children: [
+              for (final c in widget.cards)
+                ChoicePill(
+                  label: (c.lastFour ?? '').isEmpty ? c.name : '${c.name} •••• ${c.lastFour}',
+                  icon: LucideIcons.creditCard,
+                  selected: _cardId == c.id,
+                  onTap: () => setState(() {
+                    _walletId = null;
+                    _cardId = c.id;
+                  }),
+                ),
+            ]),
+          ],
+          if (_replacing case final old?) ...[
+            const SizedBox(height: 8),
+            Text(context.t('آخر 4 أرقام المحفوظة للبطاقة ({0}) هتتغير لـ {1}.', [old, widget.four]), style: TextStyle(fontSize: 12, color: p.warning)),
+          ],
           const SizedBox(height: 14),
-          FilledButton.icon(onPressed: _walletId == null ? null : () => Navigator.of(context).pop(_walletId), icon: const Icon(LucideIcons.check, size: 18), label: Text(context.t('حفظ'))),
+          FilledButton.icon(
+            onPressed: _walletId == null && _cardId == null ? null : () => Navigator.of(context).pop<Object>(_cardId != null ? _CardPick(_cardId!) : _walletId),
+            icon: const Icon(LucideIcons.check, size: 18),
+            label: Text(context.t('حفظ')),
+          ),
           const SizedBox(height: 6),
           Row(children: [
             Expanded(child: TextButton(onPressed: () => Navigator.of(context).pop('later'), child: Text(context.t('بعدين')))),
@@ -127,11 +199,11 @@ Future<List<PaymentInstrument>> recordSuggestion(BuildContext context, SmsTransa
     builder: (_) => move != null
         ? TxFormScreen(
             kind: FormKind.transfer,
-            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: move.from.walletId, instrumentId: move.from.id, toWalletId: move.to.walletId, toInstrumentId: move.to.id),
+            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: move.from.walletId, instrumentId: instrumentIdForRecord(move.from), toWalletId: move.to.walletId, toInstrumentId: instrumentIdForRecord(move.to)),
           )
         : TxFormScreen(
             kind: s.direction == SmsDirection.debit ? FormKind.expense : FormKind.income,
-            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: i?.id, description: s.merchant),
+            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: instrumentIdForRecord(i), description: s.merchant),
           ),
   ));
   if (saved == null) return instruments;
@@ -163,7 +235,7 @@ class _BankSmsScreenState extends State<BankSmsScreen> {
 
   Future<void> _loadInstruments() async {
     try {
-      final list = await Repos.of(context).instruments.list();
+      final list = await smsInstruments(Repos.of(context));
       if (mounted) setState(() => _instruments = list);
     } catch (_) {
       // Without them a suggestion opens without a wallet.
@@ -395,7 +467,7 @@ Future<bool> confirmBankSmsOnOpen(BuildContext context) async {
   final sms = BankSms.instance;
   List<PaymentInstrument> instruments = const [];
   try {
-    instruments = await Repos.of(context).instruments.list();
+    instruments = await smsInstruments(Repos.of(context));
   } catch (_) {
     // Without them a suggestion opens without a wallet.
   }

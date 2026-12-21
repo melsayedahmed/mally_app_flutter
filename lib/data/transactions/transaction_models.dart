@@ -110,10 +110,19 @@ class TxRecord {
     this.instrumentId,
     this.instrumentName,
     this.instrumentKind,
+    this.subcategoryId,
+    this.subcategoryName,
   });
 
   final TxKind kind;
   final int id;
+
+  /// Expense: its subcategory (of the category), or null — the category alone.
+  final int? subcategoryId;
+  final String? subcategoryName;
+
+  /// What a list shows: «أكل · غدا», or the category / source alone.
+  String get refLabel => subcategoryName == null ? refName : '$refName · $subcategoryName';
 
   /// The record's day (the API's ISO date).
   final DateTime date;
@@ -272,11 +281,14 @@ class InstrumentOption {
 /// A category (with its colour) or an income source.
 @immutable
 class RefOption {
-  const RefOption({required this.id, required this.name, this.color});
+  const RefOption({required this.id, required this.name, this.color, this.subcategories = const []});
 
   final int id;
   final String name;
   final int? color;
+
+  /// A category's subcategories (empty for everything else).
+  final List<RefOption> subcategories;
 }
 
 /// What the filter sheet offers (master data).
@@ -305,12 +317,16 @@ class TxQuery {
     this.walletId,
     this.currency,
     this.refId,
+    this.subcategoryId,
     this.instrumentId,
     this.search,
     this.tagIds = const [],
     this.page = 1,
     this.pageSize = 30,
   });
+
+  /// Expenses: only this subcategory.
+  final int? subcategoryId;
 
   final TxKind kind;
   final int year;
@@ -330,7 +346,7 @@ class TxQuery {
   final int page;
   final int pageSize;
 
-  TxQuery atPage(int page) => TxQuery(kind: kind, year: year, month: month, walletId: walletId, currency: currency, refId: refId, instrumentId: instrumentId, search: search, tagIds: tagIds, page: page, pageSize: pageSize);
+  TxQuery atPage(int page) => TxQuery(kind: kind, year: year, month: month, walletId: walletId, currency: currency, refId: refId, subcategoryId: subcategoryId, instrumentId: instrumentId, search: search, tagIds: tagIds, page: page, pageSize: pageSize);
 
   /// The query string the API takes (sorted by date, newest first, like the phone web page).
   Map<String, String> toParameters() => {
@@ -339,6 +355,7 @@ class TxQuery {
         'walletId': ?walletId?.toString(),
         'currency': ?currency,
         if (refId != null) (kind == TxKind.income ? 'incomeSourceId' : 'categoryId'): '$refId',
+        if (kind == TxKind.expense && subcategoryId != null) 'subcategoryId': '$subcategoryId',
         'instrumentId': ?instrumentId?.toString(),
         'search': ?search,
         if (tagIds.isNotEmpty) 'tagIds': tagIds.join(','),

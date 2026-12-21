@@ -83,6 +83,9 @@ void main() {
       final bank = read('تم إضافة تحويل لحظي لحسابكم رقم xxx1111 بمبلغ 5 جم من شخص ما رقم مرجعي 123456789012 يوم 2026-01-01 الساعه 14:56 للمزيد اتصل علي 10000')!;
       expect((bank.direction, bank.amount, bank.lastFour), (SmsDirection.credit, '5', '1111'));
       expect(read('تم شحن رصيدك بنجاح'), isNull);
+      // e& money's English transfer, with its fee, balance and offer lines.
+      final eand = read('75.00 EGP successfully transferred to number 01000000000 Transfer fees is  1.00 EGP. \nYour avaiable wallet balance is 1476.58 EGP and cashback balance is 0.00.\nFor etisalat money balance inquiry call *777*4# with etisalat money enjoy service fixed fee Cashout with EGP 5 & transfer with EGP 1', sender: 'e& Cash')!;
+      expect((eand.direction, eand.amount, eand.currency), (SmsDirection.debit, '75.00', 'EGP'));
     });
 
     test('a bank\'s instant transfer told without «to» (invented values): out, the amount', () {
@@ -107,7 +110,7 @@ void main() {
     test('wallet senders as phones name them are asked for (the phone keeps letters and digits, case ignored)', () {
       String fold(String s) => s.toLowerCase().replaceAll(RegExp(r'[^\p{L}\p{N}]', unicode: true), '');
       bool known(String address) => kBankSmsSenders.map(fold).any((w) => fold(address) == w || (w.length >= 3 && fold(address).contains(w)));
-      for (final a in ['VF-Cash', 'Vodafone Cash', 'e& money', 'Etisalat Cash', 'Orange Money', 'Orange Cash', 'WE Pay', 'WE', 'InstaPay', 'Banque Misr', 'Telda']) {
+      for (final a in ['VF-Cash', 'Vodafone Cash', 'e& money', 'e& Cash', 'Etisalat Cash', 'Orange Money', 'Orange Cash', 'WE Pay', 'WE', 'InstaPay', 'Banque Misr', 'Telda']) {
         expect(known(a), isTrue, reason: a);
       }
       expect(known('Amazon'), isFalse);
@@ -468,6 +471,7 @@ void main() {
         await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
         await steps(tester, 12);
       }
+      await steps(tester, 12); // The payment methods and the cards read again (the demo's own delays).
       final made = (await tester.runAsync(repos.instruments.list))!.where((i) => i.lastFour == '1111' || i.lastFour == '2222').map((i) => (i.lastFour, i.walletId, i.name, i.kind)).toSet();
       expect(made, {('1111', 1, 'حساب •••• 1111', InstrumentKind.bankingApp), ('2222', 2, 'حساب •••• 2222', InstrumentKind.bankingApp)});
       // The form that opens is one transfer, from «كاش» to «البنك».
@@ -495,6 +499,38 @@ void main() {
       await tester.tap(find.text('تسجيل'));
       await steps(tester, 12);
       expect(find.textContaining('آخره 3333'), findsNothing);
+    });
+
+    testWidgets('a card number: credit cards are offered too; choosing one keeps the number on the card, and its messages go to it', (tester) async {
+      source.messages = [_sms(4, 'تم خصم مبلغ 220.00 جنيه من بطاقتكم رقم ****4771 لدى OPENAI')];
+      await tester.runAsync(() => BankSms.instance.enable());
+      final repos = await host(tester, const BankSmsScreen());
+      await steps(tester);
+      await tester.tap(find.text('تسجيل'));
+      await steps(tester, 12);
+      expect(find.text('الكارت اللي آخره 4771 تبع أنهي محفظة؟'), findsOneWidget);
+      expect(find.text('بطاقات الائتمان'), findsOneWidget);
+      await tester.tap(find.widgetWithText(ChoicePill, 'فيزا البنك •••• 7310'));
+      await steps(tester, 2);
+      expect(find.text('آخر 4 أرقام المحفوظة للبطاقة (7310) هتتغير لـ 4771.'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'حفظ'));
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 600)));
+      await steps(tester, 24);
+      expect((await tester.runAsync(() => repos.cards.get(1)))!.lastFour, '4771');
+      expect((await tester.runAsync(repos.instruments.list))!.where((i) => i.lastFour == '4771'), isEmpty, reason: 'kept on the card, not as a payment method');
+      expect(find.widgetWithText(TextField, '220.00'), findsOneWidget, reason: 'the add form, filled in');
+      await tester.binding.handlePopRoute();
+      await steps(tester, 12);
+      expect(find.textContaining('فيزا البنك · بطاقة ائتمان •••• 4771'), findsOneWidget, reason: 'the next look knows the card');
+    });
+
+    test('a credit card\'s own number matches its wallet, never sent as a payment method', () async {
+      final card = (await demoRepos().cards.overview()).cards.first;
+      final all = withCreditCards(const [], [card]);
+      final s = read('تم خصم 99 جنيه من بطاقتكم رقم ****${card.lastFour}')!;
+      final i = instrumentForSms(s, all)!;
+      expect((i.walletId, i.walletName, instrumentIdForRecord(i)), (card.walletId, card.name, null));
+      expect(unknownEndings(s, all, const {}), isEmpty);
     });
 
     testWidgets('opening the app: each suggestion asked one by one — «مش عملية» drops it, «بعدين» leaves the rest waiting', (tester) async {

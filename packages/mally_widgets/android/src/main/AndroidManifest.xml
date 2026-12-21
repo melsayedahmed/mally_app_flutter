@@ -14,5 +14,12 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/mally_widget_uncle_info" />
         </receiver>
+        <!-- «مصروف» (1×1): a tap opens the expense form. -->
+        <receiver android:name="app.mali.widgets.ExpenseWidget" android:exported="false" android:label="@string/mally_widget_expense_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/mally_widget_expense_info" />
+        </receiver>
     </application>
 </manifest>

@@ -1,8 +1,8 @@
 import SwiftUI
 import WidgetKit
 
-// The home-screen widgets on iPhone: «فاضل كام» (what you can spend today, «+ مصروف» and the month's top categories)
-// and «عم فلوس» (his last comment). The app writes what to show in the App Group (packages/mally_widgets); nothing is
+// The home-screen widgets on iPhone: «فاضل كام» (what you can spend today, «+ مصروف» and the month's top categories),
+// «عم فلوس» (his last comment) and «مصروف» (small: one tap opens the expense form). The app writes what to show in the App Group (packages/mally_widgets); nothing is
 // computed here and nothing leaves the phone. Amounts are hidden while the app lock is on.
 
 private let appGroup = "group.app.mali.mally"
@@ -162,10 +162,37 @@ struct UncleWidget: Widget {
     }
 }
 
+// ---------------------------------------------------------------- «مصروف» (small)
+
+/// One tap opens the expense form; no figures, so nothing to hide while the app lock is on.
+struct ExpenseView: View {
+    let entry: Entry
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("+").font(.system(size: 30, weight: .bold)).foregroundColor(Color(red: 0.02, green: 0.31, blue: 0.23))
+                .frame(width: 54, height: 54).background(gold).clipShape(RoundedRectangle(cornerRadius: 16))
+            Text("مصروف").font(.system(size: 14, weight: .bold)).foregroundColor(.white)
+        }
+        .widgetURL(link("expense"))
+        .widgetBackground(green)
+    }
+}
+
+struct ExpenseWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MallyExpense", provider: Provider()) { entry in ExpenseView(entry: entry) }
+            .configurationDisplayName("مالي · مصروف")
+            .description("ضغطة واحدة لتسجيل مصروف")
+            .supportedFamilies([.systemSmall])
+    }
+}
+
 @main
 struct MallyWidgetsBundle: WidgetBundle {
     var body: some Widget {
         SpendWidget()
         UncleWidget()
+        ExpenseWidget()
     }
 }

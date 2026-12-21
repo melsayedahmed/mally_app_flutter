@@ -4,4 +4,7 @@
     <string name="mally_widget_uncle_label">مالي · عم فلوس</string>
     <string name="mally_widget_uncle_description">آخر تعليق لعم فلوس على مصروفك</string>
     <string name="mally_widget_open">افتح مالي عشان يتحدّث</string>
+    <string name="mally_widget_expense_label">مالي · مصروف</string>
+    <string name="mally_widget_expense_description">ضغطة واحدة لتسجيل مصروف</string>
+    <string name="mally_widget_expense_text">مصروف</string>
 </resources>

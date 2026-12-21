@@ -746,6 +746,9 @@ abstract class WealthRepository {
   Future<CertificatesOverview> certificates();
   Future<Certificate> certificate(int id);
   Future<int> createCertificate(Json body);
+
+  /// «تعديل الشهادة»: only the fields that changed (certificateUpdateSchema).
+  Future<void> updateCertificate(int id, Json changes);
   Future<void> deleteCertificate(int id);
   Future<void> receiveReturn(int id, int returnId, Json body);
   Future<void> undoReturn(int id, int returnId);
@@ -774,6 +777,9 @@ abstract class WealthRepository {
   Future<void> deleteZakat(int id);
   Future<void> addZakatPayment(Json body);
   Future<void> deleteZakatPayment(int id);
+
+  /// «تعديل دفعة زكاة»: its date, amount and notes.
+  Future<void> updateZakatPayment(int id, Json body);
   /// Save what counts for zakat (includeGold, includeCertificates, extra): a settings patch.
   Future<void> setZakatChoices(Json patch);
   Future<void> setHawlStart(DateTime? date);
@@ -816,6 +822,9 @@ class ApiWealthRepository implements WealthRepository {
   Future<CertificatesOverview> certificates() => guardWrite(() async => CertificatesOverview.fromJson(await _get('/certificates')));
   @override
   Future<Certificate> certificate(int id) => guardWrite(() async => Certificate.fromJson(await _get('/certificates/$id')));
+  @override
+  Future<void> updateCertificate(int id, Json changes) => guardWrite(() => _api.patch('/certificates/$id', changes));
+
   @override
   Future<int> createCertificate(Json body) => guardWrite(() async => (await _api.post('/certificates', {...body, 'requestId': ApiClient.requestId()}) as Json)['id'] as int);
   @override
@@ -866,6 +875,9 @@ class ApiWealthRepository implements WealthRepository {
   Future<void> addZakatPayment(Json body) => guardWrite(() => _api.post('/zakat/payments', body));
   @override
   Future<void> deleteZakatPayment(int id) => guardWrite(() => _api.delete('/zakat/payments/$id'));
+
+  @override
+  Future<void> updateZakatPayment(int id, Json body) => guardWrite(() => _api.patch('/zakat/payments/$id', body));
   @override
   Future<void> setZakatChoices(Json patch) => guardWrite(() => _api.put('/zakat/settings', patch));
 
@@ -908,6 +920,9 @@ class UnavailableWealthRepository implements WealthRepository {
   Future<Certificate> certificate(int id) async => throw serverOnly;
   @override
   Future<int> createCertificate(Json body) async => throw serverOnly;
+
+  @override
+  Future<void> updateCertificate(int id, Json changes) async => throw serverOnly;
   @override
   Future<void> deleteCertificate(int id) async => throw serverOnly;
   @override
@@ -954,6 +969,9 @@ class UnavailableWealthRepository implements WealthRepository {
   Future<void> addZakatPayment(Json body) async => throw serverOnly;
   @override
   Future<void> deleteZakatPayment(int id) async => throw serverOnly;
+
+  @override
+  Future<void> updateZakatPayment(int id, Json body) async => throw serverOnly;
 
   @override
   Future<void> setZakatChoices(Json patch) async => throw serverOnly;

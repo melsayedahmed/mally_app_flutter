@@ -20,14 +20,16 @@ import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
 import '../../ui/widgets/surfaces.dart';
 import 'installments_screen.dart' show planStatusLabels;
+import 'line_look.dart';
+import 'plan_actions.dart';
 
-const _lineStatus = {'upcoming': 'قادم', 'due': 'مستحق', 'partial': 'مدفوع جزئياً', 'paid': 'مدفوع', 'overdue': 'متأخر', 'cancelled': 'ملغى'};
 const _methods = {'interest_free': 'بدون فوائد', 'fixed_charge': 'تكلفة تمويل ثابتة', 'flat_rate': 'نسبة ثابتة', 'reducing_balance': 'متناقصة'};
 
 /// One installment plan (web InstallmentPlanPage): the purchase, what is paid
-/// and left, each installment (pay one — from a wallet or without one — or mark
-/// it unpaid again); pay the plan off early at the bank's quote; cancel or
-/// delete it with a reason.
+/// and left, each installment (its own page: pay, mark unpaid, correct or assign
+/// a payment, move its due date, change its number); edit the plan, pay several
+/// installments, reschedule, undo the down payment, pay it off early at the
+/// bank's quote; cancel or delete it with a reason.
 class PlanDetailScreen extends StatefulWidget {
   const PlanDetailScreen({super.key, required this.id});
 
@@ -66,22 +68,12 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
     }
   }
 
-  Future<void> _line(PlanLine line) async {
-    final plan = _plan!;
-    if (line.isPaid) {
-      if (line.status == 'cancelled' || line.locked) return;
-      final reason = await askReason(context, title: context.t('إلغاء سداد القسط'), message: context.t('تُعكس دفعات هذا القسط وتبقى في السجل بالسبب الذي تكتبه.'), confirmLabel: context.t('إلغاء السداد'));
-      if (reason == null) return;
-      try {
-        await _repos.installments.unpayLine(line.id, reason);
-        _repos.changed();
-        if (mounted) showDone(context, context.t('أصبح القسط غير مدفوع'));
-      } on WriteFailure catch (e) {
-        if (mounted) showProblem(context, context.t(e.message));
-      }
-      return;
-    }
-    final message = await Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PayLineForm(plan: plan, line: line)));
+  /// One installment's page: pay it, mark it unpaid, correct or assign a payment, move its due date, change its number.
+  Future<void> _line(PlanLine line) => openLine(context, widget.id, line.id, payForm: (plan, l) => _PayLineForm(plan: plan, line: l));
+
+  /// Pays the next installment straight away.
+  Future<void> _payNext(PlanLine line) async {
+    final message = await Navigator.of(context).push<String>(MaterialPageRoute(fullscreenDialog: true, builder: (_) => _PayLineForm(plan: _plan!, line: line)));
     if (message != null && mounted) showDone(context, context.t(message));
   }
 
@@ -136,8 +128,19 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
             PopupMenuButton<String>(
               tooltip: context.t('خيارات'),
               icon: Icon(LucideIcons.ellipsisVertical, color: p.text),
-              onSelected: (v) => v == 'cancel' ? _cancel() : _delete(),
+              onSelected: (v) => switch (v) {
+                'edit' => openEditPlan(context, pl),
+                'pay' => openPayPlan(context, pl),
+                'reschedule' => openReschedule(context, pl),
+                'undoDown' => openUndoDownPayment(context, pl),
+                'cancel' => _cancel(),
+                _ => _delete(),
+              },
               itemBuilder: (_) => [
+                PopupMenuItem(value: 'edit', child: Text(context.t('تعديل بيانات الخطة'))),
+                if (pl.isActive && pl.lines.any((l) => !l.superseded && l.remaining.isPositive)) PopupMenuItem(value: 'pay', child: Text(context.t('سداد أقساط'))),
+                if (pl.isActive) PopupMenuItem(value: 'reschedule', child: Text(context.t('إعادة جدولة الأقساط القادمة'))),
+                if (pl.isActive && pl.downPayment.isPositive) PopupMenuItem(value: 'undoDown', child: Text(context.t('التراجع عن تسجيل المقدم'))),
                 if (pl.isActive && pl.canCancel) PopupMenuItem(value: 'cancel', child: Text(context.t('إلغاء الخطة'))),
                 PopupMenuItem(value: 'delete', child: Text(context.t('حذف عملية الشراء نهائياً'), style: TextStyle(color: p.expense))),
               ],
@@ -170,7 +173,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                           const SizedBox(height: 14),
                           Row(children: [
                             if (pl.next != null)
-                              Expanded(child: SheetButton(icon: LucideIcons.banknote, label: context.t('دفع القسط القادم'), color: MallyColors.brand600, onTap: () => _line(pl.lines.firstWhere((l) => !l.isPaid)))),
+                              Expanded(child: SheetButton(icon: LucideIcons.banknote, label: context.t('دفع القسط القادم'), color: MallyColors.brand600, onTap: () => _payNext(pl.lines.firstWhere((l) => !l.isPaid)))),
                             if (pl.next != null) const SizedBox(width: 10),
                             Expanded(child: SheetButton(label: context.t('سداد مبكر'), onTap: _settle)),
                           ]),
@@ -201,7 +204,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
                         ],
                       ]),
                     ),
-                    if (pl.isActive) Padding(padding: const EdgeInsets.only(top: 8), child: Text(context.t('اضغط قسطاً لدفعه، أو قسطاً مدفوعاً لإلغاء سداده.'), style: TextStyle(fontSize: 12, color: p.textMuted))),
+                    if (pl.isActive) Padding(padding: const EdgeInsets.only(top: 8), child: Text(context.t('اضغط قسطاً لسداده أو تصحيح سداده أو تغيير موعده ورقمه.'), style: TextStyle(fontSize: 12, color: p.textMuted))),
                   ],
                 ),
               ),
@@ -223,14 +226,9 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
 
   Widget _lineRow(BuildContext context, InstallmentPlan pl, PlanLine l) {
     final p = context.palette;
-    final (bg, fg) = switch (l.status) {
-      'paid' => (p.incomeSoft, p.income),
-      'overdue' => (p.expenseSoft, p.expense),
-      'partial' || 'due' => (p.warningSoft, p.warning),
-      _ => (p.neutralSoft, p.textMuted),
-    };
+    final (bg, fg, label) = installmentLineLook(context, l.status, l.dueDate);
     return Pressable(
-      onTap: pl.isActive ? () => _line(l) : null,
+      onTap: () => _line(l),
       scale: 0.985,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
@@ -240,7 +238,7 @@ class _PlanDetailScreenState extends State<PlanDetailScreen> {
           Expanded(
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Text(context.longDate(l.dueDate), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.text)),
-              Text(context.t(_lineStatus[l.status] ?? l.status), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
+              Text(context.t(label), style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: fg)),
             ]),
           ),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [

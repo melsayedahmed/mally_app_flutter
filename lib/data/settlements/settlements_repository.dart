@@ -334,6 +334,9 @@ abstract interface class SettlementsRepository {
 
   Future<Settlement> deleteRepayment(SettlementKind kind, int id, int repaymentId);
 
+  /// Corrects a payment (its date, amount, wallet, notes); the wallet follows it.
+  Future<Settlement> updateRepayment(SettlementKind kind, int id, int repaymentId, RepaymentDraft draft);
+
   Future<SchedulePreview> previewSchedule({required String principal, required DateTime date, required LoanTermsDraft terms});
 
   /// Pays an installment loan off early from [walletId] (the server works out what is owed).
@@ -378,6 +381,13 @@ class ApiSettlementsRepository implements SettlementsRepository {
   @override
   Future<Settlement> deleteRepayment(SettlementKind kind, int id, int repaymentId) => guardWrite(() async {
         await _api.delete('/${kind.path}/$id/repayments/$repaymentId');
+        return get(kind, id);
+      });
+
+  @override
+  Future<Settlement> updateRepayment(SettlementKind kind, int id, int repaymentId, RepaymentDraft draft) => guardWrite(() async {
+        final body = draft.toJson(kind)..remove('installmentId');
+        await _api.patch('/${kind.path}/$id/repayments/$repaymentId', body);
         return get(kind, id);
       });
 

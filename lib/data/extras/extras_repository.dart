@@ -17,6 +17,15 @@ class ExtrasRepository extends ServerRepo {
 
   Future<void> deleteMaster(String resource, int id) => delete('/$resource/$id');
 
+  /// A category's subcategories (each answer is the category with all of them, as listed).
+  Future<Json> addSubcategory(int categoryId, {required String name, String? monthlyBudget}) async =>
+      await post('/categories/$categoryId/subcategories', {'name': name.trim(), 'monthlyBudget': monthlyBudget}) as Json;
+
+  Future<Json> saveSubcategory(int id, {required String name, String? monthlyBudget}) async => await patch('/subcategories/$id', {'name': name.trim(), 'monthlyBudget': monthlyBudget}) as Json;
+
+  /// Its expenses stay in the category.
+  Future<Json> deleteSubcategory(int id) async => await delete('/subcategories/$id') as Json;
+
   // ---------------------------------------------------------------- transaction tags
   Future<List<Json>> tags() => fetchList('/transaction-tags');
 

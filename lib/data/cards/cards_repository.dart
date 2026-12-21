@@ -125,7 +125,7 @@ class CardStatementRef {
         id: j['id'] as int,
         closingDate: j.dayOrNull('closingDate') ?? j.dayOrNull('periodEnd') ?? j.day('dueDate'),
         dueDate: j.day('dueDate'),
-        total: j.moneyOrNull('total') ?? j.moneyOrNull('amount') ?? Money.zero,
+        total: j.moneyOrNull('balance') ?? j.moneyOrNull('total') ?? j.moneyOrNull('amount') ?? Money.zero,
         remaining: j.moneyOrNull('remaining') ?? Money.zero,
         status: j.str('status') ?? '',
       );
@@ -322,6 +322,24 @@ class CardDraft {
       };
 }
 
+/// The card's settings as stored, to send back with one change (the card form's own fields; the rest kept by `keep`).
+CardDraft cardDraftOf(CreditCard c, {String? lastFour}) => CardDraft(
+      name: c.name,
+      issuer: c.issuer ?? '',
+      lastFour: lastFour ?? c.lastFour ?? '',
+      creditLimit: c.creditLimit.formatAbs().replaceAll(',', ''),
+      repaymentMode: c.repaymentMode,
+      repaymentDays: c.repaymentDays,
+      statementClosingDay: c.statementClosingDay,
+      dueRule: c.dueRule ?? 'days_after_close',
+      paymentDueDays: c.paymentDueDays,
+      paymentDueDay: c.paymentDueDay,
+      minPaymentType: c.minPaymentType,
+      minPaymentValue: c.minPaymentValue,
+      overLimitPolicy: c.overLimitPolicy,
+      notes: c.notes ?? '',
+    );
+
 abstract interface class CardsRepository {
   Future<CardsOverview> overview();
 
@@ -351,6 +369,9 @@ abstract interface class CardsRepository {
   Future<void> reverseRepayment(int cardId, int transferId, {String reason = ''});
 
   Future<void> deleteRepayment(int cardId, int transferId);
+
+  /// One statement: its charges, the installments billed on it and the credits after it closed.
+  Future<Json> statement(int cardId, int statementId);
 }
 
 class ApiCardsRepository implements CardsRepository {
@@ -421,4 +442,7 @@ class ApiCardsRepository implements CardsRepository {
 
   @override
   Future<void> deleteRepayment(int cardId, int transferId) => guardWrite(() => _api.delete('/credit-cards/$cardId/repayments/$transferId'));
+
+  @override
+  Future<Json> statement(int cardId, int statementId) => guardWrite(() async => await _api.get('/credit-cards/$cardId/statements/$statementId') as Json);
 }

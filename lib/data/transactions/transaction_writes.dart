@@ -9,7 +9,7 @@ import 'transaction_models.dart';
 
 /// What an income or expense form sends (incomeCreateSchema / expenseCreateSchema and their updates).
 class TxDraft {
-  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const [], this.instrumentId});
+  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const [], this.instrumentId, this.subcategoryId});
 
   final TxKind kind;
   final DateTime date;
@@ -32,6 +32,9 @@ class TxDraft {
   /// The payment instrument (P1·S7), of the record's own wallet: optional, never part of a figure.
   final int? instrumentId;
 
+  /// Expenses: a subcategory of the category (optional).
+  final int? subcategoryId;
+
   /// A new record leaves out "none"; an edit sends it ([forEdit]), so none removes the one it had.
   Json toJson({bool forEdit = false}) => {
         'date': isoDay(date),
@@ -42,6 +45,7 @@ class TxDraft {
         'notes': notes.trim(),
         if (kind == TxKind.expense && applyFee != null) 'applyFee': applyFee,
         if (instrumentId != null || forEdit) 'instrumentId': instrumentId,
+        if (kind == TxKind.expense && (subcategoryId != null || forEdit)) 'subcategoryId': subcategoryId,
       };
 }
 

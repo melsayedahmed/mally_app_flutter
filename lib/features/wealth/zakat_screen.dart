@@ -149,7 +149,16 @@ class _ZakatScreenState extends State<ZakatScreen> {
               hint: pay.notes,
               value: Row(mainAxisSize: MainAxisSize.min, children: [
                 SignedMoney(pay.amount),
-                IconButton(visualDensity: VisualDensity.compact, tooltip: context.t('حذف'), icon: Icon(LucideIcons.trash2, size: 16, color: p.textMuted), onPressed: () => runAction(context, () => repos.wealth.deleteZakatPayment(pay.id), 'تم الحذف')),
+                PopupMenuButton<String>(
+                  tooltip: context.t('خيارات'),
+                  style: const ButtonStyle(visualDensity: VisualDensity.compact),
+                  icon: Icon(LucideIcons.ellipsisVertical, size: 16, color: p.textMuted),
+                  onSelected: (v) => v == 'edit' ? openForm(context, ZakatPaymentFormScreen(editing: pay)) : runAction(context, () => repos.wealth.deleteZakatPayment(pay.id), 'تم الحذف'),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(value: 'edit', child: Text(context.t('تعديل'))),
+                    PopupMenuItem(value: 'delete', child: Text(context.t('حذف'), style: TextStyle(color: p.expense))),
+                  ],
+                ),
               ]),
             ),
           FigureRow(label: context.t('الإجمالي'), strong: true, value: SignedMoney(o.paid)),
@@ -160,16 +169,19 @@ class _ZakatScreenState extends State<ZakatScreen> {
 }
 
 class ZakatPaymentFormScreen extends StatefulWidget {
-  const ZakatPaymentFormScreen({super.key});
+  const ZakatPaymentFormScreen({super.key, this.editing});
+
+  /// A payment being edited (web «تعديل دفعة زكاة»); null: a new one.
+  final ({int id, DateTime date, Money amount, String? notes})? editing;
 
   @override
   State<ZakatPaymentFormScreen> createState() => _ZakatPaymentFormScreenState();
 }
 
 class _ZakatPaymentFormScreenState extends State<ZakatPaymentFormScreen> with FormStateKit {
-  final _amount = TextEditingController();
-  final _notes = TextEditingController();
-  DateTime _on = today();
+  late final _amount = TextEditingController(text: widget.editing?.amount.formatAbs().replaceAll(',', '') ?? '');
+  late final _notes = TextEditingController(text: widget.editing?.notes ?? '');
+  late DateTime _on = widget.editing?.date ?? today();
 
   @override
   void dispose() {
@@ -180,14 +192,20 @@ class _ZakatPaymentFormScreenState extends State<ZakatPaymentFormScreen> with Fo
 
   @override
   Widget build(BuildContext context) => FormPage(
-        title: context.t('تسجيل دفعة زكاة'),
+        title: context.t(widget.editing == null ? 'تسجيل دفعة زكاة' : 'تعديل دفعة زكاة'),
         saveLabel: context.t('حفظ'),
         phase: phase,
         dirty: dirty,
         formError: formError == null ? null : context.t(formError!),
         onSave: () {
           if (invalid({if (!amountOk(_amount.text)) 'amount': 'أدخل مبلغاً صحيحاً'})) return;
-          submit(() => Repos.of(context).wealth.addZakatPayment({'date': isoDay(_on), 'amount': _amount.text.trim(), 'notes': _notes.text.trim()}), 'تم تسجيل الدفعة');
+          final body = {'date': isoDay(_on), 'amount': _amount.text.trim(), 'notes': _notes.text.trim()};
+          final e = widget.editing;
+          if (e != null) {
+            submit(() => Repos.of(context).wealth.updateZakatPayment(e.id, body), 'تم تعديل الدفعة');
+          } else {
+            submit(() => Repos.of(context).wealth.addZakatPayment(body), 'تم تسجيل الدفعة');
+          }
         },
         children: [
           MoneyField(label: context.t('المبلغ'), controller: _amount, error: err('amount'), onChanged: (_) => touch()),

@@ -186,8 +186,9 @@ class PeriodSummary {
 // ---------------------------------------------------------------- spending
 
 class CategorySpending {
-  const CategorySpending({required this.id, required this.name, required this.color, required this.current, required this.count, required this.previous, required this.average, required this.lastYear, required this.changeVsPrevious, required this.changeVsPreviousPercent, required this.changeVsAveragePercent, required this.sharePercent, required this.months, required this.trend, required this.drivers});
+  const CategorySpending({required this.id, required this.name, required this.color, required this.current, required this.count, required this.previous, required this.average, required this.lastYear, required this.changeVsPrevious, required this.changeVsPreviousPercent, required this.changeVsAveragePercent, required this.sharePercent, required this.months, required this.trend, required this.drivers, this.subcategories = const []});
   factory CategorySpending.fromJson(Json j) => CategorySpending(
+        subcategories: [for (final s in j.list('subcategories')) (name: s.str('name') ?? '', amount: s.money('amount'), sharePercent: s.str('sharePercent'))],
         id: j['id'] as int,
         name: j.str('name') ?? '',
         color: j.colorOrNull('color'),
@@ -204,6 +205,8 @@ class CategorySpending {
         trend: j.str('trend'),
         drivers: j['drivers'] == null ? null : (count: (j['drivers'] as Json).money('countEffect'), size: (j['drivers'] as Json).money('sizeEffect')),
       );
+  /// This month's spending by subcategory (share of the category).
+  final List<({String name, Money amount, String? sharePercent})> subcategories;
   final int id;
   final String name;
   final int? color;

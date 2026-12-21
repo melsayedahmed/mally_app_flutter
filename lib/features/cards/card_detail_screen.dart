@@ -15,6 +15,8 @@ import '../../ui/widgets/states.dart';
 import '../installments/plan_form_screen.dart';
 import 'card_forms.dart';
 import 'cards_screen.dart' show CardTile;
+import 'statement_screen.dart';
+import '../installments/installments_screen.dart' show openPlan;
 
 /// The web's names (CreditCardDetailPage) for what the server lists; anything else is purchases.
 const _obligationKinds = {'statement': 'كشف حساب', 'unbilled': 'مشتريات لم تُفوتر', 'installment': 'قسط', 'scheduled': 'قسط مستقبلي', 'opening': 'الرصيد السابق', 'initial': 'رصيد افتتاحي', 'purchase': 'مشتريات'};
@@ -204,11 +206,12 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
                       ),
                     ],
                     const SizedBox(height: 16),
-                    Segmented<String>(options: [('dues', context.t('المستحقات')), ('purchases', context.t('المشتريات')), ('payments', context.t('المدفوعات'))], value: _tab, onChanged: (v) => setState(() => _tab = v)),
+                    Segmented<String>(options: [('dues', context.t('المستحقات')), ('purchases', context.t('المشتريات')), ('payments', context.t('المدفوعات')), ('statements', context.t('الكشوف'))], value: _tab, onChanged: (v) => setState(() => _tab = v)),
                     const SizedBox(height: 12),
                     switch (_tab) {
                       'purchases' => _purchases(context, c),
                       'payments' => _payments(context, c),
+                      'statements' => _statements(context, c),
                       _ => _dues(context, c),
                     },
                   ],
@@ -282,6 +285,7 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
             context,
             title: ch.description ?? ch.categoryName ?? context.t('شراء'),
             subtitle: [context.shortDate(ch.date), ?ch.categoryName, if (ch.installmentPlanId != null) context.t('مقسّط')].join(' · '),
+            onTap: ch.installmentPlanId == null ? null : () => openPlan(context, ch.installmentPlanId!),
             trailing: Row(mainAxisSize: MainAxisSize.min, children: [
               MoneyText(-ch.amount, signed: true, currency: c.currency, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.text)),
               if (ch.isPurchase && !ch.locked)
@@ -297,6 +301,28 @@ class _CardDetailScreenState extends State<CardDetailScreen> {
           ),
       ],
       'لا توجد مشتريات',
+    );
+  }
+
+  /// The card's statements, newest first: each opens with its charges and installments.
+  Widget _statements(BuildContext context, CreditCard c) {
+    final p = context.palette;
+    return _list(
+      context,
+      [
+        for (final st in c.statements)
+          _row(
+            context,
+            title: context.t('كشف {0}', [context.shortDate(st.closingDate)]),
+            subtitle: '${context.t('يستحق')} ${context.longDate(st.dueDate)}',
+            onTap: () => openStatement(context, cardId: c.id, statementId: st.id, currency: c.currency),
+            trailing: Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              MoneyText(st.total, currency: c.currency, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.textStrong)),
+              if (st.remaining.isPositive) Row(mainAxisSize: MainAxisSize.min, children: [Text('${context.t('المتبقي')} ', style: TextStyle(fontSize: 10.5, color: p.textMuted)), MoneyText(st.remaining, currency: c.currency, style: TextStyle(fontSize: 10.5, color: p.textMuted))]),
+            ]),
+          ),
+      ],
+      'لا توجد كشوف حساب بعد',
     );
   }
 

@@ -201,6 +201,11 @@ class FakeWealth implements WealthRepository {
   @override
   Future<Certificate> certificate(int id) => script.run('certificate', () => Certificate.fromJson(fx('certificate')));
   @override
+  Future<void> updateCertificate(int id, Json changes) => script.run('updateCertificate', () {
+        _w('updateCertificate', {'id': id, ...changes});
+      });
+
+  @override
   Future<int> createCertificate(Json body) => script.run('createCertificate', () {
         _w('createCertificate', body);
         return 2;
@@ -251,6 +256,8 @@ class FakeWealth implements WealthRepository {
   Future<void> addZakatPayment(Json body) => script.run('addZakatPayment', () => _w('addZakatPayment', body));
   @override
   Future<void> deleteZakatPayment(int id) => script.run('deleteZakatPayment', () => _w('deleteZakatPayment', id));
+  @override
+  Future<void> updateZakatPayment(int id, Json body) => script.run('updateZakatPayment', () => _w('updateZakatPayment', {'id': id, ...body}));
   @override
   Future<void> setHawlStart(DateTime? date) => script.run('setHawlStart', () => _w('setHawlStart', date));
   @override

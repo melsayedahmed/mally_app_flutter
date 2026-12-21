@@ -6,8 +6,10 @@ import '../../core/i18n/strings.dart';
 import '../../core/theme/palette.dart';
 import '../../data/installments/installments_repository.dart';
 import '../../data/wallets/wallets_repository.dart';
+import 'line_look.dart';
 import '../../ui/motion/entrance.dart';
 import '../../ui/motion/pressable.dart';
+import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
@@ -26,9 +28,17 @@ class InstallmentsScreen extends StatefulWidget {
   State<InstallmentsScreen> createState() => _InstallmentsScreenState();
 }
 
+const _statusFilters = [(null, 'كل الحالات'), ('open', 'مفتوحة (عليها متبقٍ)'), ('active', 'نشطة'), ('completed', 'مكتملة'), ('settled', 'سُددت مبكراً'), ('cancelled', 'ملغاة')];
+const _durationFilters = [(null, null, 'كل المدد'), (1, 6, 'حتى 6 شهور'), (7, 12, '7 – 12 شهراً'), (13, 24, '13 – 24 شهراً'), (25, 120, 'أكثر من 24 شهراً')];
+
 class _InstallmentsScreenState extends State<InstallmentsScreen> {
   InstallmentsOverview? _data;
   String? _error;
+  PlanFilters _filters = const PlanFilters();
+  bool _showFilters = false;
+
+  /// Every card that has a plan (from the unfiltered list), for the card filter.
+  final Map<int, String> _cards = {};
   late final _repos = Repos.of(context);
 
   @override
@@ -48,8 +58,18 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
 
   Future<void> _load() async {
     try {
-      final d = await _repos.installments.overview();
-      if (mounted) setState(() => _data = d);
+      final filters = _filters;
+      final d = await _repos.installments.overview(filters);
+      if (!mounted || filters != _filters) return;
+      setState(() {
+        _data = d;
+        _error = null;
+        if (filters.isEmpty) {
+          for (final p in d.plans) {
+            _cards[p.cardId] = p.cardName;
+          }
+        }
+      });
     } on WriteFailure catch (e) {
       if (mounted) setState(() => _error = e.message);
     }
@@ -75,7 +95,7 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
                       const Shimmer(child: Column(children: [SkeletonBox(height: 120, radius: 24), SizedBox(height: 14), SkeletonBox(height: 90, radius: 18)])),
                   ]
                 : [
-                    if (d.plans.isEmpty)
+                    if (d.plans.isEmpty && _filters.isEmpty)
                       GlassSurface(child: StateMessage(icon: LucideIcons.calendarClock, tone: StateTone.brand, title: context.t('لا توجد خطط تقسيط'), description: context.t('قسّط مشترياتك من صفحة البطاقة: «شراء بالتقسيط».')))
                     else ...[
                       for (final t in d.totals)
@@ -106,7 +126,10 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
                                 child: Padding(
                                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                                   child: Row(children: [
-                                    Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(color: u.status == 'overdue' ? p.expenseSoft : p.neutralSoft, shape: BoxShape.circle), child: Text('${u.number}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: u.status == 'overdue' ? p.expense : p.textMuted))),
+                                    Builder(builder: (context) {
+                                      final (bg, fg, _) = installmentLineLook(context, u.status, u.dueDate);
+                                      return Container(width: 30, height: 30, alignment: Alignment.center, decoration: BoxDecoration(color: bg, shape: BoxShape.circle), child: Text('${u.number}', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: fg)));
+                                    }),
                                     const SizedBox(width: 12),
                                     Expanded(
                                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -121,13 +144,54 @@ class _InstallmentsScreenState extends State<InstallmentsScreen> {
                           ]),
                         ),
                       ],
-                      Padding(padding: const EdgeInsets.fromLTRB(4, 18, 4, 8), child: Text(context.t('الخطط'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong))),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(4, 18, 0, 8),
+                        child: Row(children: [
+                          Expanded(child: Text(context.t('الخطط'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong))),
+                          TextButton.icon(
+                            onPressed: () => setState(() => _showFilters = !_showFilters),
+                            icon: Icon(LucideIcons.listFilter, size: 17, color: _filters.isEmpty ? p.textMuted : p.brandText),
+                            label: Text(context.t(_filters.isEmpty ? 'فلترة' : 'فلترة (مفعّلة)'), style: TextStyle(fontWeight: FontWeight.w700, color: _filters.isEmpty ? p.textMuted : p.brandText)),
+                          ),
+                        ]),
+                      ),
+                      if (_showFilters) Padding(padding: const EdgeInsets.only(bottom: 12), child: _filterPanel(context)),
+                      if (d.plans.isEmpty) GlassSurface(child: StateMessage(icon: LucideIcons.listFilter, title: context.t('لا توجد خطط تطابق الفلاتر.'))),
                       for (final (i, plan) in d.plans.indexed) Entrance(index: i.clamp(0, 5), child: Padding(padding: const EdgeInsets.only(bottom: 10), child: PlanCard(plan: plan, onTap: () => openPlan(context, plan.id)))),
                     ],
                   ],
           ),
         ),
       ),
+    );
+  }
+
+  void _filter(PlanFilters f) {
+    setState(() => _filters = f);
+    _load();
+  }
+
+  /// The web page's filters: the card, the plan's status, its length.
+  Widget _filterPanel(BuildContext context) {
+    final f = _filters;
+    return GlassSurface(
+      padding: const EdgeInsets.all(14),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+        if (_cards.length > 1) ...[
+          ChoiceGroup(label: context.t('البطاقة'), children: [
+            ChoicePill(label: context.t('كل البطاقات'), selected: f.cardId == null, onTap: () => _filter(PlanFilters(status: f.status, minCount: f.minCount, maxCount: f.maxCount))),
+            for (final c in _cards.entries) ChoicePill(label: c.value, selected: f.cardId == c.key, onTap: () => _filter(PlanFilters(cardId: c.key, status: f.status, minCount: f.minCount, maxCount: f.maxCount))),
+          ]),
+          const SizedBox(height: 14),
+        ],
+        ChoiceGroup(label: context.t('الحالة'), children: [
+          for (final (v, l) in _statusFilters) ChoicePill(label: context.t(l), selected: f.status == v, onTap: () => _filter(PlanFilters(cardId: f.cardId, status: v, minCount: f.minCount, maxCount: f.maxCount))),
+        ]),
+        const SizedBox(height: 14),
+        ChoiceGroup(label: context.t('المدة'), children: [
+          for (final (min, max, l) in _durationFilters) ChoicePill(label: context.t(l), selected: f.minCount == min && f.maxCount == max, onTap: () => _filter(PlanFilters(cardId: f.cardId, status: f.status, minCount: min, maxCount: max))),
+        ]),
+      ]),
     );
   }
 

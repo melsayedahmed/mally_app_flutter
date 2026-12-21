@@ -70,6 +70,11 @@ class _SettlementDetailScreenState extends State<SettlementDetailScreen> {
     if (message != null && mounted) showDone(context, context.t(message));
   }
 
+  Future<void> _editRepayment(Repayment r) async {
+    final message = await showEditRepaymentForm(context, _s!, r);
+    if (message != null && mounted) showDone(context, context.t(message));
+  }
+
   Future<void> _deleteRepayment(Repayment r) async {
     final ok = await confirmAction(context, title: context.t('حذف الدفعة'), message: context.t('ستُحذف الدفعة ويعود المتبقي كما كان، وتتعدل المحفظة.'), confirmLabel: context.t('حذف'));
     if (!ok || !mounted) return;
@@ -295,6 +300,7 @@ class _SettlementDetailScreenState extends State<SettlementDetailScreen> {
                     ]),
                   ),
                   MoneyText(r.amount, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.textStrong)),
+                  IconButton(tooltip: context.t('تعديل الدفعة'), onPressed: () => _editRepayment(r), icon: Icon(LucideIcons.pencil, size: 17, color: p.textFaint)),
                   IconButton(tooltip: context.t('حذف الدفعة'), onPressed: () => _deleteRepayment(r), icon: Icon(LucideIcons.trash2, size: 17, color: p.textFaint)),
                 ]),
               ),

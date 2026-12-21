@@ -56,7 +56,7 @@ class DemoInstallmentsRepository implements InstallmentsRepository {
   }
 
   @override
-  Future<InstallmentsOverview> overview() async {
+  Future<InstallmentsOverview> overview([PlanFilters filters = const PlanFilters()]) async {
     await Future<void>.delayed(const Duration(milliseconds: 350));
     final p = _plan();
     return InstallmentsOverview(
@@ -106,4 +106,31 @@ class DemoInstallmentsRepository implements InstallmentsRepository {
 
   @override
   Future<void> delete(int planId, String reason) async => throw _refused;
+
+  @override
+  Future<void> update(int planId, {required String description, required int categoryId, required String notes}) async => throw _refused;
+
+  @override
+  Future<void> reschedule(int planId, RescheduleDraft draft) async => throw _refused;
+
+  @override
+  Future<void> pay(int planId, {required int fromWalletId, required DateTime date, List<int> lineIds = const [], String? amount, required String requestId}) async => throw _refused;
+
+  @override
+  Future<Json> downPaymentUndoPreview(int planId) async => throw _refused;
+
+  @override
+  Future<void> undoDownPayment(int planId, String reason) async => throw _refused;
+
+  @override
+  Future<void> moveLineDueDate(int lineId, DateTime dueDate) async => throw _refused;
+
+  @override
+  Future<void> renumberLine(int lineId, int number) async => throw _refused;
+
+  @override
+  Future<void> assignLinePayment(int lineId, int transferId) async => throw _refused;
+
+  @override
+  Future<void> correctLinePayment(int lineId, int paymentId, {required String reason, int? fromWalletId, required DateTime date, required String amount, String notes = '', required String requestId}) async => throw _refused;
 }
