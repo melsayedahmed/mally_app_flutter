@@ -519,16 +519,20 @@ class GuideTopicScreen extends StatelessWidget {
   }
 }
 
-/// The topic's screenshot (bundled: assets/guide/{ar,en}/ID.jpg) in a phone frame, in the reader's language;
-/// tap to see it full screen and zoom. Taken from this app on the web guide's demo accounts
-/// (store/tool/guide_shots_test.dart); the few pages the app has no screen for keep the web's phone capture.
+/// The topic's screenshot in a phone frame, in the reader's language; tap to see it full screen and zoom. Taken
+/// from this app on the web guide's demo accounts (store/tool/guide_shots_test.dart writes assets/guide/{ar,en},
+/// copied to the web's public/guide/shots/{ar,en}/mobile). Loaded from the website when a topic is opened, not
+/// bundled: the 150 pictures were 12 MB of every install. Public pictures of demo data only — never the user's.
 class GuideShot extends StatelessWidget {
   const GuideShot({super.key, required this.topicId, required this.alt});
 
   final String topicId;
   final String alt;
 
-  String _path(BuildContext context) => 'assets/guide/${context.isEnglish ? 'en' : 'ar'}/$topicId.jpg';
+  /// The website's copy (the same site in every build: the pictures are public and the local API has none).
+  static String urlFor(String topicId, {required bool english}) => 'https://mally-finance.com/guide/shots/${english ? 'en' : 'ar'}/mobile/$topicId.jpg';
+
+  String _path(BuildContext context) => urlFor(topicId, english: context.isEnglish);
 
   @override
   Widget build(BuildContext context) {
@@ -552,11 +556,12 @@ class GuideShot extends StatelessWidget {
               borderRadius: BorderRadius.circular(24),
               child: AspectRatio(
                 aspectRatio: 780 / 1688,
-                child: Image.asset(
+                child: Image.network(
                   path,
                   fit: BoxFit.cover,
                   alignment: Alignment.topCenter,
                   cacheWidth: 600,
+                  loadingBuilder: (context, child, progress) => progress == null ? child : ColoredBox(color: p.neutralSoft, child: const Center(child: CircularProgressIndicator(strokeWidth: 2))),
                   errorBuilder: (context, _, _) => ColoredBox(
                     color: p.neutralSoft,
                     child: Center(child: Padding(padding: const EdgeInsets.all(16), child: Text(context.t('لا توجد صورة لهذه الصفحة بعد'), textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: p.textMuted)))),
@@ -581,6 +586,6 @@ class _ShotViewer extends StatelessWidget {
   Widget build(BuildContext context) => Scaffold(
         backgroundColor: Colors.black,
         appBar: AppBar(backgroundColor: Colors.black, foregroundColor: Colors.white, title: Text(alt, style: const TextStyle(fontSize: 16))),
-        body: InteractiveViewer(minScale: 1, maxScale: 4, child: Center(child: Image.asset(path, fit: BoxFit.contain, semanticLabel: alt))),
+        body: InteractiveViewer(minScale: 1, maxScale: 4, child: Center(child: Image.network(path, fit: BoxFit.contain, semanticLabel: alt))),
       );
 }

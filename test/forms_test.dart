@@ -76,6 +76,9 @@ Future<void> main() async {
       await tester.tap(find.text('مطاعم'));
       await tester.ensureVisible(find.text('كاش'));
       await tester.tap(find.text('كاش'));
+      // The description sits below «الشراء كان بعملة تانية» once a wallet is chosen: scrolled to, as a finger would.
+      await tester.ensureVisible(find.byType(TextField).at(1));
+      await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).at(1), 'اختبار النموذج');
       await tester.pumpAndSettle();
 

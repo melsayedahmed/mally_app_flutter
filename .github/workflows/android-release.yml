@@ -94,8 +94,10 @@ jobs:
           echo "tag=v$name-$code" >> "$GITHUB_OUTPUT"
 
       - name: Build APK
-        # The direct-download build (it may read bank SMS when the user turns it on).
-        run: flutter build apk --flavor direct --release --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
+        # The direct-download build (it may read bank SMS when the user turns it on). One file for every phone:
+        # arm and arm64 only. x86_64 (emulators, a few Chromebooks) is left out: it carried a third copy of the
+        # engine and the app code, about 22 MB. The Play bundle keeps every processor (Play splits it per phone).
+        run: flutter build apk --flavor direct --release --target-platform android-arm,android-arm64 --build-name=${{ steps.version.outputs.name }} --build-number=${{ steps.version.outputs.code }} --dart-define-from-file=firebase.json
 
       - name: Build App Bundle
         # The Google Play build: never any SMS permission.

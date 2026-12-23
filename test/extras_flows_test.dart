@@ -107,7 +107,10 @@ Future<void> main() async {
     await back(tester);
 
     await entry(tester, 'أسعار الصرف');
-    expect(find.text('USD/EGP'), findsOneWidget, reason: 'the account\'s pair, USD first');
+    // The automatic rates (server 0143): one line per currency against the account's, nothing to type.
+    expect(find.text('الأسعار التلقائية'), findsOneWidget);
+    expect(find.text('1 USD = كم EGP'), findsOneWidget, reason: 'the account\'s pair, USD first');
+    expect(find.text('إضافة سعر'), findsNothing);
     await back(tester);
 
     await entry(tester, 'عملاء الذكاء الاصطناعي (MCP)');

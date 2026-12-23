@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/dashboard/dashboard_models.dart';
@@ -13,12 +15,15 @@ class DashboardLoading extends DashboardState {
 }
 
 class DashboardLoaded extends DashboardState {
-  const DashboardLoaded(this.data, {this.switching = false});
+  const DashboardLoaded(this.data, {this.switching = false, this.refreshing = false});
 
   final DashboardData data;
 
   /// Another month is loading; [data] is still the previous one.
   final bool switching;
+
+  /// [data] is the copy saved on the phone from the last visit; the current figures are on their way.
+  final bool refreshing;
 }
 
 class DashboardFailed extends DashboardState {
@@ -55,8 +60,16 @@ class DashboardController extends ValueNotifier<DashboardState> {
     } else if (current.data.year != _year || current.data.month != _month) {
       value = DashboardLoaded(current.data, switching: true);
     }
+    final fresh = _repository.fetchOverview(year: _year, month: _month);
+    // Listened to at once: a failure while the saved copy is read is handled below, never reported as uncaught.
+    unawaited(fresh.then((_) {}, onError: (Object _) {}));
+    if (current is! DashboardLoaded) {
+      // Opening: this month's figures as last loaded on the phone, at once, until the fresh ones arrive.
+      final saved = await _repository.savedOverview(year: _year, month: _month).catchError((Object _) => null);
+      if (saved != null && !_disposed && request == _request && value is DashboardLoading) value = DashboardLoaded(saved, refreshing: true);
+    }
     try {
-      final data = await _repository.fetchOverview(year: _year, month: _month);
+      final data = await fresh;
       if (!_disposed && request == _request) value = DashboardLoaded(data);
     } catch (error) {
       if (_disposed || request != _request) return;

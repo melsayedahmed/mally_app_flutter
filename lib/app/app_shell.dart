@@ -63,7 +63,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       _refreshUnread();
       _repos.changes.addListener(_refreshUnread);
       final api = _repos.api;
-      if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice);
+      if (api != null) AppPush.start(api, onNew: _refreshUnread, open: _openNotice, account: widget.session?.userId ?? 0);
       // Home-screen widgets: kept up to date while signed in; their taps open the expense form or the notifications.
       if (api != null) {
         _repos.changes.addListener(_scheduleWidgets);

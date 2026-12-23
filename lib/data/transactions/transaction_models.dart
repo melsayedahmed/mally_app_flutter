@@ -112,6 +112,9 @@ class TxRecord {
     this.instrumentKind,
     this.subcategoryId,
     this.subcategoryName,
+    this.originalAmount,
+    this.originalCurrency,
+    this.originalRate,
   });
 
   final TxKind kind;
@@ -166,6 +169,14 @@ class TxRecord {
   final String? instrumentKind;
 
   bool get hasFee => feeAmount != null && feeAmount!.isPositive;
+
+  /// Expense paid in another currency (server 0142, «الشراء كان بعملة تانية»): what was paid, its currency and the
+  /// bank's rate (1 BASE = rate QUOTE, [ratePair]'s pair). [amount] is its conversion into the wallet's currency.
+  final Money? originalAmount;
+  final String? originalCurrency;
+  final String? originalRate;
+
+  bool get paidInOtherCurrency => originalAmount != null && originalCurrency != null && originalRate != null;
 }
 
 /// An amount with its currency: totals are kept per currency, never added across currencies.

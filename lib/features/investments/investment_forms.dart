@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -15,6 +17,7 @@ import '../../ui/widgets/money_field.dart';
 import '../payday/payday_forms.dart' show PickDate;
 import '../planning/common.dart';
 import '../wealth/kit.dart';
+import 'market_labels.dart';
 
 /// A new portfolio (with optional starting capital, from a wallet or not), or its name and description.
 class PortfolioFormScreen extends StatefulWidget {
@@ -115,7 +118,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> with FormStateKit {
 
   bool get _buy => widget.type == 'buy';
 
-  List<({int id, String name, String? symbol, String? sector, String type})> get _choices {
+  List<({int id, String name, String? symbol, String? sector, String type, bool auto})> get _choices {
     if (_buy) return widget.portfolio.assets;
     final held = {for (final h in widget.portfolio.holdings) if (h.open) h.assetId};
     return [for (final a in widget.portfolio.assets) if (held.contains(a.id)) a];
@@ -319,7 +322,9 @@ class PriceFormScreen extends StatefulWidget {
 
 class _PriceFormScreenState extends State<PriceFormScreen> with FormStateKit {
   final _price = TextEditingController();
-  late int? _assetId = widget.assetId ?? widget.portfolio.assets.firstOrNull?.id;
+  /// Listed stocks are priced automatically: only the others take a typed price.
+  late final _typed = [for (final a in widget.portfolio.assets) if (!a.auto) a];
+  late int? _assetId = widget.assetId ?? _typed.firstOrNull?.id;
   DateTime _on = today();
 
   @override
@@ -341,11 +346,12 @@ class _PriceFormScreenState extends State<PriceFormScreen> with FormStateKit {
         },
         children: [
           ChoiceGroup(label: context.t('السهم'), error: err('assetId'), children: [
-            for (final a in widget.portfolio.assets) ChoicePill(label: a.symbol ?? a.name, selected: _assetId == a.id, onTap: () => setState(() => _assetId = a.id)),
+            for (final a in _typed) ChoicePill(label: a.symbol ?? a.name, selected: _assetId == a.id, onTap: () => setState(() => _assetId = a.id)),
           ]),
           FormSection(child: MallyTextField(label: context.t('السعر'), controller: _price, ltr: true, keyboardType: const TextInputType.numberWithOptions(decimal: true), error: err('price'), onChanged: (_) => touch())),
           FormSection(child: PickDate(label: context.t('تاريخ السعر'), value: _on, onChanged: (d) => setState(() => _on = d))),
           FormSection(child: Notice(text: context.t('سعر الإغلاق كما تراه في تطبيق السمسرة أو موقع البورصة. يُستخدم لتقييم الأسهم والربح غير المحقق فقط.'))),
+          FormSection(child: Notice(text: context.t('أسعار الأسهم المقيدة في البورصة بتيجي تلقائياً — هنا بتسجل أسعار الصناديق والأسهم اللي مش بتيجي تلقائياً.'))),
         ],
       );
 }
@@ -364,15 +370,48 @@ class _AddStockFormScreenState extends State<AddStockFormScreen> with FormStateK
   final _name = TextEditingController();
   final _symbol = TextEditingController();
   final _sector = TextEditingController();
+  final _find = TextEditingController();
   String _type = 'stock';
+  /// The stock picked from the list of EGX stocks (its symbol is the list's).
+  SecurityHit? _picked;
+  List<SecurityHit> _hits = const [];
+  Timer? _wait;
 
   @override
   void dispose() {
-    for (final c in [_name, _symbol, _sector]) {
+    _wait?.cancel();
+    for (final c in [_name, _symbol, _sector, _find]) {
       c.dispose();
     }
     super.dispose();
   }
+
+  /// Search the list a moment after typing stops; the latest answer only.
+  void _search(String text) {
+    _wait?.cancel();
+    final q = text.trim();
+    if (q.isEmpty) return setState(() => _hits = const []);
+    _wait = Timer(const Duration(milliseconds: 300), () async {
+      final repos = Repos.of(context);
+      try {
+        final hits = await repos.investments.searchSecurities(q);
+        if (mounted && _find.text.trim() == q) setState(() => _hits = hits.take(8).toList());
+      } catch (_) {
+        // Offline or refused: the name and symbol can still be typed.
+      }
+    });
+  }
+
+  void _pick(SecurityHit h) => setState(() {
+        _picked = h;
+        _hits = const [];
+        _find.clear();
+        _name.text = h.name;
+        _symbol.text = h.symbol;
+        // Your own classification, suggested from the list's industry when you have none yet.
+        if (_sector.text.trim().isEmpty) _sector.text = industryLabel(context, h.industry) ?? '';
+        touch();
+      });
 
   @override
   Widget build(BuildContext context) => FormPage(
@@ -384,11 +423,36 @@ class _AddStockFormScreenState extends State<AddStockFormScreen> with FormStateK
         onSave: () {
           final symbol = _symbol.text.trim().toUpperCase();
           if (invalid({if (_name.text.trim().isEmpty) 'name': 'هذا الحقل مطلوب', if (symbol.isNotEmpty && !RegExp(r'^[A-Z0-9.]{1,20}$').hasMatch(symbol)) 'symbol': 'الرمز من حروف إنجليزية وأرقام فقط (حتى 20)'})) return;
-          submit(() => Repos.of(context).investments.addStock(widget.portfolioId, {'name': _name.text.trim(), 'symbol': symbol, 'sector': _sector.text.trim(), 'assetType': _type}), 'تمت إضافة السهم');
+          final picked = _picked;
+          submit(
+            () => Repos.of(context).investments.addStock(widget.portfolioId, {
+              'name': _name.text.trim(),
+              if (picked != null) 'securityId': picked.id else 'symbol': symbol,
+              'sector': _sector.text.trim(),
+              'assetType': _type,
+            }),
+            'تمت إضافة السهم',
+          );
         },
         children: [
-          MallyTextField(label: context.t('اسم الشركة'), controller: _name, maxLength: 120, hint: context.t('مثال: البنك التجاري الدولي'), error: err('name'), onChanged: (_) => touch()),
-          FormSection(child: MallyTextField(label: context.t('الرمز (اختياري)'), controller: _symbol, ltr: true, maxLength: 20, hint: 'COMI', error: err('symbol'), onChanged: (_) => touch())),
+          MallyTextField(label: context.t('ابحث في قائمة أسهم البورصة المصرية (EGX)'), controller: _find, hint: context.t('اسم السهم أو رمزه'), icon: LucideIcons.search, onChanged: _search),
+          for (final h in _hits)
+            ListTile(
+              dense: true,
+              title: Text(h.name),
+              subtitle: h.industry == null ? null : Text(industryLabel(context, h.industry)!),
+              trailing: Text(h.symbol, style: const TextStyle(fontWeight: FontWeight.w800)),
+              onTap: () => _pick(h),
+            ),
+          if (_picked case final picked?)
+            FormSection(
+              child: Row(children: [
+                Expanded(child: Text(context.t('سهم من القائمة: {0}', [picked.symbol]), style: TextStyle(fontWeight: FontWeight.w700, color: context.palette.brandText))),
+                TextButton(onPressed: () => setState(() => _picked = null), child: Text(context.t('إلغاء الاختيار'))),
+              ]),
+            ),
+          FormSection(child: MallyTextField(label: context.t('اسم الشركة'), controller: _name, maxLength: 120, hint: context.t('مثال: البنك التجاري الدولي'), error: err('name'), onChanged: (_) => touch())),
+          FormSection(child: MallyTextField(label: context.t('الرمز (اختياري)'), controller: _symbol, ltr: true, maxLength: 20, hint: 'COMI', error: err('symbol'), enabled: _picked == null, onChanged: (_) => touch())),
           FormSection(child: MallyTextField(label: context.t('القطاع (اختياري)'), controller: _sector, maxLength: 60, hint: context.t('مثال: بنوك'), onChanged: (_) => touch())),
           FormSection(
             child: ChoiceGroup(label: context.t('النوع'), children: [

@@ -10,6 +10,10 @@ import 'demo_dashboard.dart';
 abstract interface class DashboardRepository {
   /// Throws [DashboardLoadFailure] when the figures can't be loaded.
   Future<DashboardData> fetchOverview({required int year, required int month});
+
+  /// The figures as last loaded on this phone (the encrypted offline copy), without the network; null when
+  /// there are none. Shown at once on opening while [fetchOverview] brings the current ones.
+  Future<DashboardData?> savedOverview({required int year, required int month});
 }
 
 class DashboardLoadFailure implements Exception {
@@ -49,6 +53,10 @@ class DemoDashboardRepository implements DashboardRepository {
       DemoScenario.error => throw const DashboardLoadFailure('تعذر الاتصال بالخادم. حاول مرة أخرى بعد قليل.'),
     };
   }
+
+  /// Demo figures are invented on every load: nothing is kept.
+  @override
+  Future<DashboardData?> savedOverview({required int year, required int month}) async => null;
 }
 
 
@@ -107,6 +115,31 @@ class ApiDashboardRepository implements DashboardRepository {
     } on ApiException catch (e) {
       throw DashboardLoadFailure(e.message);
     }
+    return _build(year, month, overview, side);
+  }
+
+  /// The same five reads as [fetchOverview], from the offline copy only (the overview is required).
+  @override
+  Future<DashboardData?> savedOverview({required int year, required int month}) async {
+    final period = {'year': year, 'month': month};
+    try {
+      final saved = await Future.wait<Object?>([
+        _api.savedCopy('/dashboard/overview', query: period),
+        _api.savedCopy('/ledger', query: period),
+        _api.savedCopy('/payday'),
+        _api.savedCopy('/associations/obligations', query: period),
+        _api.savedCopy('/gamification'),
+      ]);
+      final overview = saved.first;
+      if (overview is! Json) return null;
+      return _build(year, month, overview, saved.sublist(1));
+    } catch (_) {
+      // A copy in an older shape is simply not shown: the network answer follows.
+      return null;
+    }
+  }
+
+  DashboardData _build(int year, int month, Json overview, List<Object?> side) {
     final kpis = overview.obj('kpis');
     final savings = overview.obj('savings');
     final comparison = {for (final c in overview.list('comparison')) c['key']: c};

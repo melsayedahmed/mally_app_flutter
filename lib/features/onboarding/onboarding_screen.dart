@@ -19,7 +19,12 @@ import '../../ui/widgets/money_field.dart';
 import '../../ui/widgets/states.dart';
 import '../auth/widgets/auth_layout.dart';
 
-const _steps = ['مرحباً', 'بياناتك', 'ما تتابعه', 'أرصدتك الحالية', 'الإشعارات', 'جاهز'];
+const _steps = ['مرحباً', 'بياناتك', 'أرصدتك الحالية', 'الإشعارات', 'جاهز'];
+
+/// The server keeps its step numbers 1–6 (older app versions still send them);
+/// its step 3, «ما تتابعه», was removed on 2026-12-23 because nothing used the
+/// choice. A user saved at step 3 resumes at 4, and steps after it show one lower.
+int _shown(int step) => step >= 3 ? step - 1 : step;
 
 const _countries = [
   ('EG', 'مصر'),
@@ -34,14 +39,6 @@ const _countries = [
   ('GB', 'المملكة المتحدة'),
 ];
 
-const _tracking = [
-  ('cash', 'النقدية', 'الكاش والمحافظ', LucideIcons.wallet),
-  ('income_expenses', 'الدخل والمصروفات', 'المرتب والمصاريف اليومية', LucideIcons.trendingUp),
-  ('gold', 'الذهب', 'المشتريات وقيمتها الحالية', LucideIcons.coins),
-  ('certificates', 'الشهادات البنكية', 'العوائد ومواعيد الاستحقاق', LucideIcons.scrollText),
-  ('investments', 'الاستثمارات', 'الذهب والشهادات معاً', LucideIcons.landmark),
-  ('associations', 'الجمعيات', 'الأقساط ودورك في القبض', LucideIcons.users),
-];
 
 /// The first-run wizard (web OnboardingPage): welcome · your details · what you
 /// track · starting balances · notifications · ready. Every step is saved by
@@ -67,7 +64,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   final _fullName = TextEditingController();
   final _displayName = TextEditingController();
   String _country = 'EG';
-  final _picked = <String>{};
   final _cash = TextEditingController();
   final _bank = TextEditingController();
   final _goldGrams = TextEditingController();
@@ -98,13 +94,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       if (s.completed) return _finish();
       setState(() {
         _state = s;
-        _step = s.step.clamp(1, 6);
+        _step = s.step == 3 ? 4 : s.step.clamp(1, 6);
         _fullName.text = s.fullName ?? '';
         _displayName.text = s.displayName ?? '';
         _country = s.country;
-        _picked
-          ..clear()
-          ..addAll(s.tracking);
       });
     } on OnboardingFailure catch (e) {
       if (mounted) setState(() => _loadError = e.message ?? 'حدث خطأ غير متوقع');
@@ -115,6 +108,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final session = widget.session;
     Navigator.of(context).pushNamedAndRemoveUntil(AppRoutes.dashboard, (_) => false, arguments: session);
   }
+
+  void _back() => _go(_step == 4 ? 2 : _step - 1);
 
   void _go(int step) {
     setState(() {
@@ -165,9 +160,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       case 1:
         await _save(() => _repo.save(step: 2), 2);
       case 2:
-        await _save(() => _repo.save(step: 3, fullName: _fullName.text.trim(), displayName: _displayName.text.trim(), country: _country), 3);
-      case 3:
-        await _save(() => _repo.save(step: 4, tracking: _picked.toList()), 4);
+        await _save(() => _repo.save(step: 4, fullName: _fullName.text.trim(), displayName: _displayName.text.trim(), country: _country), 4);
       case 4:
         if (_state?.initialPositionSaved ?? false) return _save(() => _repo.save(step: 5), 5);
         final errors = <String, String>{
@@ -235,7 +228,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return PopScope(
       canPop: _step == 1,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _step > 1 && !_busy) _go(_step - 1);
+        if (!didPop && _step > 1 && !_busy) _back();
       },
       child: Scaffold(
         resizeToAvoidBottomInset: true,
@@ -247,8 +240,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   padding: const EdgeInsets.fromLTRB(16, 8, 8, 0),
                   child: Row(
                     children: [
-                      Expanded(child: Text(context.t('الخطوة {0} من {1}', [_step, _steps.length]), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.textMuted))),
-                      Text(context.t(_steps[_step - 1]), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: p.text)),
+                      Expanded(child: Text(context.t('الخطوة {0} من {1}', [_shown(_step), _steps.length]), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: p.textMuted))),
+                      Text(context.t(_steps[_shown(_step) - 1]), style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: p.text)),
                       Tooltip(
                         message: context.t('تسجيل الخروج'),
                         child: Pressable(onTap: _signOut, semanticLabel: context.t('تسجيل الخروج'), child: SizedBox.square(dimension: 44, child: Icon(LucideIcons.logOut, size: 19, color: p.textMuted))),
@@ -266,7 +259,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           child: AnimatedContainer(
                             duration: context.motion(Motion.medium),
                             height: 5,
-                            decoration: BoxDecoration(color: i <= _step ? MallyColors.brand500 : (p.isDark ? const Color(0x1FFFFFFF) : MallyColors.slate200), borderRadius: BorderRadius.circular(3)),
+                            decoration: BoxDecoration(color: i <= _shown(_step) ? MallyColors.brand500 : (p.isDark ? const Color(0x1FFFFFFF) : MallyColors.slate200), borderRadius: BorderRadius.circular(3)),
                           ),
                         ),
                       ],
@@ -299,7 +292,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       Row(
                         children: [
                           if (_step > 1 && _step < 6) ...[
-                            TextLink(label: context.t('السابق'), onTap: () => _busy ? null : _go(_step - 1)),
+                            TextLink(label: context.t('السابق'), onTap: () => _busy ? null : _back()),
                             const SizedBox(width: 8),
                           ],
                           Expanded(
@@ -353,7 +346,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             const SizedBox(height: 24),
             Text(context.t('أهلاً بك في مالي'), textAlign: TextAlign.center, style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textStrong)),
             const SizedBox(height: 8),
-            Text(context.t('دقيقتان لإعداد مساحتك المالية: بياناتك، وما تتابعه، وأرصدتك الحالية.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.7, color: p.textMuted)),
+            Text(context.t('دقيقتان لإعداد مساحتك المالية: بياناتك، وأرصدتك الحالية، وإشعاراتك.'), textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.7, color: p.textMuted)),
             const SizedBox(height: 24),
             for (final (icon, text) in [
               (LucideIcons.shieldCheck, 'بياناتك خاصة بك ولا يراها غيرك'),
@@ -382,24 +375,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               label: context.t('الدولة'),
               children: [for (final (code, name) in _countries) ChoicePill(label: context.t(name), selected: _country == code, onTap: () => setState(() => _country = code))],
             ),
-          ],
-        );
-      case 3:
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _title('ما تتابعه', 'اختر ما يهمك؛ يمكنك تغييره لاحقاً.'),
-            for (final (key, title, hint, icon) in _tracking)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: SelectTile(
-                  icon: icon,
-                  title: context.t(title),
-                  hint: context.t(hint),
-                  selected: _picked.contains(key),
-                  onTap: () => setState(() => _picked.contains(key) ? _picked.remove(key) : _picked.add(key)),
-                ),
-              ),
           ],
         );
       case 4:

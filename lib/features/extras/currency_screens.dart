@@ -1,6 +1,5 @@
 import 'dart:convert';
 
-import 'package:flutter/services.dart';
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -13,12 +12,10 @@ import '../../data/server_repo.dart';
 import '../../data/wallets/wallets_repository.dart' show WriteFailure;
 import '../../ui/widgets/feedback.dart';
 import '../../ui/widgets/form_controls.dart';
-import '../../ui/widgets/form_page.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/surfaces.dart';
-import '../payday/payday_forms.dart' show PickDate;
 import '../planning/common.dart';
-import '../wealth/kit.dart' show EmptyCard, runAction;
+import '../wealth/kit.dart' show runAction;
 import 'extras_kit.dart';
 
 // «اللغة والعملات» (web Settings → اللغة والعملات): the interface language (saved with the
@@ -340,7 +337,10 @@ const _pairPriority = ['EUR', 'GBP', 'AUD', 'NZD', 'USD', 'CAD', 'CHF'];
   return aFirst ? (a, b) : (b, a);
 }
 
-/// «أسعار الصرف»: per currency pair, the rate in effect today and the history of the rates you entered.
+/// «أسعار الصرف» (server 0143): the automatic rates — fetched at 9:00 and 21:00 Cairo time from free public rate
+/// services (the market's mid rate). Nothing is typed here any more: every operation in two currencies starts from
+/// the rate in effect and asks to confirm or change it. One line per currency against the account's: today's rate,
+/// its source and its day; «آخر تحديث» says when they were fetched.
 class ExchangeRatesScreen extends StatelessWidget {
   const ExchangeRatesScreen({super.key});
 
@@ -349,237 +349,63 @@ class ExchangeRatesScreen extends StatelessWidget {
     final repo = Repos.of(context).parity.extras;
     return PlanningScaffold(
       title: context.t('أسعار الصرف'),
-      body: ServerView<(List<Json>, String)>(
+      body: ServerView<(List<Json>, String, List<String>)>(
         load: () async {
           final r = await Future.wait([repo.exchangeRates(), repo.currencies()]);
-          return (r[0] as List<Json>, (r[1] as Json).text('account', 'EGP'));
+          final c = r[1] as Json;
+          return (r[0] as List<Json>, c.text('account', 'EGP'), [for (final x in (c['available'] as List? ?? const [])) x as String]);
         },
         builder: (context, data, _) {
-          final (entries, account) = data;
+          final (entries, account, available) = data;
           final p = context.palette;
-          final codes = [account, for (final c in const ['EGP', 'USD']) if (c != account) c];
-          final pairs = <String, (String, String)>{};
-          for (var i = 0; i < codes.length; i++) {
-            for (var j = i + 1; j < codes.length; j++) {
-              final pair = ratePair(codes[i], codes[j], account);
-              pairs['${pair.$1}/${pair.$2}'] = pair;
-            }
-          }
-          for (final e in entries) {
-            pairs['${e.text('baseCurrency')}/${e.text('quoteCurrency')}'] = (e.text('baseCurrency'), e.text('quoteCurrency'));
-          }
+          final today = isoDay(DateTime.now());
+          final auto = [for (final e in entries) if (e['auto'] == true) e]..sort((a, b) => b.text('updatedAt').compareTo(a.text('updatedAt')));
+          final updated = auto.isEmpty ? null : DateTime.tryParse(auto.first.text('updatedAt'))?.toLocal();
           return ListView(padding: const EdgeInsets.all(16), children: [
             Text(
-              context.t('أسعار تُدخلها بنفسك، ويُحتفظ بكل سعر في السجل بتاريخه. لا يُطبق أي سعر تلقائياً: تختاره عند التحويل بين محفظتين بعملتين مختلفتين أو للعرض الموحد في التقارير، وكل تحويل يحتفظ بالسعر الذي طُبق عليه.'),
+              context.t('بتتحدّث تلقائياً كل يوم الساعة 9 الصبح و9 بالليل من خدمات أسعار عامة. ده سعر السوق، فممكن يفرق شوية عن سعر بنكك — وفي كل عملية بعملة تانية بيظهرلك السعر تأكده أو تغيّره، والعملية بتحتفظ بالسعر اللي اتطبق عليها.'),
               style: TextStyle(fontSize: 12.5, height: 1.6, color: p.textMuted),
             ),
             const SizedBox(height: 12),
-            if (pairs.isEmpty)
-              EmptyCard(icon: LucideIcons.arrowLeftRight, title: context.t('حسابك بعملة واحدة'), text: context.t('أضف محفظة بعملة أخرى لتحتاج إلى سعر صرف.'))
-            else
-              for (final pair in pairs.values) ...[
-                _PairCard(base: pair.$1, quote: pair.$2, entries: [for (final e in entries) if (e.text('baseCurrency') == pair.$1 && e.text('quoteCurrency') == pair.$2) e]),
-                const SizedBox(height: 12),
-              ],
+            GlassSurface(
+              padding: const EdgeInsets.all(14),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(LucideIcons.refreshCw, size: 17, color: p.brandText),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(context.t('الأسعار التلقائية'), style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textStrong))),
+                ]),
+                const SizedBox(height: 4),
+                Text(
+                  updated == null ? context.t('لسه ما اتجابتش أسعار — هتظهر بعد أول تحديث.') : context.t('آخر تحديث: {0}', [context.timestamp(updated)]),
+                  style: TextStyle(fontSize: 12, color: p.textMuted),
+                ),
+                for (final code in available)
+                  if (code != account) ...[
+                    Divider(height: 18, color: p.divider),
+                    Builder(builder: (context) {
+                      final (base, quote) = ratePair(code, account, account);
+                      final current = ([for (final e in entries) if (e.text('baseCurrency') == base && e.text('quoteCurrency') == quote && e.text('effectiveDate').compareTo(today) <= 0) e]
+                            ..sort((a, b) => b.text('effectiveDate').compareTo(a.text('effectiveDate'))))
+                          .firstOrNull;
+                      final source = current == null ? '' : (current['auto'] == true ? current.text('notes').replaceFirst(RegExp(r'^تلقائي\s*—\s*'), '') : context.t('سعر أدخلته'));
+                      return Row(children: [
+                        Expanded(child: Text(context.t('1 {0} = كم {1}', [base, quote]), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.text))),
+                        if (current != null)
+                          Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+                            Text(current['midRate'] as String? ?? current.text('sellRate'), textDirection: TextDirection.ltr, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: p.textStrong)),
+                            Text('$source · ${context.longDate(dayOf(current['effectiveDate'])!)}', style: TextStyle(fontSize: 11, color: p.textFaint)),
+                          ])
+                        else
+                          Text('—', style: TextStyle(color: p.textFaint)),
+                      ]);
+                    }),
+                  ],
+              ]),
+            ),
           ]);
         },
       ),
-    );
-  }
-}
-
-class _PairCard extends StatelessWidget {
-  const _PairCard({required this.base, required this.quote, required this.entries});
-
-  final String base;
-  final String quote;
-  final List<Json> entries;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    final today = isoDay(DateTime.now());
-    // The rate in effect today: the latest effective date not after today.
-    final sorted = [...entries]..sort((a, b) => b.text('effectiveDate').compareTo(a.text('effectiveDate')));
-    final current = sorted.where((e) => e.text('effectiveDate').compareTo(today) <= 0).firstOrNull;
-    return GlassSurface(
-      padding: const EdgeInsets.all(14),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-        Row(children: [
-          Expanded(
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text('$base/$quote', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong)),
-              Text(context.t('1 {0} = كم {1}', [base, quote]), style: TextStyle(fontSize: 12, color: p.textMuted)),
-            ]),
-          ),
-          TextButton.icon(
-            icon: const Icon(LucideIcons.plus, size: 16),
-            label: Text(context.t('إضافة سعر')),
-            onPressed: () => openExtraForm(context, RateFormScreen(base: base, quote: quote)),
-          ),
-        ]),
-        const SizedBox(height: 10),
-        if (current != null)
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(color: p.brandSoft, borderRadius: BorderRadius.circular(14)),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Text(context.t('الساري اليوم — من {0}', [context.longDate(dayOf(current['effectiveDate'])!)]), style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.brandText)),
-              const SizedBox(height: 8),
-              Row(children: [
-                Expanded(child: _RateValue(label: context.t('سعر شراء البنك'), value: current.text('buyRate'))),
-                Expanded(child: _RateValue(label: context.t('سعر بيع البنك'), value: current.text('sellRate'))),
-                Expanded(child: _RateValue(label: context.t('السعر المرجعي'), value: current['midRate'] as String? ?? '—')),
-              ]),
-            ]),
-          )
-        else
-          Text(
-            entries.isNotEmpty ? context.t('لا يوجد سعر ساري اليوم (كل الأسعار المسجلة تبدأ بعد اليوم).') : context.t('لا يوجد سعر بعد. التحويل بين {0} و{1} يطلب السعر في كل مرة حتى تضيفه هنا.', [base, quote]),
-            style: TextStyle(fontSize: 12.5, height: 1.5, color: p.textMuted),
-          ),
-        for (final e in sorted) ...[
-          Divider(height: 18, color: p.divider),
-          Row(children: [
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Text(context.longDate(dayOf(e['effectiveDate'])!), style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: p.text)),
-                  if (identical(e, current)) ...[const SizedBox(width: 6), DotBadge(label: context.t('الساري'), background: p.brandSoft, foreground: p.brandText, height: 20, fontSize: 10.5)],
-                ]),
-                const SizedBox(height: 2),
-                Text(
-                  '${context.t('شراء {0} · بيع {1}', [e.text('buyRate'), e.text('sellRate')])}${e['midRate'] == null ? '' : context.t(' · مرجعي {0}', [e.text('midRate')])}',
-                  textDirection: TextDirection.ltr,
-                  style: TextStyle(fontSize: 12, color: p.textMuted),
-                ),
-                if (e.intOr('usageCount') > 0) Text(context.t('مطبق على {0} تحويل', [e.intOr('usageCount')]), style: TextStyle(fontSize: 11.5, color: p.textFaint)),
-              ]),
-            ),
-            IconButton(tooltip: context.t('تعديل'), icon: Icon(LucideIcons.pencil, size: 16, color: p.textMuted), onPressed: () => openExtraForm(context, RateFormScreen(base: base, quote: quote, entry: e))),
-            if (e.intOr('usageCount') == 0)
-              IconButton(
-                tooltip: context.t('حذف'),
-                icon: Icon(LucideIcons.trash2, size: 16, color: p.expense),
-                onPressed: () async {
-                  final message = context.t('سيُحذف سعر {0} بتاريخ {1} من السجل.', ['$base/$quote', context.longDate(dayOf(e['effectiveDate'])!)]);
-                  if (!await confirmAction(context, title: context.t('حذف السعر'), message: message, confirmLabel: context.t('حذف'))) return;
-                  if (context.mounted) await runAction(context, () => Repos.of(context).parity.extras.deleteRate(e.intOr('id')), 'تم حذف السعر');
-                },
-              ),
-          ]),
-        ],
-      ]),
-    );
-  }
-}
-
-class _RateValue extends StatelessWidget {
-  const _RateValue({required this.label, required this.value});
-
-  final String label;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.palette;
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text(label, style: TextStyle(fontSize: 11, color: p.textMuted)),
-      Text(value, textDirection: TextDirection.ltr, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.textStrong)),
-    ]);
-  }
-}
-
-/// A rate (web RateFormModal): effective date, the bank's buying and selling rates, an optional reference rate.
-class RateFormScreen extends StatefulWidget {
-  const RateFormScreen({super.key, required this.base, required this.quote, this.entry});
-
-  final String base;
-  final String quote;
-  final Json? entry;
-
-  @override
-  State<RateFormScreen> createState() => _RateFormScreenState();
-}
-
-class _RateFormScreenState extends State<RateFormScreen> with FormSaving {
-  late final Json? _e = widget.entry;
-  late DateTime _date = dayOf(_e?['effectiveDate']) ?? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
-  late final _buy = TextEditingController(text: _e?.text('buyRate') ?? '');
-  late final _sell = TextEditingController(text: _e?.text('sellRate') ?? '');
-  late final _mid = TextEditingController(text: _e?['midRate'] as String? ?? '');
-  late final _notes = TextEditingController(text: _e?['notes'] as String? ?? '');
-
-  static final _rate = RegExp(r'^\d{1,12}(\.\d{1,6})?$');
-
-  @override
-  void dispose() {
-    _buy.dispose();
-    _sell.dispose();
-    _mid.dispose();
-    _notes.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final buy = _buy.text.trim();
-    final sell = _sell.text.trim();
-    final mid = _mid.text.trim();
-    final local = <String, String>{
-      if (!_rate.hasMatch(buy) || double.parse(buy.isEmpty ? '0' : buy) <= 0) 'buyRate': 'سعر غير صالح',
-      if (!_rate.hasMatch(sell) || double.parse(sell.isEmpty ? '0' : sell) <= 0) 'sellRate': 'سعر غير صالح',
-      if (mid.isNotEmpty && !_rate.hasMatch(mid)) 'midRate': 'سعر غير صالح',
-    };
-    final body = <String, Object?>{
-      if (_e == null) ...{'baseCurrency': widget.base, 'quoteCurrency': widget.quote},
-      'effectiveDate': isoDay(_date),
-      'buyRate': buy,
-      'sellRate': sell,
-      'midRate': mid.isEmpty ? null : mid,
-      'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
-    };
-    final repo = Repos.of(context).parity.extras;
-    // The server compares the rates exactly (buy ≤ sell); the app only checks their shape.
-    submit(() => repo.saveRate(_e?.intOr('id'), body), _e == null ? 'تمت إضافة سعر الصرف' : 'تم حفظ سعر الصرف', local: local);
-  }
-
-  Widget _field(TextEditingController c, String key, String label, String hint) => FormSection(
-        child: MallyTextField(
-          label: context.t(label),
-          controller: c,
-          ltr: true,
-          hint: hint,
-          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-          inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))],
-          error: err(key),
-          onChanged: (_) => touch(),
-        ),
-      );
-
-  @override
-  Widget build(BuildContext context) {
-    final pair = '${widget.base}/${widget.quote}';
-    final p = context.palette;
-    return FormPage(
-      title: _e == null ? context.t('سعر جديد لـ {0}', [pair]) : context.t('تعديل سعر {0}', [pair]),
-      saveLabel: context.t(_e == null ? 'إضافة السعر' : 'حفظ التعديلات'),
-      phase: phase,
-      dirty: dirty,
-      formError: formMessage,
-      onSave: _save,
-      children: [
-        Text(context.t('1 {0} = كم {1}. السعر يُستخدم فقط عندما تختاره، والتحويلات المسجلة تحتفظ بالسعر الذي طُبق عليها.', [widget.base, widget.quote]), style: TextStyle(fontSize: 12.5, height: 1.6, color: p.textMuted)),
-        FormSection(child: PickDate(label: context.t('ساري من تاريخ'), value: _date, error: err('effectiveDate'), onChanged: (d) => setState(() => _date = d))),
-        _field(_buy, 'buyRate', 'سعر شراء البنك', context.t('ما يدفعه البنك مقابل 1 {0} (عند بيعك له)', [widget.base])),
-        _field(_sell, 'sellRate', 'سعر بيع البنك', context.t('ما يطلبه البنك مقابل 1 {0} (عند شرائك له)', [widget.base])),
-        _field(_mid, 'midRate', 'السعر المرجعي (اختياري)', context.t('سعر السوق أو البنك المركزي — للعرض الموحد مثلاً')),
-        FormSection(child: MallyTextField(label: context.t('ملاحظات'), controller: _notes, maxLines: 2, maxLength: 300, hint: context.t('مثال: أسعار البنك الأهلي'), error: err('notes'), onChanged: (_) => touch())),
-        if ((_e?.intOr('usageCount') ?? 0) > 0)
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text(context.t('طُبق هذا السعر على {0} تحويل؛ تعديله لا يغيّر تلك التحويلات — كل تحويل يحتفظ بالسعر والمبلغين كما سُجلوا.', [_e!.intOr('usageCount')]), style: TextStyle(fontSize: 12, height: 1.5, color: p.warning)),
-          ),
-      ],
     );
   }
 }

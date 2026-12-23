@@ -112,7 +112,7 @@ final _fromYou = RegExp(r'من (?:حسابك|حسابكم|بطاقتك|بطاق�
 final _fromAccount = RegExp(r'من حساب(?: رقم)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b|\bfrom (?:account|acc(?:t)?\.?|a/c)(?: no\.?| number)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b', caseSensitive: false);
 final _toAccount = RegExp(r'(?:إلى|الى|ل) ?حساب(?: رقم)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b|\bto (?:account|acc(?:t)?\.?|a/c)(?: no\.?| number)?\s*[:#]?\s*[x*X]*\s*(\d{4})\b', caseSensitive: false);
 
-const _currency = r'(EGP|L\.?E\.?|E\.?G\.?P\.?|USD|US\$|\$|EUR|SAR|AED|GBP|جنيه(?: مصري)?|جنيها|جم|ج\.م\.?|دولار|يورو|ريال|درهم)';
+const _currency = r'(EGP|L\.?E\.?|E\.?G\.?P\.?|USD|US\$|\$|EUR|SAR|AED|GBP|QAR|جنيه (?:استرليني|إسترليني)|جنيه(?: مصري)?|جنيها|جم|ج\.م\.?|دولار|يورو|ريال(?: سعودي| قطري)?|درهم)';
 const _number = r'(\d{1,3}(?:,\d{3})+(?:\.\d{1,2})?|\d+(?:\.\d{1,2})?)';
 final _amountAfter = RegExp('$_currency\\s*$_number', caseSensitive: false);
 final _amountBefore = RegExp('$_number\\s*$_currency', caseSensitive: false);
@@ -129,9 +129,10 @@ String _currencyOf(String s) {
   final c = s.toUpperCase().replaceAll('.', '');
   if (c.contains('USD') || c.contains(r'$') || s.contains('دولار')) return 'USD';
   if (c.contains('EUR') || s.contains('يورو')) return 'EUR';
+  if (c.contains('QAR') || s.contains('قطري')) return 'QAR';
   if (c.contains('SAR') || s.contains('ريال')) return 'SAR';
   if (c.contains('AED') || s.contains('درهم')) return 'AED';
-  if (c.contains('GBP')) return 'GBP';
+  if (c.contains('GBP') || s.contains('استرليني') || s.contains('إسترليني')) return 'GBP';
   return 'EGP';
 }
 

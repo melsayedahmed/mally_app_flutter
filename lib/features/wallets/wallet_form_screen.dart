@@ -51,6 +51,19 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
   late bool _negative = _w?.openingBalance.isNegative ?? false;
   late WalletType _type = _w?.type ?? WalletType.cash;
   late String _currency = _w?.currency ?? 'EGP';
+
+  /// The currencies a wallet or card may be kept in (the server's list; these seven until it answers).
+  List<String> _currencies = const ['EGP', 'USD', 'EUR', 'GBP', 'SAR', 'AED', 'QAR'];
+
+  Future<void> _loadCurrencies() async {
+    try {
+      final j = await Repos.of(context).parity.extras.currencies();
+      final list = [for (final c in (j['available'] as List? ?? const [])) c as String];
+      if (mounted && list.isNotEmpty) setState(() => _currencies = {...list, _currency}.toList());
+    } catch (_) {
+      // Offline or the demo: the usual list stays.
+    }
+  }
   late DateTime _openingDate = _w?.openingDate ?? DateTime(DateTime.now().year, DateTime.now().month, DateTime.now().day);
   late int _color = _w?.color ?? _palette.first;
   late bool _savings = _w?.isSavings ?? false;
@@ -78,6 +91,12 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
   String? _formError;
   ButtonPhase _phase = ButtonPhase.idle;
   bool _dirty = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _loadCurrencies());
+  }
 
   @override
   void dispose() {
@@ -236,7 +255,7 @@ class _WalletFormScreenState extends State<WalletFormScreen> {
         if (canChangeCurrency)
           FormSection(
             child: ChoiceGroup(label: context.t('العملة'), error: _err('currency'), children: [
-              for (final c in const ['EGP', 'USD']) ChoicePill(label: c, selected: _currency == c, onTap: () => setState(() {
+              for (final c in _currencies) ChoicePill(label: c, selected: _currency == c, onTap: () => setState(() {
                 _currency = c;
                 _dirty = true;
               })),

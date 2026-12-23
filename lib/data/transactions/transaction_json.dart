@@ -46,6 +46,9 @@ TxRecord txRecordFromJson(TxKind kind, Json j) {
     instrumentKind: j.str('instrumentKind'),
     subcategoryId: income ? null : j['subcategoryId'] as int?,
     subcategoryName: income ? null : j.str('subcategoryName'),
+    originalAmount: income ? null : j.moneyOrNull('originalAmount'),
+    originalCurrency: income ? null : j.str('originalCurrency')?.trim(),
+    originalRate: income ? null : j.str('originalRate'),
   );
 }
 

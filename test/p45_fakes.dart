@@ -152,6 +152,13 @@ class FakeInvestments implements InvestmentsRepository {
   @override
   Future<List<WatchRow>> watchlist() => script.run('watchlist', () => [for (final r in fx('watchlist').list('rows')) WatchRow.fromJson(r)]);
   @override
+  Future<MarketToday> marketToday() => script.run('marketToday', () => MarketToday.fromJson(fx('market_today')));
+  @override
+  Future<List<SecurityHit>> searchSecurities(String q) => script.run('searchSecurities', () {
+        writes.add(('search', q));
+        return <SecurityHit>[if (q.isNotEmpty) (id: 7, symbol: 'ETEL', name: 'المصرية للاتصالات', industry: 'Major Telecommunications')];
+      });
+  @override
   Future<List<InvestmentGoal>> goals() => script.run('goals', () => [for (final g in (fixture('goals') as List).cast<Json>()) InvestmentGoal.fromJson(g)]);
   @override
   Future<void> saveGoal(int? id, Json body) => script.run('saveGoal', () => writes.add(('saveGoal', body)));
@@ -235,7 +242,6 @@ class FakeWealth implements WealthRepository {
   @override
   Future<void> deleteGoldSale(int id) => script.run('deleteGoldSale', () => _w('deleteGoldSale', id));
   @override
-  Future<void> setGoldPrice(Json body) => script.run('setGoldPrice', () => _w('setGoldPrice', body));
   @override
   Future<GoldCalculator> goldCalculator({int karat = 24}) => script.run('calculator', () => GoldCalculator.fromJson(karat == 24 ? fx('calculator') : {'karat': karat, 'prices': null, 'rows': <Object>[], 'rowCounts': {'24': 9}}));
   @override

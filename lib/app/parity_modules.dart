@@ -76,7 +76,8 @@ void registerParityModules() {
   moduleLinks['/ai'] = (c, _) async => push(c, const AiScreen());
   moduleLinks['/ai-assistant'] = (c, _) async => push(c, const AiScreen());
   moduleLinks['/life-events'] = (c, uri) async {
-    final id = uri.pathSegments.length >= 2 ? int.tryParse(uri.pathSegments[1]) : null;
+    // «/life-events/7» (the app's own links) or «/life-events?event=7» (the website's, as reminders link to it).
+    final id = (uri.pathSegments.length >= 2 ? int.tryParse(uri.pathSegments[1]) : null) ?? int.tryParse(uri.queryParameters['event'] ?? '');
     return push(c, id == null ? const LifeEventsScreen() : LifeEventScreen(id: id));
   };
   moduleLinks['/progress'] = (c, _) async => push(c, const ProgressScreen());

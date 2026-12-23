@@ -85,21 +85,20 @@ Future<void> main() async {
     expect(find.textContaining('إن كان هذا البريد مسجلاً لدينا'), findsOneWidget);
   });
 
-  testWidgets('the first-run wizard: six steps, saved as it goes, then the app', (tester) async {
+  testWidgets('the first-run wizard: five steps, saved as it goes, then the app', (tester) async {
     await pumpApp(tester, width: 360);
     await signIn(tester);
     tester.state<NavigatorState>(find.byType(Navigator).first).pushNamedAndRemoveUntil(AppRoutes.onboarding, (_) => false);
     await settle(tester);
-    expect(find.text('الخطوة 1 من 6'), findsOneWidget);
+    expect(find.text('الخطوة 1 من 5'), findsOneWidget);
     await tester.tap(find.text('لنبدأ'));
     await settle(tester);
     await tester.enterText(find.byType(TextField).first, 'أحمد علي');
     await tester.tap(find.text('التالي'));
     await settle(tester);
-    expect(find.text('ما تتابعه'), findsWidgets);
-    await tester.tap(find.text('الجمعيات'));
-    await tester.tap(find.text('التالي'));
-    await settle(tester);
+    // «ما تتابعه» is gone (nothing used it): the details lead straight to the starting balances.
+    expect(find.text('ما تتابعه'), findsNothing);
+    expect(find.text('الخطوة 3 من 5'), findsOneWidget);
     // Gold needs its weight and value together.
     await tester.enterText(find.byType(TextField).at(2), '10');
     await tester.pump();

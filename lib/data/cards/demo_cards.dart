@@ -117,7 +117,7 @@ class DemoCardsRepository implements CardsRepository {
   Future<void> restore(int id) async {}
 
   @override
-  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId}) async {
+  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId, Json? foreign}) async {
     await _wait();
     final a = Money.parse(amount);
     if (a > _card().figures.available) throw const WriteFailure(message: 'المبلغ يتجاوز الحد المتاح للبطاقة', fields: {'amount': 'المبلغ يتجاوز الحد المتاح للبطاقة'});

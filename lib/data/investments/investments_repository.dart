@@ -97,7 +97,7 @@ class InvestmentsOverview {
 }
 
 class Holding {
-  const Holding({required this.assetId, required this.name, required this.symbol, required this.sector, required this.quantity, required this.averageCost, required this.costBasis, required this.price, required this.priceDate, required this.priceSource, required this.stale, required this.marketValue, required this.unrealized, required this.unrealizedPercent, required this.realized, required this.dividends, required this.open});
+  const Holding({required this.assetId, required this.name, required this.symbol, required this.sector, required this.quantity, required this.averageCost, required this.costBasis, required this.price, required this.priceDate, required this.priceSource, this.autoSource, required this.stale, required this.marketValue, required this.unrealized, required this.unrealizedPercent, required this.realized, required this.dividends, required this.open});
   factory Holding.fromJson(Json j) {
     final price = j['price'] as Json?;
     final a = j.obj('asset');
@@ -112,6 +112,7 @@ class Holding {
       price: price?.str('price'),
       priceDate: price?.dayOrNull('date'),
       priceSource: price?.str('source'),
+      autoSource: (a['autoPrices'] as Json?)?.str('source'),
       stale: price?['stale'] as bool? ?? false,
       marketValue: j.moneyOrNull('marketValue'),
       unrealized: j.moneyOrNull('unrealized'),
@@ -131,6 +132,8 @@ class Holding {
   final String? price;
   final DateTime? priceDate;
   final String? priceSource;
+  /// A listed stock whose prices arrive automatically: the service that reads them (null = priced by hand).
+  final String? autoSource;
   final bool stale;
   final Money? marketValue;
   final Money? unrealized;
@@ -191,7 +194,7 @@ class PortfolioDetail {
       status: p.str('status') ?? 'active',
       figures: PortfolioFigures.fromJson(j.obj('figures')),
       holdings: [for (final h in j.list('holdings')) Holding.fromJson(h)],
-      assets: [for (final a in j.list('assets')) (id: a['id'] as int, name: a.str('name') ?? '', symbol: a.str('symbol'), sector: a.str('sector'), type: a.str('assetType') ?? 'stock')],
+      assets: [for (final a in j.list('assets')) (id: a['id'] as int, name: a.str('name') ?? '', symbol: a.str('symbol'), sector: a.str('sector'), type: a.str('assetType') ?? 'stock', auto: a['autoPrices'] != null)],
       transactions: [for (final t in j.list('transactions')) InvestmentTx.fromJson(t)],
       allocation: alloc == null || alloc['available'] != true ? const [] : [for (final i in alloc.list('items')) (assetId: i['assetId'] as int, name: i.str('name') ?? '', value: i.money('value'), weight: i.str('weight') ?? '0')],
       cashWeight: alloc?.str('cashWeight'),
@@ -205,7 +208,8 @@ class PortfolioDetail {
   final String status;
   final PortfolioFigures figures;
   final List<Holding> holdings;
-  final List<({int id, String name, String? symbol, String? sector, String type})> assets;
+  /// [auto]: its prices arrive automatically (a listed stock), so it takes no typed price.
+  final List<({int id, String name, String? symbol, String? sector, String type, bool auto})> assets;
   final List<InvestmentTx> transactions;
   final List<({int assetId, String name, Money value, String weight})> allocation;
   final String? cashWeight;
@@ -299,6 +303,73 @@ class RealizedReport {
   final Money fees;
   final String? returnPercent;
 }
+
+/// One listed stock in «السوق اليوم» (web /investments/market): its latest price against the close before it.
+class MarketStock {
+  const MarketStock({required this.symbol, required this.nameAr, required this.nameEn, required this.sector, required this.industry, required this.price, required this.previousClose, required this.change, required this.changePercent, required this.volume, required this.date, required this.time, required this.held});
+  factory MarketStock.fromJson(Json j) => MarketStock(
+        symbol: j['symbol'] as String,
+        nameAr: j.str('nameAr'),
+        nameEn: j.str('nameEn'),
+        sector: j.str('sector'),
+        industry: j.str('industry'),
+        price: j.str('price') ?? '0',
+        previousClose: j.str('previousClose'),
+        change: j.str('change'),
+        changePercent: j.str('changePercent'),
+        volume: j.str('volume'),
+        date: j.day('date'),
+        time: j.str('time'),
+        held: j['held'] == true,
+      );
+  final String symbol;
+  final String? nameAr;
+  final String? nameEn;
+  final String? sector;
+  final String? industry;
+  final String price;
+  final String? previousClose;
+  final String? change;
+  final String? changePercent;
+  final String? volume;
+  final DateTime date;
+  /// The reading's Cairo time, or null for the day's close.
+  final String? time;
+  final bool held;
+  String get name => nameAr ?? nameEn ?? symbol;
+}
+
+/// An index in «السوق اليوم».
+class MarketIndexToday {
+  const MarketIndexToday({required this.id, required this.name, required this.price, required this.changePercent, required this.date, required this.time});
+  factory MarketIndexToday.fromJson(Json j) => MarketIndexToday(id: j['id'] as String, name: j.str('name') ?? '', price: j.str('price') ?? '0', changePercent: j.str('changePercent'), date: j.day('date'), time: j.str('time'));
+  final String id;
+  final String name;
+  final String price;
+  final String? changePercent;
+  final DateTime date;
+  final String? time;
+}
+
+/// The market today: every listed stock and the automatic indices, with the source and when it last answered.
+class MarketToday {
+  const MarketToday({required this.source, required this.fetchedAt, required this.delayMinutes, required this.stocks, required this.indices});
+  factory MarketToday.fromJson(Json j) => MarketToday(
+        source: j.str('source'),
+        fetchedAt: j.timeOrNull('fetchedAt'),
+        delayMinutes: (j['delayMinutes'] as num?)?.toInt() ?? 15,
+        stocks: [for (final s in j.list('stocks')) MarketStock.fromJson(s)],
+        indices: [for (final i in j.list('indices')) MarketIndexToday.fromJson(i)],
+      );
+  final String? source;
+  final DateTime? fetchedAt;
+  final int delayMinutes;
+  final List<MarketStock> stocks;
+  final List<MarketIndexToday> indices;
+}
+
+/// A stock of the list found when adding one (web: the same search in «إضافة سهم»).
+typedef SecurityHit = ({int id, String symbol, String name, String? industry});
 
 class WatchRow {
   const WatchRow({required this.assetId, required this.portfolioId, required this.portfolioName, required this.name, required this.symbol, required this.kind, required this.price, required this.priceDate, required this.dayChange, required this.monthChange, required this.lastSalePrice, required this.sinceSale});
@@ -404,6 +475,8 @@ abstract class InvestmentsRepository {
   Future<Dividends> dividends(int portfolioId);
   Future<RealizedReport> realized();
   Future<List<WatchRow>> watchlist();
+  Future<MarketToday> marketToday();
+  Future<List<SecurityHit>> searchSecurities(String q);
   Future<List<InvestmentGoal>> goals();
   Future<void> saveGoal(int? id, Json body);
   Future<void> goalAction(int id, String action);
@@ -447,6 +520,13 @@ class ApiInvestmentsRepository implements InvestmentsRepository {
   @override
   Future<List<WatchRow>> watchlist() => guardWrite(() async => [for (final r in (await _get('/investments/watchlist')).list('rows')) WatchRow.fromJson(r)]);
   @override
+  Future<MarketToday> marketToday() => guardWrite(() async => MarketToday.fromJson(await _get('/investments/market-today')));
+  @override
+  Future<List<SecurityHit>> searchSecurities(String q) => guardWrite(() async => [
+        for (final s in (await _get('/investments/securities', {'q': q})).list('results'))
+          (id: s['id'] as int, symbol: s['symbol'] as String, name: s.str('nameAr') ?? s.str('nameEn') ?? s['symbol'] as String, industry: s.str('industry')),
+      ]);
+  @override
   Future<List<InvestmentGoal>> goals() => guardWrite(() async => [for (final g in (await _api.get('/investments/goals') as List).cast<Json>()) InvestmentGoal.fromJson(g)]);
   @override
   Future<void> saveGoal(int? id, Json body) => guardWrite(() => id == null ? _api.post('/investments/goals', body) : _api.put('/investments/goals/$id', body));
@@ -489,6 +569,10 @@ class UnavailableInvestmentsRepository implements InvestmentsRepository {
   Future<RealizedReport> realized() async => throw serverOnly;
   @override
   Future<List<WatchRow>> watchlist() async => throw serverOnly;
+  @override
+  Future<MarketToday> marketToday() async => throw serverOnly;
+  @override
+  Future<List<SecurityHit>> searchSecurities(String q) async => const [];
   @override
   Future<List<InvestmentGoal>> goals() async => throw serverOnly;
   @override

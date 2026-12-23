@@ -1,0 +1,13 @@
+{
+  "source": "TradingView",
+  "fetchedAt": "2026-12-23T10:45:00.000Z",
+  "delayMinutes": 15,
+  "stocks": [
+    { "symbol": "COMI", "nameAr": "البنك التجاري الدولي", "nameEn": "Commercial International Bank", "sector": "Finance", "industry": "Regional Banks", "price": "96.4000", "previousClose": "95.2000", "change": "1.2000", "changePercent": "1.26", "open": null, "high": null, "low": null, "volume": null, "date": "2026-12-23", "time": "12:45", "held": true },
+    { "symbol": "TMGH", "nameAr": "مجموعة طلعت مصطفى القابضة", "nameEn": "Talaat Moustafa Group Holding", "sector": "Finance", "industry": "Real Estate Development", "price": "63.2000", "previousClose": "64.1000", "change": "-0.9000", "changePercent": "-1.40", "open": null, "high": null, "low": null, "volume": null, "date": "2026-12-23", "time": "12:45", "held": false },
+    { "symbol": "EAST", "nameAr": "الشرقية للدخان", "nameEn": "Eastern Company", "sector": "Consumer Non-Durables", "industry": "Tobacco", "price": "30.2000", "previousClose": "30.2000", "change": "0.0000", "changePercent": "0.00", "open": "30.2000", "high": "30.4000", "low": "30.0000", "volume": "1250000", "date": "2026-12-22", "time": null, "held": false }
+  ],
+  "indices": [
+    { "id": "EGX30", "name": "EGX 30", "price": "50480.0000", "previousClose": "50120.0000", "change": "360.0000", "changePercent": "0.72", "date": "2026-12-23", "time": "12:45" }
+  ]
+}

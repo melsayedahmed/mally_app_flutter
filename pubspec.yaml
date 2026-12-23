@@ -1,7 +1,7 @@
 name: mally
 description: "Mally «مالي» — native mobile app (Flutter). The existing Mally API stays the source of truth."
 publish_to: 'none'
-version: 1.4.0+1
+version: 1.5.0+1
 
 environment:
   sdk: ^3.14.2
@@ -52,8 +52,6 @@ flutter:
   # The web app's help center and user guide, generated from its own source (apps/web: HelpPage, features/guide).
   assets:
     - assets/guide.json
-    - assets/guide/ar/
-    - assets/guide/en/
     - assets/help.json
     # «عن المنصة»: the creator's photo (the web's apps/web/src/assets/creator.webp).
     - assets/about/

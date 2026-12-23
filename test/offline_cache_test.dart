@@ -88,6 +88,20 @@ void main() {
     expect(api.offlineSince.value, isNull);
   });
 
+  test('the saved answer of a read, without asking the server: same query only, never what is not kept', () async {
+    expect(await api.savedCopy('/dashboard', query: {'month': '2026-12'}), isNull);
+    await api.get('/dashboard', query: {'month': '2026-12'});
+    await api.get('/account/sessions');
+    await settle();
+    balance = '1.00';
+    final saved = await api.savedCopy('/dashboard', query: {'month': '2026-12'}) as Map;
+    expect(saved['balance'], '1500.00');
+    expect(await api.savedCopy('/dashboard', query: {'month': '2026-11'}), isNull);
+    expect(await api.savedCopy('/account/sessions'), isNull);
+    // Reading the copy is not being offline: the strip stays hidden.
+    expect(api.offlineSince.value, isNull);
+  });
+
   test('sign-in, security, AI and admin answers are never kept; who is signed in is', () async {
     for (final path in ['/auth/login', '/account/sessions', '/account/security', '/account/mfa/status', '/ai/history', '/admin/users', '/push/mobile', '/mcp/tokens']) {
       expect(OfflineCache.cacheable(path), isFalse, reason: path);

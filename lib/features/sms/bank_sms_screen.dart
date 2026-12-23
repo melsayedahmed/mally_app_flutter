@@ -203,7 +203,7 @@ Future<List<PaymentInstrument>> recordSuggestion(BuildContext context, SmsTransa
           )
         : TxFormScreen(
             kind: s.direction == SmsDirection.debit ? FormKind.expense : FormKind.income,
-            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: instrumentIdForRecord(i), description: s.merchant),
+            prefill: TxPrefill(amount: s.amount, date: s.date, walletId: i?.walletId, instrumentId: instrumentIdForRecord(i), description: s.merchant, currency: s.currency),
           ),
   ));
   if (saved == null) return instruments;

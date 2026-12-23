@@ -1,3 +1,5 @@
+import 'package:decimal/decimal.dart';
+
 import '../../core/api/api_client.dart';
 import '../../core/api/json.dart';
 import '../../core/money/money.dart';
@@ -9,7 +11,7 @@ import 'transaction_models.dart';
 
 /// What an income or expense form sends (incomeCreateSchema / expenseCreateSchema and their updates).
 class TxDraft {
-  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const [], this.instrumentId, this.subcategoryId});
+  const TxDraft({required this.kind, required this.date, required this.amount, required this.walletId, required this.refId, this.description = '', this.notes = '', this.applyFee, this.tagIds = const [], this.instrumentId, this.subcategoryId, this.foreign, this.dropForeign = false});
 
   final TxKind kind;
   final DateTime date;
@@ -35,6 +37,11 @@ class TxDraft {
   /// Expenses: a subcategory of the category (optional).
   final int? subcategoryId;
 
+  /// Expenses paid in another currency (server 0142): what was paid, its currency and the rate. [amount] is then
+  /// its conversion (the server works it out again). [dropForeign]: an edit that takes it off.
+  final ForeignPay? foreign;
+  final bool dropForeign;
+
   /// A new record leaves out "none"; an edit sends it ([forEdit]), so none removes the one it had.
   Json toJson({bool forEdit = false}) => {
         'date': isoDay(date),
@@ -46,7 +53,29 @@ class TxDraft {
         if (kind == TxKind.expense && applyFee != null) 'applyFee': applyFee,
         if (instrumentId != null || forEdit) 'instrumentId': instrumentId,
         if (kind == TxKind.expense && (subcategoryId != null || forEdit)) 'subcategoryId': subcategoryId,
+        if (kind == TxKind.expense && foreign != null) 'foreign': {'amount': foreign!.amount, 'currency': foreign!.currency, 'rate': foreign!.rate},
+        if (kind == TxKind.expense && foreign == null && dropForeign) 'foreign': null,
       };
+}
+
+/// A purchase in another currency than its wallet's: what was paid ("20.00"), its currency and the bank's rate.
+class ForeignPay {
+  const ForeignPay({required this.amount, required this.currency, required this.rate});
+
+  final String amount;
+  final String currency;
+  final String rate;
+}
+
+/// [amount] of [from] in [to] at [rate] (quoted for their [ratePair]), half-up to two decimals — the API's
+/// convertAmount. Null while the amount or the rate isn't a positive number, or within one currency.
+Money? convertForeign(String amount, String from, String to, String rate) {
+  final a = Decimal.tryParse(amount.trim()), r = Decimal.tryParse(rate.trim());
+  if (a == null || r == null || a <= Decimal.zero || r <= Decimal.zero || from == to) return null;
+  final (base, _) = ratePair(from, to, accountCurrency: '');
+  final v = base == from ? a * r : (a / r).toDecimal(scaleOnInfinitePrecision: 12);
+  final m = Money.parse(v.round(scale: 2).toStringAsFixed(2));
+  return m.isPositive ? m : null;
 }
 
 /// A transfer between wallets (TransferListItem).
@@ -326,6 +355,9 @@ class DemoTransactionWrites implements TransactionWrites {
       instrumentId: d.instrumentId,
       instrumentName: instruments?.nameOf(d.instrumentId),
       instrumentKind: instruments?.byId(d.instrumentId)?.kind.api,
+      originalAmount: d.foreign == null ? null : Money.parse(d.foreign!.amount),
+      originalCurrency: d.foreign?.currency,
+      originalRate: d.foreign?.rate,
     );
   }
 

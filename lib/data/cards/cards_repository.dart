@@ -359,7 +359,9 @@ abstract interface class CardsRepository {
 
   Future<void> restore(int id);
 
-  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId});
+  /// [amount] is in the card's currency; [foreign] (server 0142): paid in another currency — `{amount, currency,
+  /// rate}`, the card charged their conversion (the server works it out again).
+  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId, Json? foreign});
 
   Future<void> deletePurchase(int cardId, int expenseId);
 
@@ -421,8 +423,8 @@ class ApiCardsRepository implements CardsRepository {
   Future<void> restore(int id) => guardWrite(() => _api.post('/credit-cards/$id/restore'));
 
   @override
-  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId}) =>
-      guardWrite(() => _api.post('/credit-cards/$cardId/purchases', {'date': isoDay(date), 'amount': amount, 'categoryId': categoryId, 'description': description.trim(), 'notes': notes.trim(), 'requestId': requestId}));
+  Future<void> addPurchase(int cardId, {required DateTime date, required String amount, required int categoryId, String description = '', String notes = '', required String requestId, Json? foreign}) =>
+      guardWrite(() => _api.post('/credit-cards/$cardId/purchases', {'date': isoDay(date), 'amount': amount, 'categoryId': categoryId, 'description': description.trim(), 'notes': notes.trim(), 'requestId': requestId, 'foreign': ?foreign}));
 
   @override
   Future<void> deletePurchase(int cardId, int expenseId) => guardWrite(() => _api.delete('/credit-cards/$cardId/purchases/$expenseId'));

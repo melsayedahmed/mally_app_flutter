@@ -533,7 +533,10 @@ class GoldOverview {
       realizedPercent: r.str('realizedPercent'),
       soldGrams: r.str('soldGrams') ?? '0',
       netProceeds: r.money('netProceeds'),
-      latestPrices: [for (final p in j.list('latestPrices')) (karat: p['karat'] as int, buy: p.money('buyPricePerGram'), sell: p.money('sellPricePerGram'), date: p.day('date'))],
+      latestPrices: [
+        for (final p in j.list('latestPrices'))
+          (karat: p['karat'] as int, buy: p.money('buyPricePerGram'), sell: p.money('sellPricePerGram'), date: p.day('date'), source: p['autoSource'] as String?, updatedAt: p.timeOrNull('updatedAt')),
+      ],
     );
   }
   final String metal;
@@ -553,7 +556,9 @@ class GoldOverview {
   final String? realizedPercent;
   final String soldGrams;
   final Money netProceeds;
-  final List<({int karat, Money buy, Money sell, DateTime date})> latestPrices;
+  /// Today's price per purity: fetched automatically every 6 hours since server 0144 (`source` = the site), or one
+  /// typed before that (`source` null). `updatedAt` is when it reached the account.
+  final List<({int karat, Money buy, Money sell, DateTime date, String? source, DateTime? updatedAt})> latestPrices;
 }
 
 /// The gold calculators' karats (each has its own rows and price; the server's GOLD_KARATS, newest first).
@@ -764,7 +769,6 @@ abstract class WealthRepository {
   Future<void> deleteGoldSale(int id);
   /// Edits a sale (the piece it comes from stays).
   Future<void> updateGoldSale(int id, Json body);
-  Future<void> setGoldPrice(Json body);
   /// The calculator of one karat (24 unless said).
   Future<GoldCalculator> goldCalculator({int karat = 24});
   Future<void> addCalculatorRow(Json body);
@@ -853,7 +857,6 @@ class ApiWealthRepository implements WealthRepository {
   @override
   Future<void> deleteGoldSale(int id) => guardWrite(() => _api.delete('/gold/sales/$id'));
   @override
-  Future<void> setGoldPrice(Json body) => guardWrite(() => _api.put('/gold/prices', body));
   @override
   Future<GoldCalculator> goldCalculator({int karat = 24}) => guardWrite(() async => GoldCalculator.fromJson(await _get('/gold/calculator', {'karat': karat})));
   @override
@@ -948,7 +951,6 @@ class UnavailableWealthRepository implements WealthRepository {
   @override
   Future<void> deleteGoldSale(int id) async => throw serverOnly;
   @override
-  Future<void> setGoldPrice(Json body) async => throw serverOnly;
   @override
   Future<GoldCalculator> goldCalculator({int karat = 24}) async => throw serverOnly;
   @override

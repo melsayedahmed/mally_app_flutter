@@ -14,6 +14,7 @@ import '../planning/common.dart';
 import '../wealth/kit.dart';
 import 'goals_screen.dart';
 import 'investment_forms.dart';
+import 'market_today_screen.dart';
 
 /// Shares and prices as the server wrote them, without trailing zeros («60.0000» → «60»).
 String qty(String? v) {
@@ -124,6 +125,8 @@ class _Hub extends StatelessWidget {
         ],
       ],
       PageHeading(context.t('أدوات')),
+      entry(LucideIcons.activity, 'السوق اليوم', 'كل أسهم البورصة: كان بكام وبقى بكام', const MarketTodayScreen()),
+      const SizedBox(height: 8),
       entry(LucideIcons.eye, 'قائمة المتابعة', 'أسهم تتابعها ومراكز أغلقتها', const WatchlistScreen()),
       const SizedBox(height: 8),
       entry(LucideIcons.receipt, 'الأرباح والخسائر المحققة', 'كل بيع: التكلفة والمتحصل والنتيجة', const RealizedScreen()),
@@ -191,7 +194,8 @@ class _PortfolioBody extends StatelessWidget {
       (LucideIcons.gift, 'توزيعات', DividendFormScreen(portfolio: d)),
       (LucideIcons.arrowDownToLine, 'إيداع', CashFormScreen(portfolio: d, type: 'deposit')),
       (LucideIcons.arrowUpFromLine, 'سحب', CashFormScreen(portfolio: d, type: 'withdrawal')),
-      (LucideIcons.tag, 'سعر', PriceFormScreen(portfolio: d)),
+      // Listed stocks are priced automatically: the form is for the others (funds, unlisted stocks).
+      if (d.assets.any((a) => !a.auto)) (LucideIcons.tag, 'سعر', PriceFormScreen(portfolio: d)),
       (LucideIcons.plus, 'سهم', AddStockFormScreen(portfolioId: d.id)),
     ];
     return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
@@ -404,7 +408,11 @@ class StockScreen extends StatelessWidget {
               StatTile(label: context.t('الكمية'), child: Text(qty(h.quantity))),
               StatTile(label: context.t('متوسط سعر الشراء'), child: Text(qty(h.averageCost))),
               StatTile(label: context.t('التكلفة'), child: SignedMoney(h.costBasis)),
-              StatTile(label: context.t('القيمة السوقية'), hint: h.price == null ? null : context.t('آخر سعر {0}', [qty(h.price)]), child: h.marketValue == null ? Text(context.t('بدون سعر')) : SignedMoney(h.marketValue!)),
+              StatTile(
+                label: context.t('القيمة السوقية'),
+                hint: h.price == null ? null : [context.t('آخر سعر {0}', [qty(h.price)]), if (h.autoSource != null) context.t('تلقائي')].join(' · '),
+                child: h.marketValue == null ? Text(context.t('بدون سعر')) : SignedMoney(h.marketValue!),
+              ),
               StatTile(label: context.t('غير محققة'), hint: h.unrealizedPercent == null ? null : '${h.unrealizedPercent}%', child: h.unrealized == null ? const Text('—') : SignedMoney(h.unrealized!, signed: true)),
               StatTile(label: context.t('محققة'), child: SignedMoney(h.realized, signed: true)),
               StatTile(label: context.t('توزيعات'), child: SignedMoney(h.dividends)),
@@ -414,9 +422,16 @@ class StockScreen extends StatelessWidget {
               Expanded(child: OutlinedButton(onPressed: () => openForm(context, TradeFormScreen(portfolio: portfolio, type: 'buy', assetId: h.assetId)), child: Text(context.t('شراء')))),
               const SizedBox(width: 8),
               Expanded(child: OutlinedButton(onPressed: () => openForm(context, TradeFormScreen(portfolio: portfolio, type: 'sell', assetId: h.assetId)), child: Text(context.t('بيع')))),
-              const SizedBox(width: 8),
-              Expanded(child: OutlinedButton(onPressed: () => openForm(context, PriceFormScreen(portfolio: portfolio, assetId: h.assetId)), child: Text(context.t('سعر')))),
+              if (h.autoSource == null) ...[
+                const SizedBox(width: 8),
+                Expanded(child: OutlinedButton(onPressed: () => openForm(context, PriceFormScreen(portfolio: portfolio, assetId: h.assetId)), child: Text(context.t('سعر')))),
+              ],
             ]),
+            if (h.autoSource != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(context.t('سعر السهم ده بيتحدث تلقائياً كل 15 دقيقة أثناء الجلسة، وسعر الإغلاق بعدها — مش محتاج تكتبه.'), style: TextStyle(fontSize: 12, color: p.textMuted)),
+              ),
             PageHeading(context.t('السعر عبر الزمن')),
             GlassSurfaceBox(
               child: points.length < 2

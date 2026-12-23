@@ -57,6 +57,13 @@ class AppPush {
   static const _storage = FlutterSecureStorage();
   static const _lastShownKey = 'mally.push.lastShown';
 
+  /// What this phone last registered with the server: «account|token|time». Opening the app registers again
+  /// only when the token or the account changed, or a week has passed (the server keeps the token meanwhile;
+  /// the weekly one brings back a token it dropped after failed deliveries).
+  static const _registeredKey = 'mally.push.registered';
+  static const _registerAgainAfter = Duration(days: 7);
+  static int _account = 0;
+
   static String? _token;
 
   /// Whether this phone is registered with the API for the signed-in account (false until it is, or
@@ -83,8 +90,9 @@ class AppPush {
 
   /// Signed in: ask the phone's permission, register this phone with the API, show notices from now on.
   /// [onNew] runs when notices arrive while the app is open (the bell's badge); [open] handles a tap.
-  static Future<void> start(ApiClient api, {required VoidCallback onNew, required void Function(OpenedNotice notice) open}) async {
+  static Future<void> start(ApiClient api, {required VoidCallback onNew, required void Function(OpenedNotice notice) open, int account = 0}) async {
     if (!available) return;
+    _account = account;
     if (_android) MallyNotify.onOpened(open);
     try {
       await _initFirebase();
@@ -98,7 +106,12 @@ class AppPush {
       if (token == null) return;
       // Only what arrives from now on: notices already unread when the phone registers are in the app's bell.
       if (await _storage.read(key: _lastShownKey) == null) await _storage.write(key: _lastShownKey, value: '${await _newestUnreadId(api)}');
-      await _register(api, token).catchError((Object e) => debugPrint('AppPush: not registered yet ($e)'));
+      if (await _alreadyRegistered(token)) {
+        _token = token;
+        _registered = true;
+      } else {
+        await _register(api, token).catchError((Object e) => debugPrint('AppPush: not registered yet ($e)'));
+      }
       await _refresh?.cancel();
       // ignore: deprecated_member_use
       _refresh = messaging.onTokenRefresh.listen((t) => _register(api, t).catchError((_) {}));
@@ -154,6 +167,21 @@ class AppPush {
     _registered = false;
     await api.post('/push/mobile', {'token': token, 'platform': _ios ? 'ios' : 'android'});
     _registered = true;
+    try {
+      await _storage.write(key: _registeredKey, value: '$_account|$token|${DateTime.now().toUtc().millisecondsSinceEpoch}');
+    } catch (_) {}
+  }
+
+  /// At launch: registered already with this account and token, less than a week ago (nothing to send).
+  static Future<bool> _alreadyRegistered(String token) async {
+    try {
+      final parts = (await _storage.read(key: _registeredKey))?.split('|');
+      if (parts == null || parts.length != 3 || parts[0] != '$_account' || parts[1] != token) return false;
+      final at = DateTime.fromMillisecondsSinceEpoch(int.tryParse(parts[2]) ?? 0, isUtc: true);
+      return DateTime.now().toUtc().difference(at) < _registerAgainAfter;
+    } catch (_) {
+      return false;
+    }
   }
 
   /// Registers this phone again (the same token is kept by the server): when the app returns to the
@@ -199,6 +227,7 @@ class AppPush {
       // Signed out on the phone regardless; the server drops tokens Firebase no longer knows.
     }
     try {
+      await _storage.delete(key: _registeredKey);
       await _storage.delete(key: _lastShownKey);
       if (_android) await MallyNotify.cancelAll();
     } catch (_) {}

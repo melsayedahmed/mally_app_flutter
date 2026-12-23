@@ -147,6 +147,15 @@ class _Details extends StatelessWidget {
             child: Row(mainAxisSize: MainAxisSize.min, children: [if (r.refColor != null) ...[ColorDot(color: Color(r.refColor!)), const SizedBox(width: 6)], Flexible(child: Text(r.refName))]),
           ),
           _Field(label: context.t('المحفظة'), child: Text(r.walletName)),
+          // Paid in another currency (server 0142): what was paid and the bank's rate; the amount is the wallet's.
+          if (r.paidInOtherCurrency)
+            _Field(
+              label: context.t('المبلغ الأصلي'),
+              child: Row(mainAxisSize: MainAxisSize.min, textDirection: TextDirection.ltr, children: [
+                MoneyText(r.originalAmount!, currency: r.originalCurrency!),
+                Text(' × ${r.originalRate}', style: TextStyle(color: p.textMuted)),
+              ]),
+            ),
           // How it was paid or received: a record made without one (every older record) says so.
           _Field(
             label: context.t('وسيلة الدفع'),

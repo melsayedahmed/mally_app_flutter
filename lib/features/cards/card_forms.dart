@@ -5,10 +5,13 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/mally_app.dart';
 import '../../core/api/api_client.dart';
 import '../../core/i18n/strings.dart';
+import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
 import '../../data/cards/cards_repository.dart';
 import '../../data/transactions/transaction_models.dart';
-import '../../data/transactions/transaction_writes.dart' show ratePair;
+import '../../core/api/json.dart';
+import '../../data/transactions/transaction_writes.dart' show convertForeign, ratePair;
+import '../transactions/widgets/foreign_payment.dart';
 import '../../data/wallets/wallets_repository.dart';
 import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/form_controls.dart';
@@ -369,12 +372,33 @@ class _PurchaseFormState extends State<_PurchaseForm> {
   String? _formError;
   ButtonPhase _phase = ButtonPhase.idle;
 
+  /// «الشراء كان بعملة تانية» (server 0142): [_amount] then holds what was paid, in [_foreignCurrency].
+  bool _foreignOn = false;
+  String _foreignCurrency = '';
+  final _foreignRate = TextEditingController();
+  List<Json> _savedRates = const [];
+  List<String> _currencies = const [];
+
+  String get _cardCurrency => widget.card.currency;
+  bool get _foreignActive => _foreignOn && _foreignCurrency.isNotEmpty && _foreignCurrency != _cardCurrency;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      final options = await Repos.of(context).transactions.fetchFilterOptions();
+      final repos = Repos.of(context);
+      // The categories show as soon as they arrive; the saved rates and the currencies whenever they do.
+      final rates = loadSavedRates(repos), currencies = loadPurchaseCurrencies(repos);
+      final options = await repos.transactions.fetchFilterOptions();
       if (mounted) setState(() => _categories = options.categories);
+      final r = await rates, c = await currencies;
+      if (mounted) {
+        setState(() {
+          _savedRates = r;
+          _currencies = c;
+          if (_foreignActive && _foreignRate.text.trim().isEmpty) _foreignRate.text = savedRateFor(r, _foreignCurrency, _cardCurrency, _date);
+        });
+      }
     });
   }
 
@@ -382,20 +406,56 @@ class _PurchaseFormState extends State<_PurchaseForm> {
   void dispose() {
     _amount.dispose();
     _description.dispose();
+    _foreignRate.dispose();
     super.dispose();
   }
+
+  void _toggleForeign(bool on) => setState(() {
+        _foreignOn = on;
+        _errors = const {};
+        if (!on) return;
+        final choices = foreignChoices(_currencies, _cardCurrency, _foreignCurrency);
+        if (_foreignCurrency.isEmpty || _foreignCurrency == _cardCurrency) _foreignCurrency = choices.isEmpty ? '' : choices.first;
+        if (_foreignRate.text.trim().isEmpty && _foreignCurrency.isNotEmpty) _foreignRate.text = savedRateFor(_savedRates, _foreignCurrency, _cardCurrency, _date);
+      });
 
   Future<void> _save() async {
     if (_phase != ButtonPhase.idle) return;
     final errors = <String, String>{'amount': ?amountError(_amount.text), if (_category == null) 'categoryId': 'اختر التصنيف'};
+    var charged = _foreignActive ? convertForeign(_amount.text, _foreignCurrency, _cardCurrency, _foreignRate.text) : null;
+    if (_foreignActive) {
+      final rateError = foreignRateError(_foreignRate.text);
+      if (rateError != null) {
+        errors['foreign.rate'] = rateError;
+      } else if (!errors.containsKey('amount') && charged == null) {
+        errors['amount'] = 'المبلغ بعد التحويل أقل من أن يُسجّل';
+      }
+    }
     if (errors.isNotEmpty) {
       HapticFeedback.mediumImpact();
       return setState(() => _errors = errors);
     }
+    // Another currency: the rate is confirmed (and can be changed) before every save.
+    if (charged != null) {
+      FocusScope.of(context).unfocus();
+      final ok = await confirmForeignRate(context, paid: Money.parse(_amount.text.trim()), currency: _foreignCurrency, rate: _foreignRate, amount: _amount, walletCurrency: _cardCurrency, walletName: widget.card.name);
+      if (!ok || !mounted) return;
+      charged = convertForeign(_amount.text, _foreignCurrency, _cardCurrency, _foreignRate.text);
+      if (charged == null) return;
+    }
     setState(() => _phase = ButtonPhase.loading);
     final repos = Repos.of(context);
     try {
-      await repos.cards.addPurchase(widget.card.id, date: _date, amount: _amount.text.trim(), categoryId: _category!, description: _description.text, requestId: _requestId);
+      await repos.cards.addPurchase(
+        widget.card.id,
+        date: _date,
+        // Another currency: the card's amount (the server works it out again from what was paid and the rate).
+        amount: charged?.toString() ?? _amount.text.trim(),
+        categoryId: _category!,
+        description: _description.text,
+        requestId: _requestId,
+        foreign: charged == null ? null : {'amount': _amount.text.trim(), 'currency': _foreignCurrency, 'rate': _foreignRate.text.trim()},
+      );
       repos.changed();
       if (!mounted) return;
       setState(() => _phase = ButtonPhase.success);
@@ -427,7 +487,27 @@ class _PurchaseFormState extends State<_PurchaseForm> {
       children: [
         Row(children: [Text('${context.t('المتاح')}: ', style: TextStyle(fontSize: 12.5, color: p.textMuted)), MoneyText(f.available, currency: widget.card.currency, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: p.text))]),
         const SizedBox(height: 10),
-        MoneyField(label: context.t('المبلغ'), controller: _amount, currency: widget.card.currency, large: true, error: _err('amount'), onChanged: (_) => setState(() => _errors = const {})),
+        MoneyField(label: context.t('المبلغ'), controller: _amount, currency: _foreignActive ? _foreignCurrency : widget.card.currency, large: true, error: _err('amount'), onChanged: (_) => setState(() => _errors = const {})),
+        FormSection(
+          top: 8,
+          child: ForeignPaymentSection(
+            on: _foreignOn,
+            onToggle: _toggleForeign,
+            currency: _foreignCurrency,
+            onCurrency: (c) => setState(() {
+              _foreignCurrency = c;
+              _foreignRate.text = savedRateFor(_savedRates, c, _cardCurrency, _date);
+            }),
+            choices: foreignChoices(_currencies, _cardCurrency, _foreignCurrency),
+            rate: _foreignRate,
+            amount: _amount,
+            walletCurrency: _cardCurrency,
+            walletName: widget.card.name,
+            currencyError: _err('foreign.currency'),
+            rateError: _err('foreign.rate'),
+            onEdited: () => setState(() => _errors = const {}),
+          ),
+        ),
         if (_categories != null)
           FormSection(
             child: ChoiceGroup(label: context.t('التصنيف'), error: _err('categoryId'), children: [

@@ -1,0 +1,62 @@
+# Does the iPhone app still build? A compile-only check (no signing, no upload, no artifact), so Swift and Xcode
+# problems show up when they are pushed instead of on the day of an iPhone release (ios-release.yml, by hand).
+#
+# Only for pushes that can break the iPhone build: its Xcode project, the app's own plugins (their ios/ folders),
+# the dependencies. macOS minutes count ten times on a private repository, so not on every push; it can also be
+# started by hand (Actions → iOS check → Run workflow).
+name: iOS check
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ios/**'
+      - 'packages/*/ios/**'
+      - 'packages/*/pubspec.yaml'
+      - 'pubspec.yaml'
+      - 'pubspec.lock'
+      - '.github/workflows/ios-check.yml'
+  workflow_dispatch:
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER_VERSION: '3.50.2'
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+
+      - name: Dependencies
+        run: flutter pub get
+
+      # Builds Runner with the app's own Swift plugins (mally_lock, mally_widgets, …). Firebase values are not
+      # needed to compile: an empty set builds the app without iPhone notifications.
+      - name: Build (no signing)
+        run: |
+          echo '{}' > firebase.json
+          flutter build ios --release --no-codesign --dart-define-from-file=firebase.json
+          test -d build/ios/iphoneos/Runner.app
+
+      # The home-screen widgets' Swift (ios/MallyWidgets) is not an Xcode target yet (it is added once in Xcode on a
+      # Mac: ios/MallyWidgets/README.md), so the build above does not compile it: type-check it on its own.
+      - name: Type-check the widgets' Swift (not in the Xcode project yet)
+        run: |
+          xcrun --sdk iphoneos swiftc -typecheck -parse-as-library \
+            -target arm64-apple-ios17.0 \
+            -sdk "$(xcrun --sdk iphoneos --show-sdk-path)" \
+            ios/MallyWidgets/MallyWidgets.swift

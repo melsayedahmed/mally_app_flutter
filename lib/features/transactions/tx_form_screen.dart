@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/mally_app.dart';
 import '../../app/repositories.dart' show AppRepositories;
 import '../../core/api/api_client.dart';
+import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/money/money.dart';
 import '../../core/theme/palette.dart';
@@ -20,6 +21,7 @@ import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_field.dart';
 import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
+import 'widgets/foreign_payment.dart';
 import 'widgets/tx_row.dart' show tagDot;
 
 enum FormKind {
@@ -63,9 +65,12 @@ class TxFormScreen extends StatefulWidget {
 
 /// What a new record starts with (a bank message's amount, day, wallet and card); the user checks and saves it.
 class TxPrefill {
-  const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description, this.toWalletId, this.toInstrumentId});
+  const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description, this.toWalletId, this.toInstrumentId, this.currency});
 
   final String amount;
+
+  /// The currency the amount is in (a bank message's): another than the wallet's opens «الشراء كان بعملة تانية».
+  final String? currency;
   final DateTime date;
   final int? walletId;
   final int? instrumentId;
@@ -84,6 +89,16 @@ class _TxFormScreenState extends State<TxFormScreen> {
   final _notes = TextEditingController();
   final _rate = TextEditingController();
   final _amountFocus = FocusNode();
+
+  /// «الشراء كان بعملة تانية» (expenses, server 0142): [_amount] then holds what was paid, in [_foreignCurrency];
+  /// [_foreignRate] is the bank's rate (quoted as [ratePair]); the wallet loses their conversion.
+  bool _foreignOn = false;
+  String _foreignCurrency = '';
+  final _foreignRate = TextEditingController();
+
+  /// The account's saved rates and the currencies it may use (empty when they can't be loaded).
+  List<Json> _savedRates = const [];
+  List<String> _currencies = const [];
   late DateTime _date;
   int? _walletId;
   int? _toWalletId;
@@ -129,6 +144,13 @@ class _TxFormScreenState extends State<TxFormScreen> {
       _applyFee = r.hasFee;
       _tags.addAll(r.tags.map((t) => t.id));
       _instrumentId = r.instrumentId;
+      if (r.paidInOtherCurrency) {
+        // An edit of a purchase in another currency starts from what was paid.
+        _foreignOn = true;
+        _foreignCurrency = r.originalCurrency!;
+        _foreignRate.text = r.originalRate!;
+        _amount.text = r.originalAmount!.formatAbs().replaceAll(',', '');
+      }
     } else if (t != null) {
       _amount.text = t.amount.formatAbs().replaceAll(',', '');
       _notes.text = t.notes ?? '';
@@ -159,7 +181,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_amount, _description, _notes, _rate]) {
+    for (final c in [_amount, _description, _notes, _rate, _foreignRate]) {
       c.dispose();
     }
     _amountFocus.dispose();
@@ -170,6 +192,8 @@ class _TxFormScreenState extends State<TxFormScreen> {
     setState(() => _loadError = null);
     final repos = Repos.of(context);
     try {
+      // The saved rates and the currencies load beside the form, never holding it up (see _loadForeign).
+      final foreign = _loadForeign(repos);
       final results = await Future.wait([repos.wallets.list(), repos.transactions.fetchFilterOptions(), _loadInstruments(repos)]);
       if (!mounted) return;
       setState(() {
@@ -177,8 +201,17 @@ class _TxFormScreenState extends State<TxFormScreen> {
         _options = results[1] as FilterOptions;
         _instruments = results[2] as List<PaymentInstrument>;
         if (!_editing) _applyFee = _defaultFee();
+        // A bank message in another currency than its wallet's: the purchase was in that currency.
+        final f = widget.prefill;
+        final walletCurrency = _wallet(_walletId)?.currency;
+        if (!_editing && _kind == FormKind.expense && f?.currency != null && walletCurrency != null && f!.currency != walletCurrency) {
+          _foreignOn = true;
+          _foreignCurrency = f.currency!;
+          _foreignRate.text = _savedRateFor(f.currency!, walletCurrency);
+        }
       });
       if (!_editing) _amountFocus.requestFocus();
+      await foreign;
     } on WriteFailure catch (e) {
       if (mounted) setState(() => _loadError = e.message);
     } catch (e) {
@@ -187,6 +220,60 @@ class _TxFormScreenState extends State<TxFormScreen> {
   }
 
   Wallet? _wallet(int? id) => _wallets?.where((w) => w.id == id).firstOrNull;
+
+  /// The saved rates and the currencies a purchase may be in: loaded beside the form (a slow answer never holds it up
+  /// or moves the cursor); an empty rate field of a purchase in another currency is then filled with the saved rate.
+  Future<void> _loadForeign(AppRepositories repos) async {
+    final r = await Future.wait([loadSavedRates(repos), loadPurchaseCurrencies(repos)]);
+    if (!mounted) return;
+    setState(() {
+      _savedRates = r[0] as List<Json>;
+      _currencies = r[1] as List<String>;
+      final w = _wallet(_walletId);
+      if (_foreignOn && w != null && _foreignCurrency.isNotEmpty && _foreignRate.text.trim().isEmpty) _foreignRate.text = _savedRateFor(_foreignCurrency, w.currency);
+    });
+  }
+
+
+
+  /// Another currency, on: the purchase's currency and the wallet's differ.
+  bool get _foreignActive {
+    final w = _wallet(_walletId);
+    return _kind == FormKind.expense && _foreignOn && w != null && _foreignCurrency.isNotEmpty && _foreignCurrency != w.currency;
+  }
+
+  /// What the wallet loses for the amount typed in another currency (null while incomplete).
+  Money? get _walletAmount {
+    final w = _wallet(_walletId);
+    return w == null ? null : convertForeign(_amount.text, _foreignCurrency, w.currency, _foreignRate.text);
+  }
+
+  List<String> _foreignChoices(String walletCurrency) => foreignChoices(_currencies, walletCurrency, _foreignCurrency);
+
+  String _savedRateFor(String currency, String walletCurrency) => savedRateFor(_savedRates, currency, walletCurrency, _date);
+
+  void _toggleForeign(bool on) {
+    final w = _wallet(_walletId);
+    if (w == null) return;
+    setState(() {
+      _foreignOn = on;
+      if (on) {
+        final choices = _foreignChoices(w.currency);
+        if (_foreignCurrency.isEmpty || _foreignCurrency == w.currency) _foreignCurrency = choices.isEmpty ? '' : choices.first;
+        if (_foreignRate.text.trim().isEmpty && _foreignCurrency.isNotEmpty) _foreignRate.text = _savedRateFor(_foreignCurrency, w.currency);
+      }
+      _errors = const {};
+    });
+  }
+
+  void _chooseForeignCurrency(String code) {
+    final w = _wallet(_walletId);
+    if (w == null) return;
+    setState(() {
+      _foreignCurrency = code;
+      _foreignRate.text = _savedRateFor(code, w.currency);
+    });
+  }
 
   /// The instruments, or none when they can't be loaded (a record is saved without one then).
   static Future<List<PaymentInstrument>> _loadInstruments(AppRepositories repos) async {
@@ -262,6 +349,14 @@ class _TxFormScreenState extends State<TxFormScreen> {
     } else if (_refId == null) {
       errors[_kind == FormKind.income ? 'incomeSourceId' : 'categoryId'] = _kind == FormKind.income ? 'اختر مصدر الدخل' : 'اختر التصنيف';
     }
+    if (_foreignActive) {
+      final rateError = foreignRateError(_foreignRate.text);
+      if (rateError != null) {
+        errors['foreign.rate'] = rateError;
+      } else if (!errors.containsKey('amount') && _walletAmount == null) {
+        errors['amount'] = 'المبلغ بعد التحويل أقل من أن يُسجّل';
+      }
+    }
     return errors;
   }
 
@@ -273,6 +368,12 @@ class _TxFormScreenState extends State<TxFormScreen> {
       return setState(() => _errors = errors);
     }
     FocusScope.of(context).unfocus();
+    // Another currency: the rate is confirmed (and can be changed) before every save.
+    final w = _wallet(_walletId);
+    if (_foreignActive && w != null) {
+      final ok = await confirmForeignRate(context, paid: Money.parse(_amount.text.trim()), currency: _foreignCurrency, rate: _foreignRate, amount: _amount, walletCurrency: w.currency, walletName: w.name);
+      if (!ok || !mounted) return;
+    }
     setState(() {
       _phase = ButtonPhase.loading;
       _formError = null;
@@ -303,10 +404,14 @@ class _TxFormScreenState extends State<TxFormScreen> {
       } else {
         final kind = _kind == FormKind.income ? TxKind.income : TxKind.expense;
         final hasFeeRule = _feeRuleOn();
+        final foreign = _foreignActive;
         final draft = TxDraft(
           kind: kind,
           date: _date,
-          amount: amount,
+          // Another currency: the wallet's amount (the server works it out again from what was paid and the rate).
+          amount: foreign ? _walletAmount!.toString() : amount,
+          foreign: foreign ? ForeignPay(amount: amount, currency: _foreignCurrency, rate: _foreignRate.text.trim()) : null,
+          dropForeign: !foreign && (widget.record?.paidInOtherCurrency ?? false),
           walletId: _walletId!,
           refId: _refId!,
           description: _description.text,
@@ -386,7 +491,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
       ];
     }
     final from = _wallet(_walletId);
-    final currency = from?.currency ?? 'EGP';
+    final currency = _foreignActive ? _foreignCurrency : (from?.currency ?? 'EGP');
     final options = _options!;
     final refs = _kind == FormKind.income ? options.incomeSources : options.categories;
     return [
@@ -452,8 +557,37 @@ class _TxFormScreenState extends State<TxFormScreen> {
             _toInstrumentId = null;
           }
           _applyFee = _editing ? _applyFee : _defaultFee();
+          // Another wallet: a rate saved for its pair (the one typed stays when the currencies stay).
+          final w = _wallet(id);
+          if (_foreignOn && w != null && _foreignCurrency.isNotEmpty && _foreignCurrency != w.currency && _foreignRate.text.trim().isEmpty) {
+            _foreignRate.text = _savedRateFor(_foreignCurrency, w.currency);
+          }
         });
       })),
+      if (_kind == FormKind.expense && from != null)
+        FormSection(
+          top: 8,
+          child: ForeignPaymentSection(
+            on: _foreignOn,
+            onToggle: (v) {
+              _touch();
+              _toggleForeign(v);
+            },
+            currency: _foreignCurrency,
+            onCurrency: (c) {
+              _touch();
+              _chooseForeignCurrency(c);
+            },
+            choices: _foreignChoices(from.currency),
+            rate: _foreignRate,
+            amount: _amount,
+            walletCurrency: from.currency,
+            walletName: from.name,
+            currencyError: _err('foreign.currency'),
+            rateError: _err('foreign.rate'),
+            onEdited: _touch,
+          ),
+        ),
       if (_kind == FormKind.transfer) ...[
         Center(
           child: Tooltip(

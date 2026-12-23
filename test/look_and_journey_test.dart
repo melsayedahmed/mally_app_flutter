@@ -12,6 +12,7 @@ import 'package:mally/data/more/more_repositories.dart' show WalletTrend;
 import 'package:mally/features/cards/card_face.dart';
 import 'package:mally/features/smart/journey_kit.dart';
 import 'package:mally/features/smart/journey_screen.dart';
+import 'package:mally/features/utilities/utility_screens.dart' show GuideShot;
 import 'package:mally/features/wallets/wallet_card.dart';
 import 'package:mally/ui/widgets/form_controls.dart';
 import 'package:material_ui/material_ui.dart';
@@ -147,7 +148,7 @@ Future<void> main() async {
     expect(tester.takeException(), isNull);
   });
 
-  test('every guide topic has its phone screenshot in Arabic and English (bundled, declared in pubspec)', () {
+  test('every guide topic has its phone screenshot in Arabic and English (kept here, served by the website, not bundled)', () {
     final guide = jsonDecode(File('assets/guide.json').readAsStringSync()) as Map<String, dynamic>;
     final ids = [for (final t in guide['topics'] as List) (t as Map)['id'] as String];
     expect(ids.length, greaterThanOrEqualTo(70));
@@ -158,9 +159,12 @@ Future<void> main() async {
         expect(f.readAsBytesSync().sublist(0, 2), [0xFF, 0xD8], reason: 'a JPEG');
       }
     }
+    // The web's copy is what the app shows (GuideShot.urlFor); the 12 MB are not in every install.
     final pubspec = File('pubspec.yaml').readAsStringSync();
-    expect(pubspec, contains('assets/guide/ar/'));
-    expect(pubspec, contains('assets/guide/en/'));
+    expect(pubspec, isNot(contains('assets/guide/ar/')));
+    expect(pubspec, isNot(contains('assets/guide/en/')));
+    expect(GuideShot.urlFor('activity', english: false), 'https://mally-finance.com/guide/shots/ar/mobile/activity.jpg');
+    expect(GuideShot.urlFor('activity', english: true), 'https://mally-finance.com/guide/shots/en/mobile/activity.jpg');
     expect(journeyStages.length, 9);
     expect(Money.parse('0').isZero, isTrue);
   });

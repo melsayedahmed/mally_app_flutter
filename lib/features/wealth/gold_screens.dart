@@ -80,21 +80,21 @@ class _GoldBody extends StatelessWidget {
         StatTile(label: context.t('متوسط تكلفة الجرام'), child: g.averagePricePerGram == null ? const Text('—') : SignedMoney(g.averagePricePerGram!)),
         StatTile(label: context.t('ربح محقق من البيع'), hint: g.realizedPercent == null ? null : '${g.realizedPercent}%', child: SignedMoney(g.realizedProfit, signed: true)),
       ]),
-      PageHeading(
-        context.t('أسعار اليوم'),
-        action: TextButton.icon(onPressed: () => openForm(context, GoldPriceFormScreen(metal: metal)), icon: const Icon(LucideIcons.pencil, size: 15), label: Text(context.t('تسجيل سعر'))),
-      ),
+      PageHeading(context.t(metal == 'gold' ? 'أسعار الذهب اليوم' : 'أسعار الفضة اليوم')),
       if (g.latestPrices.isEmpty)
-        Notice(text: context.t('لا يوجد سعر مسجل: تُحسب القطع بتكلفتها حتى تسجل سعر اليوم.'), tone: Tone.warn)
-      else
+        Notice(text: context.t('لسه ما اتجابتش أسعار الذهب والفضة — هتظهر بعد أول تحديث.'), tone: Tone.warn)
+      else ...[
         FigureCard(children: [
           for (final pr in g.latestPrices)
             FigureRow(
               label: purityLabel(context, metal, pr.karat),
-              hint: context.longDate(pr.date),
-              value: Text('${context.t('بيع')} ${moneyLabel(context, pr.sell)} · ${context.t('شراء')} ${moneyLabel(context, pr.buy)}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12.5)),
+              hint: pr.source == null ? '${context.t('سعر كتبته بإيدك')} · ${context.longDate(pr.date)}' : '${pr.source} · ${pr.updatedAt == null ? context.longDate(pr.date) : context.timestamp(pr.updatedAt!)}',
+              value: Text('${context.t('شراء')} ${moneyLabel(context, pr.buy)} · ${context.t('بيع')} ${moneyLabel(context, pr.sell)}', textAlign: TextAlign.end, style: const TextStyle(fontSize: 12.5)),
             ),
         ]),
+        const SizedBox(height: 6),
+        FootNote(context.t('بتتحدّث تلقائياً كل 6 ساعات من مواقع أسعار الذهب في مصر — مفيش إدخال يدوي.')),
+      ],
       PageHeading(context.t('القطع')),
       if (held.isEmpty)
         EmptyCard(
@@ -155,7 +155,7 @@ class _GoldBody extends StatelessWidget {
             ),
         ]),
       ],
-      FootNote(context.t('الذهب والفضة أصول: الشراء ليس مصروفاً والبيع ليس دخلاً. القيمة الحالية من سعر البيع المسجل للعيار نفسه (أو قائمة الأوزان)، وبدون سعر تُحسب القطعة بتكلفتها — لا يُقدَّر أي سعر.')),
+      FootNote(context.t('الذهب والفضة أصول: الشراء ليس مصروفاً والبيع ليس دخلاً. القيمة الحالية من سعر البيع التلقائي للعيار نفسه (أو قائمة الأوزان)، وبدون سعر تُحسب القطعة بتكلفتها.')),
     ]);
   }
 }
@@ -241,11 +241,7 @@ class _GoldCalculatorScreenState extends State<GoldCalculatorScreen> {
           ]),
           const SizedBox(height: 12),
           if (c.buyPricePerGram == null)
-            Notice(
-              text: context.t('سجّل سعر عيار {0} اليوم لتظهر أسعار الشراء والبيع.', [_karat]),
-              tone: Tone.warn,
-              action: TextButton(onPressed: () => openForm(context, GoldPriceFormScreen(metal: 'gold', karat: _karat)), child: Text(context.t('تسجيل سعر'))),
-            )
+            Notice(text: context.t('لسه مفيش سعر تلقائي لعيار {0} — هيظهر بعد أول تحديث، وبعدها يتحسب سعرا الشراء والبيع.', [_karat]), tone: Tone.warn)
           else
             StatGrid(children: [
               StatTile(label: context.t('سعر شراء جرام {0}', [_karat]), hint: c.priceDate == null ? null : context.longDate(c.priceDate!), child: SignedMoney(c.buyPricePerGram!)),
@@ -520,52 +516,6 @@ class _GoldSellFormScreenState extends State<GoldSellFormScreen> with FormStateK
           FormSection(child: PickDate(label: context.t('التاريخ'), value: _on, onChanged: (d) => setState(() => _on = d))),
           FormSection(child: WalletChoice(label: context.t('يدخل صافي البيع في محفظة (اختياري)'), wallets: _wallets, value: _walletId, noneLabel: 'بدون محفظة', onChanged: (v) => setState(() => _walletId = v))),
           FormSection(child: Notice(text: context.t('الربح المحقق = صافي البيع − تكلفة الوزن المباع من القطعة. البيع ليس دخلاً: يعود المال من الذهب إلى المحفظة.'))),
-        ],
-      );
-}
-
-class GoldPriceFormScreen extends StatefulWidget {
-  const GoldPriceFormScreen({super.key, required this.metal, this.karat});
-
-  final String metal;
-  final int? karat;
-
-  @override
-  State<GoldPriceFormScreen> createState() => _GoldPriceFormScreenState();
-}
-
-class _GoldPriceFormScreenState extends State<GoldPriceFormScreen> with FormStateKit {
-  final _buy = TextEditingController();
-  final _sell = TextEditingController();
-  late int _karat = widget.karat ?? (widget.metal == 'gold' ? 21 : 999);
-  DateTime _on = today();
-
-  @override
-  void dispose() {
-    _buy.dispose();
-    _sell.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FormPage(
-        title: context.t('تسجيل سعر'),
-        saveLabel: context.t('حفظ'),
-        phase: phase,
-        dirty: dirty,
-        formError: formError == null ? null : context.t(formError!),
-        onSave: () {
-          if (invalid({if (!amountOk(_buy.text)) 'buyPricePerGram': 'أدخل مبلغاً صحيحاً', if (!amountOk(_sell.text)) 'sellPricePerGram': 'أدخل مبلغاً صحيحاً'})) return;
-          submit(() => Repos.of(context).wealth.setGoldPrice({'date': isoDay(_on), 'metal': widget.metal, 'karat': _karat, 'buyPricePerGram': _buy.text.trim(), 'sellPricePerGram': _sell.text.trim()}), 'تم حفظ السعر');
-        },
-        children: [
-          ChoiceGroup(label: context.t(widget.metal == 'gold' ? 'العيار' : 'الدمغة'), children: [
-            for (final k in widget.metal == 'gold' ? goldKarats : silverFineness) ChoicePill(label: '$k', selected: _karat == k, onTap: () => setState(() => _karat = k)),
-          ]),
-          FormSection(child: MoneyField(label: context.t('سعر الشراء للجرام'), controller: _buy, error: err('buyPricePerGram'), onChanged: (_) => touch())),
-          FormSection(child: MoneyField(label: context.t('سعر البيع للجرام'), controller: _sell, error: err('sellPricePerGram'), onChanged: (_) => touch())),
-          FormSection(child: PickDate(label: context.t('التاريخ'), value: _on, onChanged: (d) => setState(() => _on = d))),
-          FormSection(child: Notice(text: context.t('سعر البيع هو ما تُقيَّم به قطعك (ما ستحصل عليه لو بعت اليوم).'))),
         ],
       );
 }

@@ -132,6 +132,56 @@ Future<void> main() async {
     expect(body, containsPair('assetId', 133));
   });
 
+  testWidgets('the market today: indices and every stock — was, now and the change; falling ones, and a search', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الاستثمارات');
+    await entry(tester, 'السوق اليوم');
+    expect(find.text('EGX 30'), findsOneWidget);
+    expect(find.textContaining('المصدر: TradingView'), findsOneWidget);
+    await scrollTo(tester, find.textContaining('COMI ·'));
+    expect(find.textContaining('TMGH ·'), findsOneWidget);
+    expect(find.textContaining('في محافظك'), findsOneWidget);
+    await tester.tap(find.text('نازلة'));
+    await settle(tester);
+    expect(find.textContaining('TMGH ·'), findsOneWidget);
+    expect(find.textContaining('COMI ·'), findsNothing);
+    await tester.tap(find.text('الكل'));
+    await tester.enterText(find.byType(TextField).first, 'الشرقية');
+    await settle(tester);
+    expect(find.textContaining('EAST ·'), findsOneWidget);
+    expect(find.textContaining('TMGH ·'), findsNothing);
+    expect(f.investments.writes, isEmpty, reason: 'a page to read: nothing is sent');
+  });
+
+  testWidgets('adding a stock: picked from the list of EGX stocks, its industry suggested as the sector; the list\'s id is sent', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الاستثمارات');
+    await scrollTo(tester, find.text('محفظة ثاندر'));
+    await tester.tap(find.text('محفظة ثاندر'));
+    await settle(tester);
+    // «سهم» is the last of the quick actions (a row that scrolls sideways).
+    final row = find.byWidgetPredicate((w) => w is Scrollable && (w.axisDirection == AxisDirection.left || w.axisDirection == AxisDirection.right)).first;
+    await tester.scrollUntilVisible(find.text('سهم'), 80, scrollable: row);
+    await tester.tap(find.text('سهم').first);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'اتص');
+    await tester.pump(const Duration(milliseconds: 400));
+    await settle(tester);
+    await tester.tap(find.text('المصرية للاتصالات').first);
+    await settle(tester);
+    expect(find.textContaining('سهم من القائمة: ETEL'), findsOneWidget);
+    await tester.tap(find.widgetWithText(PrimaryButton, 'إضافة'));
+    await settle(tester);
+    final (what, body) = f.investments.writes.last;
+    expect(what, 'addStock');
+    expect(body, containsPair('securityId', 7));
+    expect(body, containsPair('name', 'المصرية للاتصالات'));
+    expect(body, containsPair('sector', 'الاتصالات'));
+    expect((body as Map).containsKey('symbol'), isFalse);
+  });
+
   testWidgets('gold: purity, a weight with at most 3 decimals, the amount — no wallet means no wallet movement', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, width: 360);

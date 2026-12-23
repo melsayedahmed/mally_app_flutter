@@ -86,6 +86,20 @@ class ApiClient {
     return '${hex.substring(0, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}-${hex.substring(16, 20)}-${hex.substring(20)}';
   }
 
+  /// The answer of an earlier read, from the offline copy, without asking the server (null: none kept).
+  /// For a screen that shows its last figures at once while the fresh ones load ([send] replaces them).
+  Future<Object?> savedCopy(String path, {Map<String, Object?>? query}) async {
+    final cache = OfflineCache.cacheable(path) ? offline : null;
+    if (cache == null) return null;
+    final params = query == null
+        ? null
+        : {
+            for (final e in query.entries)
+              if (e.value != null && '${e.value}'.isNotEmpty) e.key: '${e.value}',
+          };
+    return (await cache.get(OfflineCache.nameFor(path, params)))?.data;
+  }
+
   /// One call; returns the envelope's `data` (null for 204). A read the server cannot answer
   /// (no connection) is answered from the offline copy when there is one.
   Future<dynamic> send(String method, String path, {Map<String, Object?>? query, Object? body}) async {

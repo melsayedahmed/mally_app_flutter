@@ -3067,7 +3067,7 @@ const Map<String, String> _en = {
   'داخل': 'In',
   'داخل التطبيق': 'In the app',
   'دخلت فلوس': 'Money came in', // not in en.ts
-  'دقيقتان لإعداد مساحتك المالية: بياناتك، وما تتابعه، وأرصدتك الحالية.': 'Two minutes to set up your space: your details, what you track and your current balances.', // not in en.ts
+  'دقيقتان لإعداد مساحتك المالية: بياناتك، وأرصدتك الحالية، وإشعاراتك.': 'Two minutes to set up your space: your details, your current balances and your notifications.', // not in en.ts
   'رجوع': 'Back',
   'رسائل الأمان بالبريد': 'Security emails', // not in en.ts
   'رسوم التحويل': 'Transfer fees',
@@ -3083,6 +3083,22 @@ const Map<String, String> _en = {
   'ستُحذف المحفظة نهائياً.': 'The wallet will be deleted permanently.', // not in en.ts
   'سجّلنا أرصدتك الافتتاحية.': 'Your opening balances are recorded.', // not in en.ts
   'سعر الصرف': 'Exchange rate',
+  'بتتحدّث تلقائياً كل يوم الساعة 9 الصبح و9 بالليل من خدمات أسعار عامة. ده سعر السوق، فممكن يفرق شوية عن سعر بنكك — وفي كل عملية بعملة تانية بيظهرلك السعر تأكده أو تغيّره، والعملية بتحتفظ بالسعر اللي اتطبق عليها.': 'They update automatically every day at 9 am and 9 pm from public rate services. This is the market rate, so it may differ a little from your bank\'s — every operation in another currency shows the rate to confirm or change, and keeps the rate it applied.',
+  'الأسعار التلقائية': 'Automatic rates',
+  'آخر تحديث: {0}': 'Last update: {0}',
+  'لسه ما اتجابتش أسعار — هتظهر بعد أول تحديث.': 'No rates fetched yet — they appear after the first update.',
+  'سعر أدخلته': 'A rate you entered',
+  'تأكيد سعر الصرف': 'Confirm the exchange rate',
+  'هتدفع': 'You\'re paying',
+  'ده سعر الصرف دلوقتي — غيّره لو البنك حسب بسعر تاني.': 'This is the exchange rate now — change it if your bank used another.',
+  'أيوه، احفظ': 'Yes, save',
+  'الشراء كان بعملة تانية': 'The purchase was in another currency',
+  'عملة الشراء': 'Purchase currency',
+  'السعر اللي البنك حسب بيه، ومعاه رسوم الشراء بعملة أجنبية لو فيه.': 'The rate your bank charged, including any foreign-purchase fee.',
+  'هيتخصم من «{0}»:': 'Taken from “{0}”:',
+  'اكتب المبلغ والسعر': 'Enter the amount and the rate',
+  'المبلغ بعد التحويل أقل من أن يُسجّل': 'The converted amount is too small to record',
+  'المبلغ الأصلي': 'Original amount',
   'سعر الصرف يجب أن يكون رقماً أكبر من صفر بحد أقصى 6 منازل عشرية': 'The exchange rate must be a number greater than zero with up to 6 decimal places',
   'سيعود المبلغ من «{0}» إلى «{1}»، وتُحذف رسومه إن وجدت.': 'The amount goes back from “{0}” to “{1}”, and its fee, if any, is deleted.', // not in en.ts
   'صرفت فلوس': 'Money went out', // not in en.ts
@@ -3535,6 +3551,16 @@ const Map<String, String> _en = {
   'كل التصنيفات الفرعية': 'All subcategories',
   'مفيش مصروفات عليه.': 'No expenses are in it.',
   'ميزانية شهرية (اختياري)': 'Monthly budget (optional)',
+  'أسعار الذهب اليوم': 'Today’s gold prices',
+  'أسعار الفضة اليوم': 'Today’s silver prices',
+  'لسه ما اتجابتش أسعار الذهب والفضة — هتظهر بعد أول تحديث.': 'No gold or silver prices fetched yet — they appear after the first update.',
+  'سعر كتبته بإيدك': 'A price you typed',
+  'بتتحدّث تلقائياً كل 6 ساعات من مواقع أسعار الذهب في مصر — مفيش إدخال يدوي.': 'Updated automatically every 6 hours from Egyptian gold-price sites — nothing to type.',
+  'لسه مفيش سعر تلقائي لعيار {0} — هيظهر بعد أول تحديث، وبعدها يتحسب سعرا الشراء والبيع.': 'No automatic price for {0}K yet — it appears after the first update, and the buy and sell prices are worked out then.',
+  'الذهب والفضة أصول: الشراء ليس مصروفاً والبيع ليس دخلاً. القيمة الحالية من سعر البيع التلقائي للعيار نفسه (أو قائمة الأوزان)، وبدون سعر تُحسب القطعة بتكلفتها.': 'Gold and silver are assets: a purchase isn’t an expense and a sale isn’t income. The current value comes from the automatic sell price of the same purity (or the weight list); without a price a piece counts at its cost.',
+  'سعر السهم ده بيتحدث تلقائياً كل 15 دقيقة أثناء الجلسة، وسعر الإغلاق بعدها — مش محتاج تكتبه.': 'This stock’s price updates automatically every 15 minutes during the session, and its close afterwards — no need to type it.',
+  'أسعار الأسهم المقيدة في البورصة بتيجي تلقائياً — هنا بتسجل أسعار الصناديق والأسهم اللي مش بتيجي تلقائياً.': 'Listed stocks’ prices arrive automatically — here you record the prices of funds and of stocks that don’t.',
+  'تلقائي': 'Automatic',
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
