@@ -42,18 +42,22 @@ List<String> foreignChoices(List<String> currencies, String walletCurrency, Stri
   return [for (final c in {...list, if (current.isNotEmpty) current}) if (c != walletCurrency) c];
 }
 
-/// The latest saved rate for the pair on or before [date], on the side a purchase takes (the bank sells the other
-/// currency: its buying rate when the wallet's currency is the base, its selling rate otherwise — defaultRateSide).
+/// The saved rate for the pair in effect on [date] (the latest on or before it), on the side a purchase takes (the
+/// bank sells the other currency: its buying rate when the wallet's currency is the base, its selling rate otherwise —
+/// defaultRateSide). A purchase dated before the pair's oldest rate — the automatic rates start on the day they were
+/// first fetched, so a purchase from before then has none — takes the oldest one after it, the closest there is,
+/// rather than an empty field (the user confirms or changes it before saving).
 String savedRateFor(List<Json> rates, String currency, String walletCurrency, DateTime date) {
   if (currency == walletCurrency) return '';
   final (base, quote) = ratePair(currency, walletCurrency, accountCurrency: '');
   final day = isoDay(date);
-  final entries = [
-    for (final r in rates)
-      if (r['baseCurrency'] == base && r['quoteCurrency'] == quote && (r['effectiveDate'] as String? ?? '').compareTo(day) <= 0) r,
-  ]..sort((a, b) => (b['effectiveDate'] as String).compareTo(a['effectiveDate'] as String));
-  if (entries.isEmpty) return '';
-  return (entries.first[base == walletCurrency ? 'buyRate' : 'sellRate'] as String?) ?? '';
+  String dayOf(Json r) => r['effectiveDate'] as String? ?? '';
+  final forPair = [for (final r in rates) if (r['baseCurrency'] == base && r['quoteCurrency'] == quote && dayOf(r).isNotEmpty) r];
+  final before = [for (final r in forPair) if (dayOf(r).compareTo(day) <= 0) r]..sort((a, b) => dayOf(b).compareTo(dayOf(a)));
+  final after = [for (final r in forPair) if (dayOf(r).compareTo(day) > 0) r]..sort((a, b) => dayOf(a).compareTo(dayOf(b)));
+  final entry = before.firstOrNull ?? after.firstOrNull;
+  if (entry == null) return '';
+  return (entry[base == walletCurrency ? 'buyRate' : 'sellRate'] as String?) ?? '';
 }
 
 /// The rate's error, or null (as the API's rateValue: positive, at most 6 decimals).

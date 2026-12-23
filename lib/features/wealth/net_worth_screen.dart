@@ -10,8 +10,10 @@ import '../../data/insights/insights_repository.dart';
 import '../../data/wealth/wealth_repository.dart' show assetCategoryLabels;
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/surfaces.dart';
+import '../parity/parity_kit.dart' show NavRow;
 import '../planning/common.dart';
 import 'kit.dart';
+import 'liquidity_screen.dart';
 
 /// «صافي الثروة»: today's net worth (the monthly report's own figures — each
 /// asset and liability counted once), its parts, liquidity apart from the
@@ -93,6 +95,15 @@ class _Body extends StatelessWidget {
         StatTile(label: context.t('السيولة المتاحة'), hint: context.t('المحافظ − الديون − مديونية البطاقات'), child: MoneyBox(n.liquidity, c)),
         StatTile(label: context.t('الأصول والممتلكات'), hint: context.t('حصتك من القيمة التقديرية'), child: MoneyBox(n.breakdown['assets'] ?? Money.zero, c)),
       ]),
+      const SizedBox(height: 12),
+      GlassSurface(
+        child: NavRow(
+          icon: LucideIcons.calculator,
+          label: context.t('صافي السيولة'),
+          hint: context.t('المحافظ − (الكريدت + الديون)'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LiquidityScreen())),
+        ),
+      ),
       PageHeading(context.t('تطور صافي الثروة')),
       GlassSurfaceBox(
         child: n.history.length < 2

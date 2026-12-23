@@ -20,20 +20,22 @@ import 'navigation.dart';
 void registerExtraModules() {
   Future<void> push(BuildContext c, Widget screen) => Navigator.of(c).push(MaterialPageRoute<void>(builder: (_) => screen));
 
-  settingsEntries.addAll([
-    MoreEntry(icon: LucideIcons.tags, label: 'تصنيفاتك ومصادر دخلك', hint: 'التصنيفات والميزانيات ومصادر الدخل', open: (c) => push(c, const MasterDataScreen())),
+  // «الإعدادات» → «بياناتك» starts with these (import, export and the activity log follow).
+  dataEntries.insertAll(0, [
+    MoreEntry(icon: LucideIcons.tags, label: 'تصنيفاتك ومصادر دخلك', hint: 'تصنيفات المصروفات ومصادر الدخل', open: (c) => push(c, const MasterDataScreen())),
     MoreEntry(icon: LucideIcons.tag, label: 'وسوم العمليات', hint: 'وسوم ملوّنة لتنظيم الدخل والمصروفات', open: (c) => push(c, const TransactionTagsScreen())),
-    MoreEntry(icon: LucideIcons.coins, label: 'اللغة والعملات', hint: 'لغة الواجهة وعملة الحساب', open: (c) => push(c, const LanguageCurrencyScreen())),
-    MoreEntry(icon: LucideIcons.arrowLeftRight, label: 'أسعار الصرف', hint: 'أسعار تُدخلها بنفسك لتحويلاتك بين عملتين', open: (c) => push(c, const ExchangeRatesScreen())),
+    MoreEntry(icon: LucideIcons.coins, label: 'العملات وأسعار الصرف', hint: 'عملة الحساب والأسعار التلقائية', open: (c) => push(c, const LanguageCurrencyScreen(language: false))),
+  ]);
+  // «الحساب»: after the account and the plan.
+  final plan = accountEntries.indexWhere((e) => e.label == 'الاشتراك والخطة');
+  accountEntries.insertAll(plan < 0 ? accountEntries.length : plan + 1, [
     MoreEntry(icon: LucideIcons.bot, label: 'عملاء الذكاء الاصطناعي (MCP)', hint: 'Claude و ChatGPT و Cursor و VS Code', open: (c) => push(c, const AiClientsScreen())),
     MoreEntry(icon: LucideIcons.shieldCheck, label: 'سياسة الخصوصية', hint: 'كيف نحمي بياناتك', open: (c) => push(c, const PrivacyPolicyScreen())),
   ]);
 
-  final i = wealthEntries.indexWhere((e) => e.label == 'ذكاء الاستثمار');
-  wealthEntries.insertAll(i < 0 ? wealthEntries.length : i + 1, [
-    MoreEntry(icon: LucideIcons.cloud, label: 'سحابات الادخار', hint: 'أرصدة باسم تنمو بعائد سنوي تحدده', open: (c) => push(c, const CloudsScreen())),
-    MoreEntry(icon: LucideIcons.split, label: 'الإجراءات المؤسسية', hint: 'أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات', open: (c) => push(c, const CorporateActionsScreen())),
-  ]);
+  // «الثروة»: the savings clouds after the certificates (the corporate actions are inside «الاستثمارات»).
+  final i = wealthEntries.indexWhere((e) => e.label == 'الشهادات والودائع');
+  wealthEntries.insert(i < 0 ? wealthEntries.length : i + 1, MoreEntry(icon: LucideIcons.cloud, label: 'سحابات الادخار', hint: 'أرصدة باسم تنمو بعائد سنوي تحدده', open: (c) => push(c, const CloudsScreen())));
 
   // The website's addresses (guide links, notifications).
   final settings = moduleLinks['/settings'];

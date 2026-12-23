@@ -64,6 +64,14 @@ class TxFormScreen extends StatefulWidget {
 }
 
 /// What a new record starts with (a bank message's amount, day, wallet and card); the user checks and saves it.
+/// The accounts a record's «دفعت من» / «استلمت في» / «من محفظة» offers: the wallets, then — for an expense only —
+/// the credit cards (as on the website; the server applies the card's pause and limit). The one already chosen
+/// ([keep]) always stays.
+List<Wallet> payFromAccounts(List<Wallet> wallets, FormKind kind, {int? keep}) => [
+      for (final w in wallets) if (!w.isCreditCard) w,
+      for (final w in wallets) if (w.isCreditCard && (kind == FormKind.expense || w.id == keep)) w,
+    ];
+
 class TxPrefill {
   const TxPrefill({required this.amount, required this.date, this.walletId, this.instrumentId, this.description, this.toWalletId, this.toInstrumentId, this.currency});
 
@@ -197,7 +205,9 @@ class _TxFormScreenState extends State<TxFormScreen> {
       final results = await Future.wait([repos.wallets.list(), repos.transactions.fetchFilterOptions(), _loadInstruments(repos)]);
       if (!mounted) return;
       setState(() {
-        _wallets = [for (final w in results[0] as List<Wallet>) if (w.isActive && !w.isCreditCard || w.id == _walletId || w.id == _toWalletId) w];
+        // The wallets, then the credit cards (an expense can be paid with a card, as on the website; the server
+        // applies the card's pause and limit). Income and transfers never offer a card.
+        _wallets = [for (final w in results[0] as List<Wallet>) if (w.isActive || w.id == _walletId || w.id == _toWalletId) w];
         _options = results[1] as FilterOptions;
         _instruments = results[2] as List<PaymentInstrument>;
         if (!_editing) _applyFee = _defaultFee();
@@ -314,6 +324,11 @@ class _TxFormScreenState extends State<TxFormScreen> {
   void _switchKind(FormKind kind) {
     setState(() {
       _kind = kind;
+      // A credit card pays expenses only: income or a transfer chooses a wallet again.
+      if (kind != FormKind.expense && (_wallet(_walletId)?.isCreditCard ?? false)) {
+        _walletId = null;
+        _instrumentId = null;
+      }
       _refId = null;
       _subId = null;
       _tags.clear();
@@ -479,7 +494,7 @@ class _TxFormScreenState extends State<TxFormScreen> {
 
   List<Widget> _fields(BuildContext context) {
     final p = context.palette;
-    final wallets = _wallets!;
+    final wallets = payFromAccounts(_wallets!, _kind);
     if (wallets.length < (_kind == FormKind.transfer ? 2 : 1)) {
       return [
         StateMessage(
@@ -703,13 +718,15 @@ class _TxFormScreenState extends State<TxFormScreen> {
   }) {
     final p = context.palette;
     final selected = _wallet(value);
-    final choices = payFromChoices([for (final w in _wallets!) if (w.id != exclude) w], _instruments, keepId: keepId);
+    // Credit cards for an expense only (one already chosen stays shown).
+    final choices = payFromChoices([for (final w in payFromAccounts(_wallets!, _kind, keep: value)) if (w.id != exclude) w], _instruments, keepId: keepId);
     final withInstruments = choices.any((c) => c.instrument != null);
+    final withCards = choices.any((c) => c.wallet.isCreditCard);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         ChoiceGroup(
-          label: context.t(withInstruments || _kind == FormKind.transfer ? label : 'المحفظة'),
+          label: context.t(withInstruments || withCards || _kind == FormKind.transfer ? label : 'المحفظة'),
           error: _err(errorKey) ?? _err(instrumentErrorKey),
           children: [
             for (final c in choices)
@@ -719,6 +736,13 @@ class _TxFormScreenState extends State<TxFormScreen> {
                   icon: LucideIcons.creditCard,
                   selected: value == c.wallet.id && instrumentId == i.id,
                   onTap: () => onChanged(c.wallet.id, i.id),
+                )
+              else if (c.wallet.isCreditCard)
+                ChoicePill(
+                  label: c.wallet.currency == 'EGP' ? c.wallet.name : '${c.wallet.name} · ${c.wallet.currency}',
+                  icon: LucideIcons.creditCard,
+                  selected: value == c.wallet.id && instrumentId == null,
+                  onTap: () => onChanged(c.wallet.id, null),
                 )
               else
                 ChoicePill(
@@ -734,7 +758,18 @@ class _TxFormScreenState extends State<TxFormScreen> {
             padding: const EdgeInsets.only(top: 6),
             child: Text(context.t('الكارت أو التطبيق يختار محفظته معه — الرصيد يتغير في المحفظة وحدها.'), style: TextStyle(fontSize: 11.5, color: p.textMuted)),
           ),
-        if (selected != null)
+        if (selected != null && selected.isCreditCard)
+          // A card's balance is what is owed on it (negative): shown as the amount due.
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              children: [
+                Text('${context.t('المستحق على البطاقة')}: ', style: TextStyle(fontSize: 12, color: p.textMuted)),
+                MoneyText(selected.balance.isNegative ? -selected.balance : Money.zero, currency: selected.currency, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: p.cardDebt)),
+              ],
+            ),
+          )
+        else if (selected != null)
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Row(

@@ -352,6 +352,8 @@ Future<void> main() async {
     final r = P3Repos();
     r.script.fail['export'] = const WriteFailure(message: 'وصلت إلى حد الخطة المجانية: مرات التصدير في الشهر (3).', code: 'BUSINESS_RULE', rule: 'PLAN_LIMIT');
     await openMore(tester, r.repos, width: 360);
+    // «الإعدادات» → «بياناتك».
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'تصدير البيانات');
     await tester.tap(find.text('فترة مخصصة'));
     await tester.pumpAndSettle();

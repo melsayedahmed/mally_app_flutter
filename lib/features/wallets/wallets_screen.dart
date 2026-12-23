@@ -18,6 +18,7 @@ import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
 import '../../ui/widgets/surfaces.dart';
 import '../transactions/tx_form_screen.dart';
+import '../transfers/transfers_screen.dart';
 import '../cards/cards_screen.dart' show openCard;
 import '../../data/more/more_repositories.dart' show WalletTrend;
 import '../../data/server_repo.dart';
@@ -295,6 +296,14 @@ class _WalletsScreenState extends State<WalletsScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [Icon(LucideIcons.arrowLeftRight, size: 18, color: p.brandText), const SizedBox(width: 8), ExcludeSemantics(child: Text(context.t('تحويل بين المحافظ'), style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: p.brandText)))],
                   ),
+                ),
+              ),
+              // Every transfer made, by month and wallet (it was a row of «المزيد»).
+              Center(
+                child: TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const TransfersScreen())),
+                  icon: Icon(LucideIcons.history, size: 16, color: p.textMuted),
+                  label: Text(context.t('كل التحويلات'), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.textMuted)),
                 ),
               ),
             ],

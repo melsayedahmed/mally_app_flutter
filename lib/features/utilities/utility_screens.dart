@@ -333,6 +333,40 @@ const _helpIcons = <String, IconData>{
   'ShieldCheck': LucideIcons.shieldCheck,
 };
 
+/// «المساعدة» (from «المزيد»): the user guide and how the numbers are calculated on one page, a tab each ([numbers]:
+/// open on the second — the website's /help). Each tab is the page it was.
+class HelpHubScreen extends StatefulWidget {
+  const HelpHubScreen({super.key, this.numbers = false});
+
+  final bool numbers;
+
+  @override
+  State<HelpHubScreen> createState() => _HelpHubScreenState();
+}
+
+class _HelpHubScreenState extends State<HelpHubScreen> {
+  late bool _numbers = widget.numbers;
+
+  @override
+  Widget build(BuildContext context) {
+    return PlanningScaffold(
+      title: context.t('المساعدة'),
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Segmented<bool>(
+            options: [(false, context.t('دليل الاستخدام')), (true, context.t('كيف تُحسب الأرقام'))],
+            value: _numbers,
+            onChanged: (v) => setState(() => _numbers = v),
+          ),
+        ),
+      ),
+      body: EmbeddedPage(child: _numbers ? const HelpScreen(key: ValueKey('numbers')) : const GuideScreen(key: ValueKey('guide'))),
+    );
+  }
+}
+
 /// «مركز المساعدة» (web HelpPage): how Mally calculates each part — the
 /// rules the engine follows — with a way into the full guide.
 class HelpScreen extends StatelessWidget {
@@ -350,10 +384,13 @@ class HelpScreen extends StatelessWidget {
           if (h == null) return const Center(child: CircularProgressIndicator());
           return ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 40), children: [
             InfoCard(text: context.bi(h.intro), icon: LucideIcons.shieldCheck, tone: p.brandText),
-            const SizedBox(height: 10),
-            GlassSurface(
-              child: NavRow(icon: LucideIcons.bookOpen, label: context.t('دليل الاستخدام'), hint: context.t('شرح لكل صفحة مع خطوات المهام المهمة.'), onTap: () => pushPage(context, const GuideScreen())),
-            ),
+            // As a tab of «المساعدة», the guide is the tab beside it.
+            if (!EmbeddedPage.of(context)) ...[
+              const SizedBox(height: 10),
+              GlassSurface(
+                child: NavRow(icon: LucideIcons.bookOpen, label: context.t('دليل الاستخدام'), hint: context.t('شرح لكل صفحة مع خطوات المهام المهمة.'), onTap: () => pushPage(context, const GuideScreen())),
+              ),
+            ],
             for (final t in h.topics) ...[
               const SizedBox(height: 10),
               GlassSurface(

@@ -92,6 +92,9 @@ Future<void> main() async {
 
       await tester.tap(find.text('More'));
       await tester.pumpAndSettle();
+      // Signing out is in «الإعدادات» (the gear at the top of «المزيد»), at its end.
+      await tester.tap(find.byTooltip('Settings'));
+      await tester.pumpAndSettle();
       await tester.scrollUntilVisible(find.text('Sign out'), 200, scrollable: find.byType(Scrollable).last);
       // Past the bottom bar that floats over the list's end.
       await tester.drag(find.byType(Scrollable).last, const Offset(0, -400));

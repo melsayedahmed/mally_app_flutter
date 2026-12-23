@@ -164,6 +164,10 @@ Future<void> main() async {
       await tester.pumpAndSettle();
       await tester.tap(find.text('المزيد'));
       await tester.pumpAndSettle();
+      // «الإعدادات»: the gear at the top of «المزيد».
+      await tester.tap(find.byTooltip('الإعدادات'));
+      await tester.pumpAndSettle();
+      expect(find.text('التطبيق'), findsOneWidget);
       for (var i = 0; i < 200 && find.text('قفل التطبيق بالبصمة').hitTestable().evaluate().isEmpty; i++) {
         await tester.drag(find.byType(Scrollable).last, const Offset(0, -80));
         await tester.pump(const Duration(milliseconds: 50));

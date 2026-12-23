@@ -5,15 +5,12 @@ import 'package:package_info_plus/package_info_plus.dart';
 import '../../app/app_lock_gate.dart';
 import '../../app/mally_app.dart';
 import '../../app/navigation.dart';
-import '../../app/routes.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/security/app_lock.dart';
-import '../../core/settings/app_settings.dart';
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
 import '../../data/account/account_repository.dart';
 import '../../data/auth/auth_repository.dart';
-import '../../data/sms/bank_sms_service.dart';
 import '../../ui/motion/entrance.dart';
 import '../../ui/motion/pressable.dart';
 import '../../ui/shell/bottom_nav.dart';
@@ -22,9 +19,7 @@ import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/member_photo.dart';
 import '../../ui/widgets/surfaces.dart' show DirectionalIcon;
 import '../account/account_screens.dart' show AccountScreen;
-import '../notifications/notifications_screen.dart';
-import '../sms/bank_sms_screen.dart';
-import '../smart/uncle_money_screen.dart';
+import 'settings_screen.dart';
 
 /// An entry of «المزيد»: a module of the app.
 class MoreEntry {
@@ -36,70 +31,64 @@ class MoreEntry {
   final void Function(BuildContext context) open;
 }
 
-/// The obligations modules (loans, debts, cards, installments, associations,
-/// recurring) register their entries here.
+// «المزيد» is five sections of pages, then «الإعدادات» (its own page: notifications, your data, the app, the
+// account). A page reached from another one (forecast and health in «التحليل», investment intelligence and corporate
+// actions in «الاستثمارات», net liquidity in «صافي الثروة», the transfers on the wallets tab) has no row of its own.
+
+/// «الالتزامات»: credit cards, installment plans, loans and debts, associations, recurring transactions.
 final List<MoreEntry> obligationEntries = [];
 
-/// Planning and reports (budgets, income planning, payday, calendar & tasks, reports, export) register theirs here.
+/// «التخطيط»: the budget, payday, income planning, the calendar, life events.
 final List<MoreEntry> planningEntries = [];
 
-/// Wealth & investments (net worth, portfolios, gold, certificates, assets, goals, zakat) register theirs here.
+/// «الثروة»: net worth, investments, gold and silver, certificates, savings clouds, assets, goals, zakat.
 final List<MoreEntry> wealthEntries = [];
 
-/// Financial intelligence (insights, forecast, health, alerts…) register theirs here.
-final List<MoreEntry> intelligenceEntries = [];
+/// «التقارير والتحليل»: the reports, «التحليل» (summary, forecast, health) and the AI assistant.
+final List<MoreEntry> analysisEntries = [];
 
-/// Everyday money beyond the tabs (transfers between wallets).
-final List<MoreEntry> dailyEntries = [];
+/// «تاني»: freelance work, the financial journey, inviting friends, help.
+final List<MoreEntry> otherEntries = [];
 
-/// Smart & business features (AI assistant, freelance, progress, referrals, life events).
-final List<MoreEntry> businessEntries = [];
+/// «الإعدادات» → «الإشعارات»: pages beside the notifications and their settings (the smart alerts).
+final List<MoreEntry> alertEntries = [];
 
-/// Tools (import, activity log, what's new, help center, guide).
-final List<MoreEntry> toolEntries = [];
+/// «الإعدادات» → «بياناتك»: categories, tags, currencies and rates, import, export, the activity log.
+final List<MoreEntry> dataEntries = [];
 
-/// Account & security and the plan (shown above «تسجيل الخروج»).
+/// «الإعدادات» → «الحساب»: the account, the plan, AI clients, privacy, what's new, about (above «تسجيل الخروج»).
 final List<MoreEntry> accountEntries = [];
 
-/// Settings pages (categories, tags, language and currency, exchange rates, AI clients, privacy), under «الإعدادات».
-final List<MoreEntry> settingsEntries = [];
-
-/// «المزيد» (web MoreMenu): search everything, the account, the modules that
-/// don't have a tab, the app's settings, and signing out.
+/// «المزيد» (web MoreMenu): search everything, the account, the pages that don't have a tab in five sections, and
+/// the way to «الإعدادات» (the gear at the top and the last row).
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key, this.session});
 
   final AuthSession? session;
 
-  Future<void> _signOut(BuildContext context) async {
-    final ok = await confirmAction(context, title: context.t('تسجيل الخروج'), message: context.t('ستحتاج إلى تسجيل الدخول مرة أخرى على هذا الجهاز.'), confirmLabel: context.t('تسجيل الخروج'));
-    if (!ok || !context.mounted) return;
-    final navigator = Navigator.of(context);
-    await Repos.of(context).auth.signOut();
-    navigator.pushNamedAndRemoveUntil(AppRoutes.login, (_) => false);
+  /// «الإعدادات», with the shell's ways (the notifications open as from the bell).
+  static void openSettings(BuildContext context) {
+    final shell = ShellNavigation.maybeOf(context);
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => shell == null
+          ? const SettingsScreen()
+          : ShellNavigation(select: shell.select, period: shell.period, unread: shell.unread, openNotifications: shell.openNotifications, openSearch: shell.openSearch, child: const SettingsScreen()),
+    ));
   }
 
   @override
   Widget build(BuildContext context) {
     final p = context.palette;
-    final settings = SettingsScope.of(context);
     final shell = ShellNavigation.maybeOf(context);
     final s = session;
-    Widget section(String title, List<Widget> rows) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: Semantics(header: true, child: Text(context.t(title), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: p.textMuted)))),
-            GlassSurface(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(children: [
-                for (var i = 0; i < rows.length; i++) ...[
-                  if (i > 0) Padding(padding: const EdgeInsetsDirectional.only(start: 62), child: Divider(height: 1, thickness: 1, color: p.isDark ? const Color(0x0FFFFFFF) : p.divider)),
-                  rows[i],
-                ],
-              ]),
-            ),
-          ],
-        );
+    List<Widget> rows(List<MoreEntry> entries) => [for (final e in entries) MoreRow(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))];
+    final sections = [
+      ('الالتزامات', obligationEntries),
+      ('التخطيط', planningEntries),
+      ('الثروة', wealthEntries),
+      ('التقارير والتحليل', analysisEntries),
+      ('تاني', otherEntries),
+    ];
     return AmbientBackground(
       child: SafeArea(
         bottom: false,
@@ -107,7 +96,22 @@ class MoreScreen extends StatelessWidget {
           child: ListView(
             padding: EdgeInsets.fromLTRB(16, 12, 16, MallyBottomNav.height + MediaQuery.paddingOf(context).bottom + 36),
             children: [
-              Entrance(index: 0, child: Semantics(header: true, child: Text(context.t('المزيد'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textStrong)))),
+              Entrance(
+                index: 0,
+                child: Row(children: [
+                  Expanded(child: Semantics(header: true, child: Text(context.t('المزيد'), style: TextStyle(fontSize: 26, fontWeight: FontWeight.w800, color: p.textStrong)))),
+                  Tooltip(
+                    message: context.t('الإعدادات'),
+                    child: Pressable(
+                      onTap: () => openSettings(context),
+                      scale: 0.9,
+                      haptic: PressHaptic.selection,
+                      semanticLabel: context.t('الإعدادات'),
+                      child: Container(width: 44, height: 44, decoration: BoxDecoration(color: p.neutralSoft, borderRadius: BorderRadius.circular(14)), child: Icon(LucideIcons.settings, size: 21, color: p.textMuted)),
+                    ),
+                  ),
+                ]),
+              ),
               const SizedBox(height: 12),
               Entrance(
                 index: 0,
@@ -127,86 +131,14 @@ class MoreScreen extends StatelessWidget {
                 const SizedBox(height: 14),
                 Entrance(index: 1, child: _ProfileCard(session: s)),
               ],
-              if (dailyEntries.isNotEmpty)
-                Entrance(
-                  index: 2,
-                  child: section('فلوسك اليومية', [for (final e in dailyEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (obligationEntries.isNotEmpty)
-                Entrance(
-                  index: 2,
-                  child: section('الالتزامات', [for (final e in obligationEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (planningEntries.isNotEmpty)
-                Entrance(
-                  index: 3,
-                  child: section('التخطيط والتقارير', [for (final e in planningEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (wealthEntries.isNotEmpty)
-                Entrance(
-                  index: 3,
-                  child: section('الثروة والاستثمار', [for (final e in wealthEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (intelligenceEntries.isNotEmpty)
-                Entrance(
-                  index: 3,
-                  child: section('الذكاء المالي', [for (final e in intelligenceEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (businessEntries.isNotEmpty)
-                Entrance(
-                  index: 3,
-                  child: section('أدوات ذكية وأعمال', [for (final e in businessEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              if (toolEntries.isNotEmpty)
-                Entrance(
-                  index: 3,
-                  child: section('الأدوات والمساعدة', [for (final e in toolEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))]),
-                ),
-              Entrance(
-                index: 3,
-                child: section('الإعدادات', [
-                  _Row(icon: LucideIcons.bell, label: context.t('الإشعارات'), onTap: shell?.openNotifications ?? () {}),
-                  _Row(icon: LucideIcons.bellRing, label: context.t('إعدادات الإشعارات'), onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const NotificationSettingsScreen()))),
-                  // The direct-download Android build only, signed in (never the demo, Google Play or iPhone).
-                  if (Repos.of(context).api != null)
-                    ValueListenableBuilder<bool?>(
-                      valueListenable: BankSms.instance.supported,
-                      builder: (context, supported, _) => supported == true
-                          ? _Row(
-                              icon: LucideIcons.messageSquareText,
-                              label: context.t('رسائل البنك'),
-                              hint: context.t('اقتراح العمليات من رسائل البنوك والمحافظ'),
-                              onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const BankSmsScreen())),
-                            )
-                          : const SizedBox.shrink(),
-                    ),
-                  const _AppLockRow(),
-                  if (Repos.of(context).api != null)
-                    _Row(
-                      icon: LucideIcons.coins,
-                      label: context.t('عم فلوس'),
-                      hint: context.t('تعليق صريح على كل مصروف بعد ما تسجله'),
-                      onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const UncleMoneyScreen())),
-                    ),
-                  for (final e in settingsEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
-                  _Row(icon: LucideIcons.languages, label: context.isEnglish ? 'العربية' : 'English', hint: context.t('لغة التطبيق'), onTap: settings.toggleLanguage),
-                  _Row(
-                    icon: p.isDark ? LucideIcons.sun : LucideIcons.moon,
-                    label: context.t(p.isDark ? 'المظهر الفاتح' : 'المظهر الداكن'),
-                    hint: context.t('يتبع إعداد الموبايل حتى تغيّره'),
-                    onTap: () => settings.toggleTheme(p.isDark ? Brightness.dark : Brightness.light),
-                  ),
-                ]),
-              ),
+              for (var i = 0; i < sections.length; i++)
+                if (sections[i].$2.isNotEmpty) Entrance(index: 2 + (i > 1 ? 1 : 0), child: MoreSection(title: sections[i].$1, rows: rows(sections[i].$2))),
               Entrance(
                 index: 4,
-                child: section('الحساب', [
-                  for (final e in accountEntries) _Row(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context)),
-                  _Row(icon: LucideIcons.logOut, label: context.t('تسجيل الخروج'), danger: true, onTap: () => _signOut(context)),
+                child: MoreSection(rows: [
+                  MoreRow(icon: LucideIcons.settings, label: context.t('الإعدادات'), hint: context.t('الإشعارات وبياناتك واللغة والحساب'), onTap: () => openSettings(context)),
                 ]),
               ),
-              // The last line of «المزيد»: which version of the app this is (as on the releases page: «1.0.0 (7)»).
-              const AppVersionLine(),
             ],
           ),
         ),
@@ -215,16 +147,47 @@ class MoreScreen extends StatelessWidget {
   }
 }
 
-/// «قفل التطبيق بالبصمة»: on only after the phone's prompt succeeds, off with a tap. Shown only on a phone that
-/// can ask (a screen lock is set); a phone without one has nothing to fall back on.
-class _AppLockRow extends StatefulWidget {
-  const _AppLockRow();
+/// A titled group of rows on one glass card (a section of «المزيد» or of «الإعدادات»); no title: the card alone.
+class MoreSection extends StatelessWidget {
+  const MoreSection({super.key, this.title, required this.rows});
+
+  final String? title;
+  final List<Widget> rows;
 
   @override
-  State<_AppLockRow> createState() => _AppLockRowState();
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (title != null)
+          Padding(padding: const EdgeInsets.fromLTRB(4, 20, 4, 8), child: Semantics(header: true, child: Text(context.t(title!), style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: p.textMuted))))
+        else
+          const SizedBox(height: 20),
+        GlassSurface(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(children: [
+            for (var i = 0; i < rows.length; i++) ...[
+              if (i > 0) Padding(padding: const EdgeInsetsDirectional.only(start: 62), child: Divider(height: 1, thickness: 1, color: p.isDark ? const Color(0x0FFFFFFF) : p.divider)),
+              rows[i],
+            ],
+          ]),
+        ),
+      ],
+    );
+  }
 }
 
-class _AppLockRowState extends State<_AppLockRow> {
+/// «قفل التطبيق بالبصمة»: on only after the phone's prompt succeeds, off with a tap. Shown only on a phone that
+/// can ask (a screen lock is set); a phone without one has nothing to fall back on.
+class AppLockRow extends StatefulWidget {
+  const AppLockRow({super.key});
+
+  @override
+  State<AppLockRow> createState() => _AppLockRowState();
+}
+
+class _AppLockRowState extends State<AppLockRow> {
   Future<bool>? _available;
   bool _busy = false;
 
@@ -291,8 +254,8 @@ class _AppLockRowState extends State<_AppLockRow> {
   }
 }
 
-class _Row extends StatelessWidget {
-  const _Row({required this.icon, required this.label, required this.onTap, this.hint, this.danger = false});
+class MoreRow extends StatelessWidget {
+  const MoreRow({super.key, required this.icon, required this.label, required this.onTap, this.hint, this.danger = false});
 
   final IconData icon;
   final String label;

@@ -51,13 +51,17 @@ Future<List<CurrencyEntry>> currencyCatalog(AssetBundle bundle) async {
 }
 
 class LanguageCurrencyScreen extends StatelessWidget {
-  const LanguageCurrencyScreen({super.key});
+  const LanguageCurrencyScreen({super.key, this.language = true});
+
+  /// The language card too (the website's preferences page); «العملات وأسعار الصرف» in the settings leaves it out —
+  /// the language is the settings' own row there.
+  final bool language;
 
   @override
   Widget build(BuildContext context) {
     final repo = Repos.of(context).parity.extras;
     return PlanningScaffold(
-      title: context.t('اللغة والعملات'),
+      title: context.t(language ? 'اللغة والعملات' : 'العملات وأسعار الصرف'),
       body: ServerView<(Json, List<CurrencyEntry>)>(
         load: () async {
           final bundle = DefaultAssetBundle.of(context);
@@ -66,14 +70,16 @@ class LanguageCurrencyScreen extends StatelessWidget {
         builder: (context, data, _) {
           final (settings, catalog) = data;
           return ListView(padding: const EdgeInsets.all(16), children: [
-            const _LanguageCard(),
-            const SizedBox(height: 14),
+            if (language) ...[
+              const _LanguageCard(),
+              const SizedBox(height: 14),
+            ],
             _CurrencyCard(settings: settings, catalog: catalog),
             const SizedBox(height: 14),
             NavRowCard(
               icon: LucideIcons.arrowLeftRight,
               title: context.t('أسعار الصرف'),
-              hint: context.t('أسعار تُدخلها بنفسك لتحويلاتك بين عملتين'),
+              hint: context.t('بتتحدّث تلقائياً مرتين في اليوم'),
               onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const ExchangeRatesScreen())),
             ),
           ]);

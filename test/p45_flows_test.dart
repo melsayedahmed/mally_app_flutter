@@ -4,6 +4,7 @@ import 'package:mally/app/mally_app.dart';
 import 'package:mally/app/repositories.dart';
 import 'package:mally/data/wallets/wallets_repository.dart';
 import 'package:mally/features/recurring/recurring_screens.dart';
+import 'package:mally/features/wealth/liquidity_screen.dart';
 import 'package:mally/ui/widgets/form_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -80,6 +81,37 @@ Future<void> main() async {
     await settle(tester);
     expect(find.text('الذهب والفضة'), findsWidgets);
     expect(f.script.calls, contains('gold:gold'));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('net liquidity (dark, 320 dp): wallets − (card debt + debts) = the result; a ticked box adds its line, assets with their installments', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 320);
+    // Inside «صافي الثروة».
+    await entry(tester, 'صافي الثروة');
+    await entry(tester, 'صافي السيولة');
+    expect(find.text('الناتج'), findsWidgets);
+    expect(find.text('أقساط ومديونية الكريدت'), findsOneWidget);
+    expect(find.text('الديون اللي عليك'), findsOneWidget);
+    // Nothing ticked: each extra is only a box (one text), not a line of the calculation yet.
+    expect(find.text('الدهب'), findsOneWidget);
+    expect(find.text('أقساط الأصول المتبقية'), findsNothing);
+    await scrollTo(tester, find.text('الدهب'));
+    await tester.tap(find.text('الدهب'));
+    await settle(tester);
+    expect(find.text('الدهب'), findsNWidgets(2));
+    await scrollTo(tester, find.text('الأصول والممتلكات'));
+    await tester.tap(find.text('الأصول والممتلكات'));
+    await settle(tester);
+    // The calculation is at the top: back up to see the assets' line and their installments under it.
+    await tester.drag(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last, const Offset(0, 3000));
+    await settle(tester);
+    expect(find.text('أقساط الأصول المتبقية'), findsOneWidget);
+    expect(find.text('الأصول والممتلكات'), findsNWidgets(2));
+    // Back to the default for the other tests (the choice lasts while the app is open).
+    LiquidityScreen.extras.value = const {};
+    await settle(tester);
+    expect(find.text('أقساط الأصول المتبقية'), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
@@ -370,7 +402,7 @@ Future<void> main() async {
   testWidgets('intelligence (EN): the month with what changed and why; the week on demand', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, english: true);
-    await entry(tester, 'Financial intelligence');
+    await entry(tester, 'Analysis');
     expect(find.text('Highlights'), findsOneWidget);
     expect(find.textContaining('Largest expense'), findsOneWidget);
     await tester.tap(find.text('This week'));
@@ -381,7 +413,10 @@ Future<void> main() async {
   testWidgets('forecast: 7 / 30 / 90 days, the assumptions and how confidence is worked out', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos);
-    await entry(tester, 'توقع التدفق النقدي');
+    // «التحليل», its forecast tab.
+    await entry(tester, 'التحليل');
+    await tester.tap(find.text('التوقع'));
+    await settle(tester);
     expect(find.text('موثوقية التوقع'), findsOneWidget);
     await tester.tap(find.text('90 يوماً'));
     await settle(tester);
@@ -395,7 +430,9 @@ Future<void> main() async {
   testWidgets('health: no invented score without data; each factor says what is missing and its rule', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, english: true, phone: Brightness.light);
-    await entry(tester, 'Financial health');
+    await entry(tester, 'Analysis');
+    await tester.tap(find.text('Financial health'));
+    await settle(tester);
     expect(find.text('Not enough data'), findsOneWidget);
     await scrollTo(tester, find.text('Savings rate'));
     expect(find.textContaining('Not counted'), findsWidgets);
@@ -405,6 +442,8 @@ Future<void> main() async {
   testWidgets('alerts: dismissed one disappears; thresholds are validated and sent', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos);
+    // «الإعدادات» → «الإشعارات».
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'التنبيهات الذكية');
     final before = f.insights.dismissed.length;
     await tester.tap(find.byTooltip('إخفاء').first);
@@ -428,7 +467,7 @@ Future<void> main() async {
   testWidgets('a repeating expense opens the recurring form filled in — nothing is recorded until you save', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos);
-    await entry(tester, 'الذكاء المالي');
+    await entry(tester, 'التحليل');
     await scrollTo(tester, find.text('اقتراحات التكرار'));
     await tester.tap(find.text('اقتراحات التكرار'));
     await settle(tester);
@@ -444,7 +483,7 @@ Future<void> main() async {
   testWidgets('unusual transactions: the reason with its figures; "normal" hides it', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, width: 360);
-    await entry(tester, 'الذكاء المالي');
+    await entry(tester, 'التحليل');
     await scrollTo(tester, find.text('العمليات غير المعتادة'));
     await tester.tap(find.text('العمليات غير المعتادة'));
     await settle(tester);

@@ -25,6 +25,7 @@ import '../features/investments/investments_screens.dart';
 import '../features/wealth/assets_screens.dart';
 import '../features/wealth/certificates_screens.dart';
 import '../features/wealth/gold_screens.dart';
+import '../features/wealth/liquidity_screen.dart';
 import '../features/wealth/net_worth_screen.dart';
 import '../features/wealth/zakat_screen.dart';
 import 'app_shell.dart';
@@ -60,7 +61,8 @@ void registerModules() {
 
   // ---------------------------------------------------------------- credit cards
   void openCards(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const CardsScreen()));
-  obligationEntries.add(MoreEntry(icon: LucideIcons.creditCard, label: 'بطاقات الائتمان', hint: 'المستحق والمتاح ومواعيد السداد', open: openCards));
+  // «الالتزامات» order: the cards, the installment plans, then loans and debts, associations, recurring.
+  obligationEntries.insert(0, MoreEntry(icon: LucideIcons.creditCard, label: 'بطاقات الائتمان', hint: 'المستحق والمتاح ومواعيد السداد', open: openCards));
   recordOpeners['card'] = openCard;
   movementOpeners[MovementKind.cardExternalPayment] = (c, _) => openCards(c);
   // ---------------------------------------------------------------- associations
@@ -86,7 +88,7 @@ void registerModules() {
 
   // ---------------------------------------------------------------- installment plans
   void openPlans(BuildContext context) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const InstallmentsScreen()));
-  obligationEntries.add(MoreEntry(icon: LucideIcons.calendarClock, label: 'خطط التقسيط', hint: 'الأقساط المدفوعة والمتبقية', open: openPlans));
+  obligationEntries.insert(1, MoreEntry(icon: LucideIcons.calendarClock, label: 'خطط التقسيط', hint: 'الأقساط المدفوعة والمتبقية', open: openPlans));
   recordOpeners['installment'] = openPlan;
 
   moduleLinks['/credit-cards'] = (c, uri) async {
@@ -110,26 +112,31 @@ void registerModules() {
   void openExport(BuildContext c) => push(c, const ExportScreen());
   planningEntries.addAll([
     MoreEntry(icon: LucideIcons.piggyBank, label: 'الميزانية الشهرية', hint: 'حد لكل تصنيف مقابل ما صرفته', open: openBudget),
+    MoreEntry(icon: LucideIcons.banknote, label: 'يوم القبض', hint: 'جدول المرتب والخصومات وخطة كل قبض', open: openPayday),
     MoreEntry(icon: LucideIcons.trendingUp, label: 'تخطيط الدخل', hint: 'الدخل المتوقع لكل شهر مقابل الفعلي', open: openIncomePlan),
-    MoreEntry(icon: LucideIcons.calendarClock, label: 'يوم القبض', hint: 'جدول المرتب والخصومات وخطة كل قبض', open: openPayday),
     MoreEntry(icon: LucideIcons.calendarRange, label: 'التقويم المالي', hint: 'كل مواعيدك المالية ومهامك', open: openCalendar),
-    MoreEntry(icon: LucideIcons.chartColumn, label: 'التقارير', hint: 'الشهري والسنوي والتقارير المالية الدقيقة', open: openReports),
-    MoreEntry(icon: LucideIcons.download, label: 'تصدير البيانات', hint: 'Excel وCSV وPDF للمشاركة', open: openExport),
   ]);
+  analysisEntries.add(MoreEntry(icon: LucideIcons.chartColumn, label: 'التقارير', hint: 'الشهري والسنوي والتقارير المالية الدقيقة', open: openReports));
+  dataEntries.add(MoreEntry(icon: LucideIcons.download, label: 'تصدير البيانات', hint: 'Excel وCSV وPDF للمشاركة', open: openExport));
   moduleLinks['/budget'] = (c, _) async => openBudget(c);
   moduleLinks['/income-planning'] = (c, _) async => openIncomePlan(c);
   moduleLinks['/payday'] = (c, _) async => openPayday(c);
   moduleLinks['/calendar'] = (c, uri) async => openCalendar(c, task: int.tryParse(uri.queryParameters['task'] ?? ''));
   moduleLinks['/tasks'] = (c, _) async => openCalendar(c, tasks: true);
-  moduleLinks['/reports'] = (c, uri) async => openReports(c, switch (uri.pathSegments.length >= 2 ? uri.pathSegments[1] : '') { 'annual' => 'annual', 'financial' => 'financial', _ => 'monthly' });
+  moduleLinks['/reports'] = (c, uri) async {
+    final tab = uri.pathSegments.length >= 2 ? uri.pathSegments[1] : '';
+    // The website's «صافي السيولة» page is under its reports; here it is reached from «صافي الثروة».
+    if (tab == 'liquidity') return push(c, const LiquidityScreen());
+    return openReports(c, switch (tab) { 'annual' => 'annual', 'financial' => 'financial', _ => 'monthly' });
+  };
   moduleLinks['/import-export'] = (c, _) async => openExport(c);
   recordOpeners['task'] = (c, id) async => openCalendar(c, task: id);
 
   // ---------------------------------------------------------------- P4: wealth & investments
   int? idIn(Uri uri) => int.tryParse(uri.queryParameters['id'] ?? (uri.pathSegments.length >= 2 ? uri.pathSegments[1] : ''));
   wealthEntries.addAll([
-    MoreEntry(icon: LucideIcons.scale, label: 'صافي الثروة', hint: 'الأصول والالتزامات وتطورها', open: (c) => push(c, const NetWorthScreen())),
-    MoreEntry(icon: LucideIcons.chartCandlestick, label: 'الاستثمارات', hint: 'المحافظ والأسهم والأرباح', open: (c) => push(c, const InvestmentsScreen())),
+    MoreEntry(icon: LucideIcons.scale, label: 'صافي الثروة', hint: 'الأصول والالتزامات وصافي السيولة', open: (c) => push(c, const NetWorthScreen())),
+    MoreEntry(icon: LucideIcons.chartCandlestick, label: 'الاستثمارات', hint: 'المحافظ والأسهم والسوق وذكاء الاستثمار', open: (c) => push(c, const InvestmentsScreen())),
     MoreEntry(icon: LucideIcons.gem, label: 'الذهب والفضة', hint: 'القطع والأسعار والأرباح', open: (c) => push(c, const GoldScreen())),
     MoreEntry(icon: LucideIcons.landmark, label: 'الشهادات والودائع', hint: 'العوائد والاستحقاق', open: (c) => push(c, const CertificatesScreen())),
     MoreEntry(icon: LucideIcons.building2, label: 'الأصول والممتلكات', hint: 'العقارات والسيارات والتايم شير', open: (c) => push(c, const AssetsScreen())),
@@ -159,15 +166,17 @@ void registerModules() {
   recordOpeners['asset'] = (c, id) => push(c, AssetScreen(id: id));
 
   // ---------------------------------------------------------------- P5: financial intelligence
-  intelligenceEntries.addAll([
-    MoreEntry(icon: LucideIcons.sparkles, label: 'الذكاء المالي', hint: 'ملخص الأسبوع والشهر وأسباب التغير', open: (c) => push(c, const InsightsScreen())),
-    MoreEntry(icon: LucideIcons.chartLine, label: 'توقع التدفق النقدي', hint: '7 و30 و90 يوماً', open: (c) => push(c, const ForecastScreen())),
-    MoreEntry(icon: LucideIcons.heartPulse, label: 'الصحة المالية', hint: 'المؤشر وعوامله', open: (c) => push(c, const HealthScreen())),
-    MoreEntry(icon: LucideIcons.bellRing, label: 'التنبيهات الذكية', hint: 'الرصيد والإنفاق والمواعيد', open: (c) => push(c, const AlertsScreen())),
-  ]);
+  analysisEntries.add(MoreEntry(icon: LucideIcons.sparkles, label: 'التحليل', hint: 'ملخص الشهر وتوقع التدفق النقدي والصحة المالية', open: (c) => push(c, const AnalysisScreen())));
+  alertEntries.add(MoreEntry(icon: LucideIcons.siren, label: 'التنبيهات الذكية', hint: 'الرصيد والإنفاق والمواعيد', open: (c) => push(c, const AlertsScreen())));
   moduleLinks['/insights'] = (c, uri) async {
     final seg = uri.pathSegments.length >= 2 ? uri.pathSegments[1] : '';
-    return push(c, switch (seg) { 'forecast' => const ForecastScreen(), 'health' => const HealthScreen(), 'alerts' => const AlertsScreen(), 'recommendations' => const RecommendationsScreen(), _ => const InsightsScreen() });
+    return push(c, switch (seg) {
+      'forecast' => const AnalysisScreen(tab: 'forecast'),
+      'health' => const AnalysisScreen(tab: 'health'),
+      'alerts' => const AlertsScreen(),
+      'recommendations' => const RecommendationsScreen(),
+      _ => const AnalysisScreen(),
+    });
   };
 
   registerParityModules();

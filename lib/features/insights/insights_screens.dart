@@ -35,6 +35,48 @@ Future<void> openInsightLink(BuildContext context, String? url) async {
 
 Color _toneColor(MallyPalette p, String tone) => switch (tone) { 'good' => p.income, 'warning' || 'critical' => p.expense, _ => p.brandText };
 
+/// «التحليل» (from «المزيد»): the week or month at a glance, the cash-flow forecast and the financial health on one
+/// page, a tab each ([tab]: 'summary', 'forecast' or 'health' — the website's /insights, /insights/forecast and
+/// /insights/health open on theirs). Each tab is the page it was; the alerts stay one tap away in the bar.
+class AnalysisScreen extends StatefulWidget {
+  const AnalysisScreen({super.key, this.tab = 'summary'});
+
+  final String tab;
+
+  @override
+  State<AnalysisScreen> createState() => _AnalysisScreenState();
+}
+
+class _AnalysisScreenState extends State<AnalysisScreen> {
+  late String _tab = widget.tab;
+
+  @override
+  Widget build(BuildContext context) {
+    return PlanningScaffold(
+      title: context.t('التحليل'),
+      actions: [IconButton(tooltip: context.t('التنبيهات'), icon: const Icon(LucideIcons.bellRing), onPressed: () => pushPage(context, const AlertsScreen()))],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(56),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: Segmented<String>(
+            options: [('summary', context.t('الملخص')), ('forecast', context.t('التوقع')), ('health', context.t('الصحة المالية'))],
+            value: _tab,
+            onChanged: (v) => setState(() => _tab = v),
+          ),
+        ),
+      ),
+      body: EmbeddedPage(
+        child: switch (_tab) {
+          'forecast' => const ForecastScreen(key: ValueKey('forecast')),
+          'health' => const HealthScreen(key: ValueKey('health')),
+          _ => const InsightsScreen(key: ValueKey('summary')),
+        },
+      ),
+    );
+  }
+}
+
 /// «الذكاء المالي»: the week or the month at a glance — what changed and why —
 /// and the way to the analyses built on your own records.
 class InsightsScreen extends StatefulWidget {
@@ -103,8 +145,11 @@ class _InsightsScreenState extends State<InsightsScreen> {
             FigureCard(children: [for (final d in s.drivers) _DriverRow(d: d)]),
           ],
           PageHeading(context.t('التحليلات')),
-          entry(LucideIcons.heartPulse, 'الصحة المالية', 'مؤشر من 6 عوامل بطريقة حساب واضحة', const HealthScreen()),
-          entry(LucideIcons.chartLine, 'توقع التدفق النقدي', 'رصيد محافظك بعد 7 و30 و90 يوماً', const ForecastScreen()),
+          // As a tab of «التحليل», the health and the forecast are the tabs beside it.
+          if (!EmbeddedPage.of(context)) ...[
+            entry(LucideIcons.heartPulse, 'الصحة المالية', 'مؤشر من 6 عوامل بطريقة حساب واضحة', const HealthScreen()),
+            entry(LucideIcons.chartLine, 'توقع التدفق النقدي', 'رصيد محافظك بعد 7 و30 و90 يوماً', const ForecastScreen()),
+          ],
           entry(LucideIcons.chartPie, 'تحليل الإنفاق', 'حسب التصنيف ومقارنة الفترات والاتجاهات', SpendingScreen(initialYear: DateTime.now().year, initialMonth: DateTime.now().month)),
           entry(LucideIcons.lightbulb, 'التوصيات', 'اقتراحات من أرقامك مع أثرها', const RecommendationsScreen()),
           entry(LucideIcons.scanSearch, 'العمليات غير المعتادة', 'مصروفات غير معتادة وتكرار محتمل', const AnomaliesScreen()),

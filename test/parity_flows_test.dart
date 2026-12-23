@@ -91,6 +91,7 @@ Future<void> main() async {
   testWidgets('account & security at 320 dp (dark, RTL): profile, devices, two-step status, a password change sent as the API expects', (tester) async {
     final f = ParityTestRepos();
     await openMore(tester, f.repos, width: 320);
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'الحساب والأمان');
     expect(tester.widget<Directionality>(find.byType(Directionality).last).textDirection, TextDirection.rtl);
     expect(find.text('flutter.dev@mally.test'), findsWidgets);
@@ -168,6 +169,7 @@ Future<void> main() async {
   testWidgets('deleting the account: the password and the typed word first, a last confirmation, then sign-in with a notice', (tester) async {
     final f = ParityTestRepos();
     await openMore(tester, f.repos);
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'الحساب والأمان');
     await scrollTo(tester, find.text('حذف الحساب نهائياً'));
     await tester.tap(find.text('حذف الحساب نهائياً'));
@@ -200,6 +202,7 @@ Future<void> main() async {
     f.api.routes['POST /billing/quote'] = (_, _) => {'billingPeriod': 'monthly', 'listPrice': '50.00', 'discount': '0.00', 'feeAmount': '0.00', 'fee': null, 'amount': '50.00', 'couponCode': null};
     files.nextPick = PickedFile(name: 'receipt.jpg', mimeType: 'image/jpeg', bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xD9]));
     await openMore(tester, f.repos, phone: Brightness.light, english: true);
+    await entry(tester, 'Settings');
     await entry(tester, 'Subscription & plan');
     expect(tester.widget<Directionality>(find.byType(Directionality).last).textDirection, TextDirection.ltr);
     expect(find.text('Free plan'), findsOneWidget);
@@ -226,14 +229,42 @@ Future<void> main() async {
     expect(body['requestId'], isA<String>());
   });
 
-  testWidgets('transfers, activity log, what\'s new, help center and guide (RTL)', (tester) async {
+  testWidgets('transfers, help (the guide and how the numbers work), activity log and what\'s new (RTL)', (tester) async {
     final f = ParityTestRepos();
     await openMore(tester, f.repos);
-    await entry(tester, 'التحويلات بين المحافظ');
+    // The transfers: «كل التحويلات» on the wallets tab.
+    await tester.tap(find.text('المحافظ').last);
+    await settle(tester);
+    await entry(tester, 'كل التحويلات');
     expect(find.text('عدد التحويلات'), findsOneWidget);
     expect(find.textContaining('كاش'), findsWidgets);
     expect(f.api.calls.any((c) => c.$1 == 'GET /transfers' && c.$2?['month'] == DateTime.now().month), isTrue);
     await back(tester);
+    await tester.tap(find.text('المزيد').last);
+    await settle(tester);
+    // «المساعدة»: the guide first, how the numbers are calculated in the other tab. The guide is a large asset:
+    // decoded on a background isolate, which needs real async in tests.
+    await tester.runAsync(() => Guide.load());
+    for (var i = 0; i < 160 && find.text('المساعدة').hitTestable().evaluate().isEmpty; i++) {
+      await tester.drag(find.byType(Scrollable).last, const Offset(0, -80));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.tap(find.text('المساعدة').hitTestable().last);
+    await tester.pump();
+    // The loaded guide completes in the real zone: let it deliver, then settle.
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
+    await settle(tester);
+    expect(find.text('البداية'), findsOneWidget);
+    await tester.enterText(find.byType(TextField).first, 'الميزانية');
+    await settle(tester);
+    expect(find.textContaining('الميزانية').hitTestable(), findsWidgets);
+    await tester.tap(find.text('كيف تُحسب الأرقام').first);
+    await settle(tester);
+    expect(find.text('المحافظ والأرصدة'), findsOneWidget);
+    expect(find.text('شرح لكل صفحة مع خطوات المهام المهمة.'), findsNothing, reason: 'the guide is the tab beside it, not a row');
+    await back(tester);
+    // «الإعدادات»: the activity log under «بياناتك», what's new under «الحساب».
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'سجل النشاط');
     expect(find.text('تسجيل دخول'), findsWidgets);
     await tester.ensureVisible(find.widgetWithText(ChoicePill, 'أمان الحساب'));
@@ -244,26 +275,6 @@ Future<void> main() async {
     await back(tester);
     await entry(tester, 'آخر التحديثات');
     expect(find.text('لا توجد تحديثات منشورة بعد'), findsOneWidget);
-    await back(tester);
-    await entry(tester, 'مركز المساعدة');
-    expect(find.text('المحافظ والأرصدة'), findsOneWidget);
-    await back(tester);
-    // The guide is a large asset: decoded on a background isolate, which needs real async in tests.
-    await tester.runAsync(() => Guide.load());
-    for (var i = 0; i < 160 && find.text('دليل الاستخدام').hitTestable().evaluate().isEmpty; i++) {
-      await tester.drag(find.byType(Scrollable).last, const Offset(0, -80));
-      await tester.pump(const Duration(milliseconds: 50));
-    }
-    await tester.tap(find.text('دليل الاستخدام').hitTestable().last);
-    await tester.pump();
-    // The loaded guide completes in the real zone: let it deliver, then settle.
-    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 100)));
-    await settle(tester);
-    expect(find.text('البداية'), findsOneWidget);
-    await tester.enterText(find.byType(TextField).first, 'الميزانية');
-    await settle(tester);
-    final hit = find.textContaining('الميزانية').hitTestable();
-    expect(hit, findsWidgets);
   });
 
   testWidgets('freelance: overview, a project with stages and payments due; a collection without a wallet is sent as not income', (tester) async {
@@ -453,6 +464,7 @@ Future<void> main() async {
     f.api.routes['POST /imports/preview'] = (_, _) => {'dataset': 'expenses', 'total': 1, 'valid': 1, 'warnings': 0, 'errors': 0, 'duplicates': 0, 'toImport': 1, 'rows': <Object>[], 'missing': {'categories': <Object>[], 'incomeSources': <Object>[]}};
     f.api.routes['POST /imports'] = (_, _) => {'batchId': 9, 'status': 'completed', 'total': 1, 'imported': 1, 'skipped': 0, 'failed': 0, 'failures': <Object>[], 'errorMessage': null, 'createdCategories': <Object>[], 'createdIncomeSources': <Object>[]};
     await openMore(tester, f.repos);
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'استيراد البيانات');
     await tester.tap(find.text('اختيار ملف'));
     await settle(tester);
@@ -476,6 +488,8 @@ Future<void> main() async {
   testWidgets('investment intelligence in English: totals, scanner, risk, decisions, reports, rewards, offerings, Strategy Lab, a calendar event sent', (tester) async {
     final f = ParityTestRepos();
     await openMore(tester, f.repos, english: true, phone: Brightness.light);
+    // Inside «الاستثمارات».
+    await entry(tester, 'Investments');
     await entry(tester, 'Investment Intelligence');
     expect(find.text("Portfolios' value"), findsWidgets);
     expect(find.text('محفظة ثاندر'), findsOneWidget);

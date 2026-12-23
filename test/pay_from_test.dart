@@ -4,6 +4,7 @@ import 'package:mally/core/settings/app_settings.dart';
 import 'package:mally/core/theme/app_theme.dart';
 import 'package:mally/data/wallets/payment_instruments.dart';
 import 'package:mally/data/wallets/wallets_repository.dart';
+import 'package:mally/features/transactions/tx_form_screen.dart' show FormKind, payFromAccounts;
 import 'package:mally/features/wallets/wallet_card.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -56,5 +57,16 @@ void main() {
     expect(find.text('البنك الأهلي •••• 4821'), findsOneWidget);
     await show(const []);
     expect(find.textContaining('البنك الأهلي'), findsNothing);
+  });
+
+  test('an expense can be paid with a credit card (after the wallets, as on the website); income and transfers never offer one', () {
+    final shown = [visa, cash, instapay];
+    expect(payFromAccounts(shown, FormKind.expense).map((w) => w.id), [1, 2, 3]);
+    expect(payFromAccounts(shown, FormKind.income).map((w) => w.id), [1, 2]);
+    expect(payFromAccounts(shown, FormKind.transfer).map((w) => w.id), [1, 2]);
+    // A record already on the card keeps it shown.
+    expect(payFromAccounts(shown, FormKind.income, keep: 3).map((w) => w.id), [1, 2, 3]);
+    // The card has no payment methods of its own: it is one choice in «دفعت من».
+    expect(payFromChoices(payFromAccounts(shown, FormKind.expense), list).map((c) => (c.wallet.id, c.instrument?.id)), [(1, null), (2, null), (2, 7), (3, null)]);
   });
 }

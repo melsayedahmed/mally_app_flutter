@@ -5,6 +5,7 @@ import 'package:mally/data/investments/investments_repository.dart';
 import 'package:mally/data/wealth/wealth_repository.dart';
 import 'package:mally/features/investments/investments_screens.dart' show qty;
 import 'package:mally/features/wealth/kit.dart';
+import 'package:mally/features/wealth/liquidity_screen.dart' show liquidityExtras, liquidityResult;
 
 import 'p45_fakes.dart';
 
@@ -19,6 +20,21 @@ void main() {
     expect(sum(netWorthLiabilityKeys.map((k) => n.breakdown[k]!)), n.totalLiabilities);
     expect(n.totalAssets - n.totalLiabilities, n.netWorth);
     expect(n.changes.map((c) => c.days), [30, 90, 365]);
+  });
+
+  test('net liquidity: nothing ticked is the server\'s «السيولة المتاحة», everything its net worth; assets come with their installments', () {
+    final n = NetWorth.fromJson(fx('net_worth'));
+    expect(liquidityResult(n, {}), n.liquidity);
+    expect(liquidityResult(n, liquidityExtras.toSet()), n.netWorth);
+    expect(liquidityResult(n, {'loans'}), n.liquidity + n.breakdown['loans']!);
+    expect(liquidityResult(n, {'assets'}), n.liquidity + n.breakdown['assets']! - n.breakdown['assetInstallments']!);
+    // Cash 20,000, 45,000 left on the card (installments not billed yet included), 10,000 borrowed: 35,000 below zero.
+    final json = Map<String, dynamic>.from(fx('net_worth'));
+    json['breakdown'] = {...(json['breakdown'] as Map).cast<String, dynamic>(), 'wallets': '20000.00', 'cardCredit': '0.00', 'cardDebt': '45000.00', 'debts': '10000.00', 'loans': '5000.00', 'gold': '50000.00'};
+    final mine = NetWorth.fromJson(json);
+    expect(liquidityResult(mine, {}), Money.parse('-35000.00'));
+    expect(liquidityResult(mine, {'loans'}), Money.parse('-30000.00'));
+    expect(liquidityResult(mine, {'loans', 'gold'}), Money.parse('20000.00'));
   });
 
   test('forecast: every horizon = start + scheduled in − scheduled out − variable; a day per day', () {

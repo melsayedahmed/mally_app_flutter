@@ -84,9 +84,10 @@ Future<void> main() async {
     await settle(tester);
   }
 
-  testWidgets('settings pages from «المزيد»: categories, tags, language and currency, exchange rates, AI clients, privacy', (tester) async {
+  testWidgets('settings pages from «المزيد» › «الإعدادات»: categories, tags, currencies and exchange rates, AI clients, privacy', (tester) async {
     final f = repos();
     await openMore(tester, f);
+    await entry(tester, 'الإعدادات');
 
     await entry(tester, 'تصنيفاتك ومصادر دخلك');
     expect(find.text('التصنيفات'), findsWidgets);
@@ -100,17 +101,19 @@ Future<void> main() async {
     expect(find.textContaining('وسوم ملوّنة شخصية'), findsOneWidget);
     await back(tester);
 
-    await entry(tester, 'اللغة والعملات');
-    expect(find.text('لغة الواجهة'), findsOneWidget);
+    await entry(tester, 'العملات وأسعار الصرف');
+    // The language is the settings' own row, not a second time here.
+    expect(find.text('لغة الواجهة'), findsNothing);
     expect(find.text('عملة الحساب'), findsOneWidget);
     expect(find.text('مقفلة'), findsOneWidget, reason: 'the development account has recorded amounts');
-    await back(tester);
+    expect(find.text('بتتحدّث تلقائياً مرتين في اليوم'), findsOneWidget);
 
     await entry(tester, 'أسعار الصرف');
     // The automatic rates (server 0143): one line per currency against the account's, nothing to type.
     expect(find.text('الأسعار التلقائية'), findsOneWidget);
     expect(find.text('1 USD = كم EGP'), findsOneWidget, reason: 'the account\'s pair, USD first');
     expect(find.text('إضافة سعر'), findsNothing);
+    await back(tester);
     await back(tester);
 
     await entry(tester, 'عملاء الذكاء الاصطناعي (MCP)');
@@ -124,6 +127,7 @@ Future<void> main() async {
   testWidgets('a new category is sent as the API expects', (tester) async {
     final f = repos();
     await openMore(tester, f);
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'تصنيفاتك ومصادر دخلك');
     await tester.tap(find.byTooltip('تصنيف جديد'));
     await settle(tester);
@@ -141,6 +145,7 @@ Future<void> main() async {
   testWidgets('a new tag is sent with its colour', (tester) async {
     final f = repos();
     await openMore(tester, f);
+    await entry(tester, 'الإعدادات');
     await entry(tester, 'وسوم العمليات');
     await tester.tap(find.byTooltip('وسم جديد'));
     await settle(tester);
@@ -156,12 +161,18 @@ Future<void> main() async {
     await tester.runAsync(() => loadServerEnglish(rootBundle));
     final f = repos();
     await openMore(tester, f, english: true);
-    await entry(tester, 'Savings clouds');
-    expect(find.text('No clouds yet'), findsOneWidget);
+    // Investment intelligence and the corporate actions are inside «الاستثمارات».
+    await entry(tester, 'Investments');
+    await entry(tester, 'Investment Intelligence');
+    await entry(tester, 'Intelligence Settings');
+    expect(find.text('Price source and freshness'), findsOneWidget);
+    expect(find.text('Indicators'), findsOneWidget);
+    await back(tester);
     await back(tester);
     await entry(tester, 'Corporate actions');
     expect(find.text('Corporate actions'), findsWidgets);
     expect(find.textContaining('Record bonus shares'), findsOneWidget, reason: 'the page explanation, in English');
+    await back(tester);
     await back(tester);
     await entry(tester, 'Gold & silver');
     await tester.tap(find.byTooltip('Gold report'));
@@ -169,9 +180,7 @@ Future<void> main() async {
     expect(find.text('Overall performance'), findsOneWidget);
     await back(tester);
     await back(tester);
-    await entry(tester, 'Investment Intelligence');
-    await entry(tester, 'Intelligence Settings');
-    expect(find.text('Price source and freshness'), findsOneWidget);
-    expect(find.text('Indicators'), findsOneWidget);
+    await entry(tester, 'Savings clouds');
+    expect(find.text('No clouds yet'), findsOneWidget);
   });
 }

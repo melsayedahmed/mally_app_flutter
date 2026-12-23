@@ -10,6 +10,8 @@ import '../../ui/widgets/feedback.dart';
 import '../../ui/widgets/form_controls.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/surfaces.dart';
+import '../extras/corporate_actions_screens.dart' show CorporateActionsScreen;
+import '../invest_pro/intel_screens.dart' show IntelligenceHubScreen;
 import '../planning/common.dart';
 import '../wealth/kit.dart';
 import 'goals_screen.dart';
@@ -127,11 +129,15 @@ class _Hub extends StatelessWidget {
       PageHeading(context.t('أدوات')),
       entry(LucideIcons.activity, 'السوق اليوم', 'كل أسهم البورصة: كان بكام وبقى بكام', const MarketTodayScreen()),
       const SizedBox(height: 8),
+      entry(LucideIcons.brainCircuit, 'ذكاء الاستثمار', 'الماسح والمخاطر والأخبار والتقارير والاكتتابات', const IntelligenceHubScreen()),
+      const SizedBox(height: 8),
       entry(LucideIcons.eye, 'قائمة المتابعة', 'أسهم تتابعها ومراكز أغلقتها', const WatchlistScreen()),
       const SizedBox(height: 8),
       entry(LucideIcons.receipt, 'الأرباح والخسائر المحققة', 'كل بيع: التكلفة والمتحصل والنتيجة', const RealizedScreen()),
       const SizedBox(height: 8),
       entry(LucideIcons.target, 'الأهداف الاستثمارية', 'المستهدف والتقدم والمتبقي', const GoalsScreen()),
+      const SizedBox(height: 8),
+      entry(LucideIcons.split, 'الإجراءات المؤسسية', 'أسهم مجانية وتجزئة وحقوق اكتتاب وانقسامات', const CorporateActionsScreen()),
       FootNote(context.t('شراء الأسهم ليس مصروفاً: المال ينتقل من النقدية إلى الأسهم. الربح غير المحقق = القيمة بآخر سعر − التكلفة، والمحقق = صافي البيع − تكلفة الأسهم المباعة بمتوسط السعر. التوزيعات تُحسب مرة واحدة.')),
     ]);
   }

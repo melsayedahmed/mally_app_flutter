@@ -20,6 +20,17 @@ Color neutralFlowSoft(MallyPalette p) => p.isDark ? const Color(0x2638BDF8) : co
 /// "87.50%" as the server computed it; "—" when there is none.
 String percentText(String? v) => v == null ? '—' : '$v%';
 
+/// A page shown as one tab of another (the «التحليل» and «المساعدة» pages): the host has the bar, the title and the
+/// background, so the page shows its body only. Pages it opens are routes of their own and show their bars again.
+class EmbeddedPage extends InheritedWidget {
+  const EmbeddedPage({super.key, required super.child});
+
+  static bool of(BuildContext context) => context.getInheritedWidgetOfExactType<EmbeddedPage>() != null;
+
+  @override
+  bool updateShouldNotify(EmbeddedPage oldWidget) => false;
+}
+
 /// A P3 page: its own app bar and the page body on the ambient background.
 class PlanningScaffold extends StatelessWidget {
   const PlanningScaffold({super.key, required this.title, required this.body, this.actions = const [], this.bottom});
@@ -31,6 +42,7 @@ class PlanningScaffold extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (EmbeddedPage.of(context)) return body;
     final p = context.palette;
     return Scaffold(
       appBar: AppBar(
