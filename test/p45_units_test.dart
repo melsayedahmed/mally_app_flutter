@@ -1,11 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mally/core/money/money.dart';
+import 'package:mally/data/calendar/calendar_repository.dart';
 import 'package:mally/data/insights/insights_repository.dart';
 import 'package:mally/data/investments/investments_repository.dart';
 import 'package:mally/data/wealth/wealth_repository.dart';
 import 'package:mally/features/investments/investments_screens.dart' show qty;
 import 'package:mally/features/wealth/kit.dart';
-import 'package:mally/features/wealth/liquidity_screen.dart' show liquidityExtras, liquidityResult;
+import 'package:mally/features/wealth/liquidity_screen.dart';
 
 import 'p45_fakes.dart';
 
@@ -35,6 +36,39 @@ void main() {
     expect(liquidityResult(mine, {}), Money.parse('-35000.00'));
     expect(liquidityResult(mine, {'loans'}), Money.parse('-30000.00'));
     expect(liquidityResult(mine, {'loans', 'gold'}), Money.parse('20000.00'));
+  });
+
+  test('net liquidity over a period: this month, two or three; only money still coming, each one can be left out', () {
+    expect(liquidityPeriodRange(DateTime(2026, 12, 23), 1), (DateTime(2026, 12, 1), DateTime(2026, 12, 31)));
+    expect(liquidityPeriodRange(DateTime(2026, 12, 23), 2), (DateTime(2026, 12, 1), DateTime(2027, 1, 31)));
+    expect(liquidityPeriodRange(DateTime(2026, 12, 23), 3), (DateTime(2026, 12, 1), DateTime(2027, 2, 28)));
+    CalendarEvent event(String key, DateTime date, String? amount, {String flow = 'income', String status = 'scheduled', String currency = 'EGP', String source = 'salary'}) => CalendarEvent.fromJson({
+          'key': key, 'type': 'salary', 'source': source, 'flow': flow, 'date': '${date.year}-${'${date.month}'.padLeft(2, '0')}-${'${date.day}'.padLeft(2, '0')}',
+          'name': '', 'number': null, 'count': null, 'amount': amount, 'total': null, 'currency': currency, 'walletName': 'البنك', 'status': status, 'url': '/payday',
+        });
+    final events = [
+      event('salary:1:2026-12-25', DateTime(2026, 12, 25), '15000.00'),
+      event('recurring_income:4:2026-12-10', DateTime(2026, 12, 10), '2000.00', status: 'overdue', source: 'recurring_income'),
+      event('salary:1:2026-12-01', DateTime(2026, 12, 1), '15000.00', status: 'done'),
+      event('recurring_income:5:2026-12-05', DateTime(2026, 12, 5), '500.00', status: 'skipped', source: 'recurring_income'),
+      event('recurring_expense:6:2026-12-26', DateTime(2026, 12, 26), '900.00', flow: 'expense', source: 'recurring_expense'),
+      event('freelance_payment:8:2026-12-30', DateTime(2026, 12, 30), null, source: 'freelance_payment'),
+      event('association_collection:9:2027-01-05', DateTime(2027, 1, 5), '24000.00', source: 'association_collection'),
+      event('recurring_income:10:2026-12-20', DateTime(2026, 12, 20), '300.00', currency: 'USD', source: 'recurring_income'),
+    ];
+    final month = liquidityPeriodRange(DateTime(2026, 12, 23), 1);
+    final coming = expectedIncome(events, month, 'EGP');
+    expect(coming.map((e) => e.key), ['recurring_income:4:2026-12-10', 'salary:1:2026-12-25']);
+    expect(expectedIncomeElsewhere(events, month, 'EGP'), 1);
+    expect(expectedIncome(events, liquidityPeriodRange(DateTime(2026, 12, 23), 2), 'EGP').last.key, 'association_collection:9:2027-01-05');
+    expect(expectedIncomeTotal(coming, {}), Money.parse('17000.00'));
+    expect(expectedIncomeTotal(coming, {'salary:1:2026-12-25'}), Money.parse('2000.00'));
+    // The same figures as the web's liquidityOf: wallets − (card + debts) + the money coming.
+    final json = Map<String, dynamic>.from(fx('net_worth'));
+    json['breakdown'] = {...(json['breakdown'] as Map).cast<String, dynamic>(), 'wallets': '20000.00', 'cardCredit': '0.00', 'cardDebt': '12000.00', 'debts': '5000.00'};
+    final mine = NetWorth.fromJson(json);
+    expect(liquidityResult(mine, {}), Money.parse('3000.00'));
+    expect(liquidityResult(mine, {}, expectedIncomeTotal(coming, {})), Money.parse('20000.00'));
   });
 
   test('forecast: every horizon = start + scheduled in − scheduled out − variable; a day per day', () {

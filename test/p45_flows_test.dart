@@ -8,6 +8,7 @@ import 'package:mally/features/wealth/liquidity_screen.dart';
 import 'package:mally/ui/widgets/form_controls.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'p3_fakes.dart' show FakeCalendar, iso;
 import 'p45_fakes.dart';
 
 /// P4 (wealth & investments) and P5 (financial intelligence) on the phone:
@@ -93,13 +94,13 @@ Future<void> main() async {
     expect(find.text('الناتج'), findsWidgets);
     expect(find.text('أقساط ومديونية الكريدت'), findsOneWidget);
     expect(find.text('الديون اللي عليك'), findsOneWidget);
-    // Nothing ticked: each extra is only a box (one text), not a line of the calculation yet.
-    expect(find.text('الدهب'), findsOneWidget);
     expect(find.text('أقساط الأصول المتبقية'), findsNothing);
     await scrollTo(tester, find.text('الدهب'));
+    // Nothing ticked: each extra is only a box (one text), not a line of the calculation yet.
+    expect(find.text('الدهب'), findsOneWidget);
     await tester.tap(find.text('الدهب'));
     await settle(tester);
-    expect(find.text('الدهب'), findsNWidgets(2));
+    expect(LiquidityScreen.extras.value, {'gold'});
     await scrollTo(tester, find.text('الأصول والممتلكات'));
     await tester.tap(find.text('الأصول والممتلكات'));
     await settle(tester);
@@ -107,9 +108,31 @@ Future<void> main() async {
     await tester.drag(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last, const Offset(0, 3000));
     await settle(tester);
     expect(find.text('أقساط الأصول المتبقية'), findsOneWidget);
-    expect(find.text('الأصول والممتلكات'), findsNWidgets(2));
-    // Back to the default for the other tests (the choice lasts while the app is open).
+    // The ticked ones are lines of the calculation now.
+    expect(find.text('الدهب'), findsWidgets);
+    expect(find.text('الأصول والممتلكات'), findsWidgets);
+    expect(LiquidityScreen.extras.value, {'gold', 'assets'});
+    // The money coming this month: the calendar's salary today (unnamed: its kind), a line of the calculation and its
+    // own box, ticked.
+    final calendar = f.repos.calendar as FakeCalendar;
+    final now = DateTime.now();
+    expect(calendar.ranges.last.$1, DateTime(now.year, now.month, 1));
+    expect(calendar.ranges.last.$2, DateTime(now.year, now.month + 1, 0));
+    expect(find.text('فلوس جاية لك'), findsWidgets);
+    await scrollTo(tester, find.text('المرتب'));
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'المرتب')).value, isTrue);
+    await tester.tap(find.text('المرتب'));
+    await settle(tester);
+    expect(LiquidityScreen.skipped.value, {'salary:1:${iso(DateTime(now.year, now.month, now.day))}'});
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'المرتب')).value, isFalse);
+    // Two months: the calendar is read again up to the end of next month.
+    await tester.tap(find.text('شهرين'));
+    await settle(tester);
+    expect(calendar.ranges.last.$2, DateTime(now.year, now.month + 2, 0));
+    // Back to the default for the other tests (the choices last while the app is open).
     LiquidityScreen.extras.value = const {};
+    LiquidityScreen.skipped.value = const {};
+    LiquidityScreen.months.value = 1;
     await settle(tester);
     expect(find.text('أقساط الأصول المتبقية'), findsNothing);
     expect(tester.takeException(), isNull);

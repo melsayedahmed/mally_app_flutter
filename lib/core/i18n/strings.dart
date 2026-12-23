@@ -3594,7 +3594,6 @@ const Map<String, String> _en = {
   'مفيش حاجة مسجلة': 'Nothing recorded',
   'رصيد المحافظ واللي علّمت عليه': 'Wallet balances and what you ticked',
   'الكريدت + الديون + أقساط الأصول': 'Credit cards + debts + asset installments',
-  'رصيد المحافظ − (أقساط الكريدت + الديون) + اللي علّمت عليه = الناتج. من غير أي إضافة ده «السيولة المتاحة»، ومع كل الإضافات ده «صافي الثروة».': 'Wallet balances − (credit card installments + debts) + what you ticked = the result. With nothing added it is «Available liquidity»; with everything added it is «Net worth».',
   // «المزيد» in five sections, «الإعدادات», «التحليل» and «المساعدة» (not in en.ts)
   'الثروة': 'Wealth',
   'التقارير والتحليل': 'Reports & analysis',
@@ -3614,6 +3613,18 @@ const Map<String, String> _en = {
   'ملخص الشهر وتوقع التدفق النقدي والصحة المالية': 'The month at a glance, cash-flow forecast and financial health',
   // An expense paid with a credit card (not in en.ts)
   'المستحق على البطاقة': 'Due on the card',
+  // «صافي السيولة» over a period with the money coming (not in en.ts)
+  '3 شهور': '3 months',
+  'الأرصدة حتى {0}، والفلوس الجاية لحد {1}': 'Balances as of {0}, money coming until {1}',
+  'فلوس جاية لك': 'Money coming to you',
+  'لحد {0}، من غير اللي شلت علامته': 'Until {0}, without the ones you unticked',
+  'من {0} لحد {1}: المرتب والدخل المتكرر وقبض الجمعيات وعوائد الشهادات والفريلانس اللي لسه ما اتسجلتش. شيل العلامة من اللي مش عايز تحسبه.': 'From {0} to {1}: the salary, recurring income, association payouts, certificate returns and freelance payments not recorded yet. Untick what you don\'t want to count.',
+  'تعذر تحميل الفلوس الجاية — الناتج من غيرها.': 'Couldn\'t load the money coming — the result leaves it out.',
+  'مفيش فلوس جاية متسجلة في الفترة دي.': 'No money coming is scheduled in this period.',
+  'متأخر — لسه ما اتسجلش': 'Late — not recorded yet',
+  '{0} بعملة تانية مش محسوبين هنا.': '{0} in another currency are not counted here.',
+  'رصيد المحافظ والفلوس الجاية واللي علّمت عليه': 'Wallet balances, money coming and what you ticked',
+  'رصيد المحافظ + الفلوس الجاية في الفترة − (أقساط الكريدت + الديون) + اللي علّمت عليه = الناتج. الكريدت والديون بتتحسب كلها مهما كان ميعادها. من غير فلوس جاية ولا إضافات ده «السيولة المتاحة»، ومع كل الإضافات ده «صافي الثروة».': 'Wallet balances + money coming in the period − (card installments + debts) + what you ticked = the result. Card installments and debts count in full whatever their dates. With no money coming and nothing added this is «available liquidity»; with every addition it is «net worth».',
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
