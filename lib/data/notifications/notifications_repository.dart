@@ -58,7 +58,7 @@ class NotificationPreferences {
   }
 
   /// The schema's fields (notificationPreferencesSchema), in display order.
-  static const keys = ['inAppFinancial', 'inAppCertificates', 'inAppBudget', 'inAppProgress', 'inAppGeneral', 'emailSecurity', 'emailCertificates', 'emailSummaries', 'pushEnabled'];
+  static const keys = ['inAppFinancial', 'inAppCertificates', 'inAppBudget', 'inAppExpenseReminder', 'inAppProgress', 'inAppGeneral', 'emailSecurity', 'emailCertificates', 'emailSummaries', 'pushEnabled'];
 
   final Map<String, bool> values;
 

@@ -119,6 +119,9 @@ class BillingOverview {
   const BillingOverview({required this.plan, required this.proUntil, required this.inGrace, required this.onTrial, required this.trialAvailable, required this.trialDays, required this.limits, required this.usage, required this.prices, required this.methods, required this.requests, required this.proFeatures});
   factory BillingOverview.fromJson(Json j) {
     final limits = j.objOr('limits');
+    // The assistant is off on the service: the plan promises nothing about it.
+    final pro = j['proLimits'] as Json?;
+    final assistantOff = pro != null && pro['aiPerDay'] == null;
     final usage = j.objOr('usage');
     final prices = j.objOr('prices');
     return BillingOverview(
@@ -128,7 +131,10 @@ class BillingOverview {
       onTrial: j.flag('onTrial'),
       trialAvailable: j.flag('trialAvailable'),
       trialDays: j.intOr('trialDays'),
-      limits: {for (final e in limits.entries) e.key: (e.value as num?)?.toInt()},
+      limits: {
+        for (final e in limits.entries)
+          if (!(assistantOff && e.key == 'aiPerDay')) e.key: (e.value as num?)?.toInt(),
+      },
       usage: {for (final e in usage.entries) e.key: (e.value as num?)?.toInt() ?? 0},
       prices: {for (final e in prices.entries) if (e.value != null) e.key: Money.parse('${e.value}')},
       methods: [for (final m in j.list('methods')) PaymentMethodInfo(method: m.text('method'), account: m.text('account'), instructions: m.text('instructions'), link: m.str('link'))],
@@ -143,7 +149,7 @@ class BillingOverview {
   final bool trialAvailable;
   final int trialDays;
 
-  /// null = unlimited.
+  /// null = unlimited; 0 = only on Pro.
   final Map<String, int?> limits;
   final Map<String, int> usage;
   final Map<String, Money> prices;

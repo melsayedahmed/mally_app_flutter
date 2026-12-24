@@ -118,7 +118,7 @@ const Map<String, String> _en = {
   '{0} · {1} عضو': '{0} · {1} members', // not in en.ts
   '{0} صف · {1} عمود': '{0} rows · {1} columns', // not in en.ts
   '{0} عنصر': '{0} items', // not in en.ts
-  '{0} من {1} سؤال اليوم': '{0} of {1} questions today', // not in en.ts
+  'أسئلة اليوم: {0} من {1}': 'Questions today: {0} of {1}',
   '{0} من {1} صف': '{0} of {1} rows', // not in en.ts
   '{0} مناسبة': '{0} events', // not in en.ts
   '{0} نقطة للمستوى التالي': '{0} points to the next level', // not in en.ts
@@ -1984,7 +1984,7 @@ const Map<String, String> _en = {
   'الشهادات وعوائدها': 'Certificates and their returns',
   'الشهر الماضي': 'Last month',
   'الشهر المحدد': 'Selected month',
-  'الشهري والسنوي والتقارير المالية الدقيقة': 'Monthly, annual and precise financial reports', // not in en.ts
+  'الشهري والسنوي والمالي الدقيق وصافي السيولة': 'Monthly, annual, precise and net liquidity', // not in en.ts
   'الشهور': 'Months',
   'الشهور التي ليس لها خطة فقط': 'Only months without a plan',
   'الصافي = الدخل − المصروفات': 'Net = income − expenses',
@@ -3562,7 +3562,7 @@ const Map<String, String> _en = {
   'أسعار الأسهم المقيدة في البورصة بتيجي تلقائياً — هنا بتسجل أسعار الصناديق والأسهم اللي مش بتيجي تلقائياً.': 'Listed stocks’ prices arrive automatically — here you record the prices of funds and of stocks that don’t.',
   'تلقائي': 'Automatic',
   'صافي السيولة': 'Net liquidity',
-  'المحافظ − (الكريدت + الديون)': 'Wallets − (credit cards + debts)',
+  'فلوسك في الشهر ده أو شهرين أو 3 بعد اللي عليك فيهم.': 'Your money this month, or over two or three, after what you owe in them.',
   'الناتج': 'Result',
   'عليك أكتر من اللي معاك بـ {0}': 'You owe {0} more than you have',
   'معاك {0} بعد ما تسدد كل اللي عليك': 'You have {0} left after paying everything you owe',
@@ -3570,17 +3570,16 @@ const Map<String, String> _en = {
   'رصيد المحافظ': 'Wallet balances',
   'محافظك وحساباتك النشطة بعملة حسابك، من غير كروت الائتمان': 'Your active wallets and accounts in your account currency, without credit cards',
   'مبالغ زيادة دفعتها للكروت، البنك مديون لك بيها': 'Amounts you overpaid to cards: the bank owes you them',
-  'أقساط ومديونية الكريدت': 'Credit card installments and balance',
-  'كل اللي باقي على الكروت، حتى الأقساط اللي لسه ما نزلتش في الكشف': 'Everything left on the cards, including installments not on a statement yet',
-  'الديون اللي عليك': 'Debts you owe',
+  'سداد الكروت في الفترة': 'Card payments in the period',
+  'الديون والأقساط في الفترة': 'Debts and installments in the period',
+  'اللي ميعاد سداده لحد {0}، والمتأخر': 'What is due by {0}, and anything late',
   'السلف اللي ليك عند الناس': 'Loans others owe you',
   'معاك': 'You have',
   'عليك': 'You owe',
-  'الكريدت + الديون': 'Credit cards + debts',
+  'اللي عليك والخارج في الفترة': 'What you owe and spend in the period',
   'الفلوس اللي إنت مستلفها من حد تتسجل «دين». «السلفة» في التطبيق هي فلوس إنت مسلّفها لحد، ولو اتسجلت غلط هتتحسب لك مش عليك.': 'Money you borrowed from someone is recorded as a «debt». A «loan» in the app is money you lent to someone; recorded the wrong way, it counts for you instead of against you.',
   'زوّد على الحسبة': 'Add to the calculation',
-  'علّم على اللي عايز تحسبه معاك. لو علّمت على كله الناتج بيبقى صافي ثروتك.': 'Tick what you want counted with you. Tick everything and the result is your net worth.',
-  'ده صافي ثروتك': 'this is your net worth',
+  'علّم على اللي عايز تحسبه معاك.': 'Tick what you want counted with you.',
   'الباقي ليك عند الناس': 'What others still owe you',
   'الدهب': 'Gold',
   'بسعر البيع النهارده، واللي ملوش سعر بتمن شرايته': 'At today’s selling price; anything without a price at its purchase price',
@@ -3593,7 +3592,7 @@ const Map<String, String> _en = {
   'حصتك من القيمة التقديرية، والأقساط اللي باقية عليها بتتخصم معاها': 'Your share of the estimated value, with the installments still owed on them subtracted',
   'مفيش حاجة مسجلة': 'Nothing recorded',
   'رصيد المحافظ واللي علّمت عليه': 'Wallet balances and what you ticked',
-  'الكريدت + الديون + أقساط الأصول': 'Credit cards + debts + asset installments',
+  'اللي عليك والخارج في الفترة + أقساط الأصول': 'What you owe and spend in the period + asset installments',
   // «المزيد» in five sections, «الإعدادات», «التحليل» and «المساعدة» (not in en.ts)
   'الثروة': 'Wealth',
   'التقارير والتحليل': 'Reports & analysis',
@@ -3615,7 +3614,30 @@ const Map<String, String> _en = {
   'المستحق على البطاقة': 'Due on the card',
   // «صافي السيولة» over a period with the money coming (not in en.ts)
   '3 شهور': '3 months',
-  'الأرصدة حتى {0}، والفلوس الجاية لحد {1}': 'Balances as of {0}, money coming until {1}',
+  'الأرصدة حتى {0}، واللي جاي لك واللي عليك لحد {1}': 'Balances as of {0}; money coming and what you owe until {1}',
+  'تعذر تحميل اللي جاي لك واللي عليك في الفترة — الناتج من غيرهم.': 'Couldn’t load the money coming and what you owe in the period — the result leaves them out.',
+  'فلوس عليك في الفترة': 'What you owe in the period',
+  'لحد {0}: سداد الكروت وأقساط القروض والديون اللي ميعادها جوه الفترة، والمتأخر منها. اللي ميعاده بعد كده مش محسوب. شيل العلامة من اللي مش عايز تحسبه.': 'Until {0}: card payments, loan installments and debts due within the period, and the late ones. Anything due later is not counted. Untick what you don’t want to count.',
+  'تعذر تحميل اللي عليك في الفترة — الناتج من غيره.': 'Couldn’t load what you owe in the period — the result leaves it out.',
+  'مفيش حاجة عليك ميعادها في الفترة دي.': 'Nothing you owe falls due in this period.',
+  'متأخر — لسه ما اتدفعش': 'Late — not paid yet',
+  'لسه ما نزلش في كشف': 'Not on a statement yet',
+  // The assistant on a free-tier key, and its daily allowance (also in en.ts; the bundled assets/en.json is older)
+  'يعمل المساعد حالياً على الباقة المجانية من المزود: قد يستخدم المزود سؤالك والإجابة وملخص أرقامك لتحسين منتجاته، وقد يقرؤها موظفون لديه. لا تكتب في أسئلتك ما لا تريد مشاركته.': 'The assistant currently runs on the provider’s free tier: the provider may use your question, the answer and the summary of your figures to improve its products, and its staff may read them. Don’t write anything in your questions you don’t want to share.',
+  'استخدمت أسئلتك المتاحة اليوم. يتجدد الحد غداً.': 'You have used today’s questions. The limit renews tomorrow.',
+  // The assistant for Pro only (also in en.ts)
+  'المساعد الذكي متاح لمشتركي Pro فقط. اشترك في Pro من صفحة «الاشتراك».': 'The AI assistant is for Pro subscribers only. Subscribe to Pro from the Subscription page.',
+  'المساعد الذكي — لمشتركي Pro': 'The AI assistant — for Pro subscribers',
+  'محادثاتك السابقة محفوظة: يمكنك قراءتها أو حذفها. اشترك في Pro لتسأل من جديد.': 'Your earlier conversations are kept: you can read or delete them. Subscribe to Pro to ask again.',
+  'اسأل عن أموالك بكلماتك واحصل على إجابة من أرقامك، أو اطلب منه تجهيز عملية لتراجعها وتؤكدها. متاح لمشتركي Pro وفي التجربة المجانية.': 'Ask about your money in your own words and get an answer from your figures, or ask it to prepare an entry for you to review and confirm. Available to Pro subscribers and during the free trial.',
+  'لمشتركي Pro': 'Pro only',
+  // The evening reminder on a day without a recorded expense (also in en.ts)
+  'تذكير المصروفات اليومي': 'Daily expense reminder',
+  'كل مساء لم تسجّل في يومه أي مصروف': 'On the evening of a day with no recorded expense',
+  'امتى آخر مرة راجعت فيها مصروفك؟': 'When did you last go over your spending?',
+  'لسه ما سجّلتش أي مصروف. ابدأ بمصاريف النهارده.': 'You haven’t recorded an expense yet. Start with today’s.',
+  'آخر مصروف سجّلته كان امبارح. سجّل مصاريف النهارده قبل ما تنساها.': 'You last recorded an expense yesterday. Add today’s before you forget them.',
+  'من غير ميعاد سداد': 'No due date',
   'فلوس جاية لك': 'Money coming to you',
   'لحد {0}، من غير اللي شلت علامته': 'Until {0}, without the ones you unticked',
   'من {0} لحد {1}: المرتب والدخل المتكرر وقبض الجمعيات وعوائد الشهادات والفريلانس اللي لسه ما اتسجلتش. شيل العلامة من اللي مش عايز تحسبه.': 'From {0} to {1}: the salary, recurring income, association payouts, certificate returns and freelance payments not recorded yet. Untick what you don\'t want to count.',
@@ -3624,7 +3646,22 @@ const Map<String, String> _en = {
   'متأخر — لسه ما اتسجلش': 'Late — not recorded yet',
   '{0} بعملة تانية مش محسوبين هنا.': '{0} in another currency are not counted here.',
   'رصيد المحافظ والفلوس الجاية واللي علّمت عليه': 'Wallet balances, money coming and what you ticked',
-  'رصيد المحافظ + الفلوس الجاية في الفترة − (أقساط الكريدت + الديون) + اللي علّمت عليه = الناتج. الكريدت والديون بتتحسب كلها مهما كان ميعادها. من غير فلوس جاية ولا إضافات ده «السيولة المتاحة»، ومع كل الإضافات ده «صافي الثروة».': 'Wallet balances + money coming in the period − (card installments + debts) + what you ticked = the result. Card installments and debts count in full whatever their dates. With no money coming and nothing added this is «available liquidity»; with every addition it is «net worth».',
+  'رصيد المحافظ + الفلوس الجاية − (سداد الكروت + الديون والأقساط + الفلوس الخارجة + مصروفك اليومي المتوقع) في الفترة + اللي علّمت عليه = الناتج. المتأخر بيتحسب، والدين اللي من غير ميعاد سداد بيتحسب كمان، واللي ميعاده بعد الفترة مش محسوب. أوطى رصيد محسوب يوم بيوم زي «توقع التدفق النقدي».': 'Wallet balances + money coming − (card payments + debts and installments + money going out + your expected daily spending) in the period + what you ticked = the result. Late items count, a debt with no due date counts too, and anything due after the period does not. The lowest balance is worked out day by day, as in the «cash-flow forecast».',
+  'أوطى رصيد في الفترة: {0} يوم {1}': 'Lowest balance in the period: {0} on {1}',
+  'هتبقى تحت الصفر من يوم {0}': 'You go below zero from {0}',
+  'تعذر تحميل مصروفك اليومي المتوقع — الناتج من غيره.': 'Couldn’t load your expected daily spending — the result leaves it out.',
+  'شهر بشهر': 'Month by month',
+  'رصيدك المتوقع آخر كل شهر، وأوطى رصيد فيه.': 'Your expected balance at the end of each month, and its lowest point.',
+  'آخر {0}': 'End of {0}',
+  'أوطى رصيد: {0} يوم {1}': 'Lowest: {0} on {1}',
+  'فلوس خارجة': 'Money going out',
+  'المصاريف المتكررة وأقساط الجمعيات لحد {0}، من غير اللي شلت علامته': 'Recurring expenses and association installments until {0}, without the ones you unticked',
+  'مصروفك اليومي المتوقع': 'Your expected daily spending',
+  '{0} يوم × {1}': '{0} days × {1}',
+  'من {0} لحد {1}: المصاريف المتكررة (فواتير واشتراكات) وأقساط الجمعيات اللي لسه ما اتسجلتش، ومصروفك اليومي المتوقع. شيل العلامة من اللي مش عايز تحسبه.': 'From {0} to {1}: recurring expenses (bills and subscriptions) and association installments not recorded yet, and your expected daily spending. Untick what you don’t want to count.',
+  'تعذر تحميل الفلوس الخارجة — الناتج من غيرها.': 'Couldn’t load the money going out — the result leaves it out.',
+  'مفيش فلوس خارجة متسجلة في الفترة دي.': 'No money going out is scheduled in this period.',
+  '{0} يوم × {1} — متوسط صرفك في اليوم، من غير المصاريف المتكررة': '{0} days × {1} — your average day of spending, without recurring expenses',
 };
 
 const _arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];

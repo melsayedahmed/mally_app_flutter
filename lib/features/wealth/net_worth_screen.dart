@@ -100,7 +100,7 @@ class _Body extends StatelessWidget {
         child: NavRow(
           icon: LucideIcons.calculator,
           label: context.t('صافي السيولة'),
-          hint: context.t('المحافظ − (الكريدت + الديون)'),
+          hint: context.t('فلوسك في الشهر ده أو شهرين أو 3 بعد اللي عليك فيهم.'),
           onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const LiquidityScreen())),
         ),
       ),

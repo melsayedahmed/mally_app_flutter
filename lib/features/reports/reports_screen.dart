@@ -16,14 +16,16 @@ import '../../ui/widgets/money_text.dart';
 import '../../ui/widgets/states.dart';
 import '../planning/budget_screen.dart' show budgetTone;
 import '../planning/common.dart';
+import '../wealth/liquidity_screen.dart';
 import 'annual_chart.dart';
 import 'export_screen.dart';
 import 'file_sheet.dart';
 
-/// «التقارير» (web reports/monthly, /annual, /financial): the month's report
-/// (the same engine as the dashboard: both always agree), the year month by
-/// month, and the precise financial reports (real consumption, accrual,
-/// true cash flow with its reconciliation, savings rate, financing costs).
+/// «التقارير» (web reports/monthly, /annual, /financial, /liquidity): the
+/// month's report (the same engine as the dashboard: both always agree), the
+/// year month by month, the precise financial reports (real consumption,
+/// accrual, true cash flow with its reconciliation, savings rate, financing
+/// costs), and «صافي السيولة» over this month, two or three.
 class ReportsScreen extends StatefulWidget {
   const ReportsScreen({super.key, required this.initial, this.tab = 'monthly'});
 
@@ -57,7 +59,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
         child: Padding(
           padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
           child: Segmented<String>(
-            options: [('monthly', context.t('شهري')), ('annual', context.t('سنوي')), ('financial', context.t('مالي دقيق'))],
+            options: [('monthly', context.t('شهري')), ('annual', context.t('سنوي')), ('financial', context.t('مالي دقيق')), ('liquidity', context.t('السيولة'))],
             value: _tab,
             onChanged: (v) => setState(() => _tab = v),
           ),
@@ -71,6 +73,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
             builder: (context, r, _) => _Annual(r: r, stepper: PeriodStepper(label: '${_period.year}', canNext: _period.year < now.year, onStep: (d) => setState(() => _period = MonthPeriod(_period.year + d, _period.month)))),
           ),
         'financial' => _Financial(period: _period, now: now, onPeriod: (v) => setState(() => _period = v)),
+        'liquidity' => const LiquidityView(key: ValueKey('liquidity')),
         _ => ServerView<MonthlyReport>(
             key: const ValueKey('monthly'),
             reloadKey: _period,

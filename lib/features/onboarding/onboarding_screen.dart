@@ -463,6 +463,7 @@ class NotificationPreferenceList extends StatelessWidget {
     'inAppFinancial': ('تنبيهات مالية', 'الأقساط والسداد والمواعيد'),
     'inAppCertificates': ('الشهادات', 'العوائد والاستحقاقات'),
     'inAppBudget': ('الميزانية', 'عند الاقتراب من الحد أو تجاوزه'),
+    'inAppExpenseReminder': ('تذكير المصروفات اليومي', 'كل مساء لم تسجّل في يومه أي مصروف'),
     'inAppProgress': ('التقدم والتحديات', 'المستويات والتحديات والإنجازات'),
     'inAppGeneral': ('عام', 'أخبار مالي والتحديثات'),
     'emailSecurity': ('رسائل الأمان بالبريد', 'تسجيل دخول جديد وتغيير كلمة المرور'),
@@ -489,7 +490,7 @@ class NotificationPreferenceList extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         header('داخل التطبيق'),
-        for (final k in ['inAppFinancial', 'inAppCertificates', 'inAppBudget', 'inAppProgress', 'inAppGeneral']) row(k),
+        for (final k in ['inAppFinancial', 'inAppCertificates', 'inAppBudget', 'inAppExpenseReminder', 'inAppProgress', 'inAppGeneral']) row(k),
         header('البريد الإلكتروني'),
         for (final k in ['emailSecurity', 'emailCertificates', 'emailSummaries']) row(k),
         if (!prefs.emailAvailable) Text(context.t('البريد غير مفعّل على هذا الخادم.'), style: TextStyle(fontSize: 12, color: p.textFaint)),

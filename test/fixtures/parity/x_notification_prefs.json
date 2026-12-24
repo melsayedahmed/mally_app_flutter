@@ -4,6 +4,7 @@
  "inAppGeneral": true,
  "inAppProgress": true,
  "inAppBudget": true,
+ "inAppExpenseReminder": true,
  "emailSecurity": true,
  "emailCertificates": false,
  "emailSummaries": false,

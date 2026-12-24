@@ -159,7 +159,7 @@ const aiActionLabels = {
 const aiSuggestedPrompts = ['لخّص وضعي المالي هذا الشهر', 'فين بصرف أكتر من اللازم؟', 'قارن مصروفاتي بالشهر اللي فات', 'إزاي أوفر 10% من دخلي؟', 'هل أنا ماشي على الميزانية؟', 'إيه المصاريف المتكررة الجاية؟'];
 
 class AiStatus {
-  const AiStatus({required this.available, required this.consented, required this.model, required this.perDay, required this.questionsToday, required this.maxChars, required this.actionsAvailable, required this.directExecution});
+  const AiStatus({required this.available, required this.consented, required this.model, required this.perDay, required this.questionsToday, required this.maxChars, required this.actionsAvailable, required this.directExecution, this.freeTier = false, this.requiresPro = false});
   factory AiStatus.fromJson(Json j) {
     final l = j.objOr('limits');
     final u = j.objOr('usageToday');
@@ -172,8 +172,16 @@ class AiStatus {
       maxChars: l.intOr('maxQuestionChars', 2000),
       actionsAvailable: j.flag('actionsAvailable'),
       directExecution: j.flag('directExecution'),
+      freeTier: j.flag('freeTier'),
+      requiresPro: j.flag('requiresPro'),
     );
   }
+
+  /// The assistant is for Pro and this account is not Pro now: earlier conversations stay to read and delete.
+  final bool requiresPro;
+
+  /// The provider's free tier: it may use what it receives to improve its products (the consent says so).
+  final bool freeTier;
   final bool available;
   final bool consented;
   final String? model;

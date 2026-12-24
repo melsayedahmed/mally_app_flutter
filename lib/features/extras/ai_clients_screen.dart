@@ -97,7 +97,6 @@ class AiClientsScreen extends StatelessWidget {
                     Expanded(child: Text(context.t('خادم MCP ميزة لمشتركي Pro.'), style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: p.textStrong))),
                   ]),
                   const SizedBox(height: 8),
-                  Text(context.t('مجاني: المساعد الذكي داخل التطبيق.'), style: TextStyle(fontSize: 12.5, color: p.textMuted)),
                   Text(context.t('Pro: ربط حسابك بـ Claude و ChatGPT و Cursor و VS Code وغيرها — قراءة محافظك وعملياتك وتقاريرك وميزانياتك واستثماراتك، وتجهيز عمليات تؤكدها أنت.'), style: TextStyle(fontSize: 12.5, height: 1.6, color: p.textMuted)),
                   const SizedBox(height: 10),
                   PrimaryButton(

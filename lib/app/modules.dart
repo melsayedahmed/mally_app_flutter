@@ -25,7 +25,6 @@ import '../features/investments/investments_screens.dart';
 import '../features/wealth/assets_screens.dart';
 import '../features/wealth/certificates_screens.dart';
 import '../features/wealth/gold_screens.dart';
-import '../features/wealth/liquidity_screen.dart';
 import '../features/wealth/net_worth_screen.dart';
 import '../features/wealth/zakat_screen.dart';
 import 'app_shell.dart';
@@ -116,7 +115,7 @@ void registerModules() {
     MoreEntry(icon: LucideIcons.trendingUp, label: 'تخطيط الدخل', hint: 'الدخل المتوقع لكل شهر مقابل الفعلي', open: openIncomePlan),
     MoreEntry(icon: LucideIcons.calendarRange, label: 'التقويم المالي', hint: 'كل مواعيدك المالية ومهامك', open: openCalendar),
   ]);
-  analysisEntries.add(MoreEntry(icon: LucideIcons.chartColumn, label: 'التقارير', hint: 'الشهري والسنوي والتقارير المالية الدقيقة', open: openReports));
+  analysisEntries.add(MoreEntry(icon: LucideIcons.chartColumn, label: 'التقارير', hint: 'الشهري والسنوي والمالي الدقيق وصافي السيولة', open: openReports));
   dataEntries.add(MoreEntry(icon: LucideIcons.download, label: 'تصدير البيانات', hint: 'Excel وCSV وPDF للمشاركة', open: openExport));
   moduleLinks['/budget'] = (c, _) async => openBudget(c);
   moduleLinks['/income-planning'] = (c, _) async => openIncomePlan(c);
@@ -125,9 +124,7 @@ void registerModules() {
   moduleLinks['/tasks'] = (c, _) async => openCalendar(c, tasks: true);
   moduleLinks['/reports'] = (c, uri) async {
     final tab = uri.pathSegments.length >= 2 ? uri.pathSegments[1] : '';
-    // The website's «صافي السيولة» page is under its reports; here it is reached from «صافي الثروة».
-    if (tab == 'liquidity') return push(c, const LiquidityScreen());
-    return openReports(c, switch (tab) { 'annual' => 'annual', 'financial' => 'financial', _ => 'monthly' });
+    return openReports(c, switch (tab) { 'annual' => 'annual', 'financial' => 'financial', 'liquidity' => 'liquidity', _ => 'monthly' });
   };
   moduleLinks['/import-export'] = (c, _) async => openExport(c);
   recordOpeners['task'] = (c, id) async => openCalendar(c, task: id);

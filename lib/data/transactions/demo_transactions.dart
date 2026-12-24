@@ -158,10 +158,10 @@ DemoMonth demoMonth(int year, int month, DateTime now) {
   move(MovementKind.debtRepayment, dayOf(18), _bank, pounds(1000), 'قسط دين العربية');
   move(MovementKind.goldPurchase, dayOf(22), _bank, pounds(4000), 'جرام ذهب عيار 21');
 
-  // Everyday spending: none to three a day.
+  // Everyday spending: none to three a day — today at least one, so the current month always has a «today».
   const piasterSteps = [0, 0, 0, 50, 25, 75];
   for (var day = 1; day <= lastDay; day++) {
-    final count = rnd.nextInt(4);
+    final count = current && day == lastDay ? 1 + rnd.nextInt(3) : rnd.nextInt(4);
     for (var i = 0; i < count; i++) {
       final (cat, description, low, high, wallet, tags) = _daily[rnd.nextInt(_daily.length)];
       add(

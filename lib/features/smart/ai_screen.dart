@@ -13,6 +13,7 @@ import '../../ui/widgets/choices.dart';
 import '../../ui/widgets/feedback.dart';
 import '../../ui/widgets/form_controls.dart';
 import '../../ui/widgets/glass.dart';
+import '../account/plan_screen.dart';
 import '../parity/parity_kit.dart';
 import '../planning/common.dart';
 import '../wealth/kit.dart';
@@ -135,19 +136,20 @@ class _AiScreenState extends State<AiScreen> {
       actions: [
         if (s?.consented ?? false) ...[
           IconButton(tooltip: context.t('المحادثات'), icon: const Icon(LucideIcons.history), onPressed: () => pushPage(context, const AiConversationsScreen())),
-          IconButton(
-            tooltip: context.t('محادثة جديدة'),
-            icon: const Icon(LucideIcons.squarePen),
-            onPressed: () => setState(() {
-              _conversation = null;
-              _messages.clear();
-            }),
-          ),
+          if (!s!.requiresPro)
+            IconButton(
+              tooltip: context.t('محادثة جديدة'),
+              icon: const Icon(LucideIcons.squarePen),
+              onPressed: () => setState(() {
+                _conversation = null;
+                _messages.clear();
+              }),
+            ),
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'numbers') return pushPage(context, const AiSnapshotScreen());
               if (v == 'settings') {
-                await pushPage(context, AiSettingsScreen(status: s!));
+                await pushPage(context, AiSettingsScreen(status: s));
                 _load();
               }
             },
@@ -161,6 +163,12 @@ class _AiScreenState extends State<AiScreen> {
               ? const Center(child: CircularProgressIndicator())
               : !s.available
                   ? ListView(padding: const EdgeInsets.all(16), children: [EmptyCard(icon: LucideIcons.botOff, title: context.t('المساعد غير متاح حالياً'), text: context.t('لم يُفعَّل مزود الذكاء الاصطناعي على الخادم.'))])
+                  : s.requiresPro
+                  ? ListView(controller: _scroll, padding: const EdgeInsets.fromLTRB(16, 8, 16, 24), children: [
+                      _ProOnly(hasHistory: s.consented),
+                      // An earlier conversation, opened from the list: read only.
+                      for (final m in _messages) _Bubble(m: m),
+                    ])
                   : !s.consented
                       ? _Consent(status: s, onAccepted: _load)
                       : Column(children: [
@@ -183,7 +191,7 @@ class _AiScreenState extends State<AiScreen> {
                             child: Padding(
                               padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
                               child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-                                Text(context.t('{0} من {1} سؤال اليوم', [s.questionsToday + _asked, s.perDay]), style: TextStyle(fontSize: 11, color: p.textFaint)),
+                                Text(context.t('أسئلة اليوم: {0} من {1}', [s.questionsToday + _asked, s.perDay]), style: TextStyle(fontSize: 11, color: p.textFaint)),
                                 Row(children: [
                                   Expanded(child: MallyTextField(label: context.t('اكتب سؤالك'), controller: _input, maxLines: 3, maxLength: s.maxChars, textInputAction: TextInputAction.send, onSubmitted: (_) => _send())),
                                   const SizedBox(width: 8),
@@ -194,6 +202,41 @@ class _AiScreenState extends State<AiScreen> {
                             ),
                           ),
                         ]),
+    );
+  }
+}
+
+/// The assistant is for Pro: what it does, and the way to the plan.
+class _ProOnly extends StatelessWidget {
+  const _ProOnly({required this.hasHistory});
+
+  final bool hasHistory;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.palette;
+    return Padding(
+      key: const ValueKey('ai-pro-only'),
+      padding: const EdgeInsets.only(bottom: 12),
+      child: GlassSurface(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Row(children: [
+            Icon(LucideIcons.crown, size: 20, color: p.warning),
+            const SizedBox(width: 8),
+            Expanded(child: Text(context.t('المساعد الذكي — لمشتركي Pro'), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: p.textStrong))),
+          ]),
+          const SizedBox(height: 8),
+          Text(
+            context.t(hasHistory
+                ? 'محادثاتك السابقة محفوظة: يمكنك قراءتها أو حذفها. اشترك في Pro لتسأل من جديد.'
+                : 'اسأل عن أموالك بكلماتك واحصل على إجابة من أرقامك، أو اطلب منه تجهيز عملية لتراجعها وتؤكدها. متاح لمشتركي Pro وفي التجربة المجانية.'),
+            style: TextStyle(fontSize: 13.5, height: 1.7, color: p.textMuted),
+          ),
+          const SizedBox(height: 14),
+          PrimaryButton(label: context.t('الترقية إلى Pro'), icon: LucideIcons.crown, height: 46, onPressed: () => pushPage(context, const PlanScreen())),
+        ]),
+      ),
     );
   }
 }
@@ -230,6 +273,10 @@ class _ConsentState extends State<_Consent> {
       list('ما يُرسَل', const ['إجماليات الدخل والمصروفات لآخر 12 شهراً', 'أسماء تصنيفاتك ومصادر دخلك ومحافظك وبطاقاتك وأرصدتها', 'الميزانية والمعاملات المتكررة، والمتبقي من كل دين وسلفة وموعده (بلا أسماء)', 'سؤالك وآخر رسائل المحادثة (ومنها أوامر العمليات التي تكتبها)'], LucideIcons.send, p.warning),
       list('ما لا يُرسَل أبداً', const ['بريدك الإلكتروني ورقم موبايلك وكلمة المرور', 'الملاحظات والأوصاف وتفاصيل معاملاتك الفردية', 'أسماء الأشخاص في ديونك وسلفك', 'أي بيانات لمستخدمين آخرين'], LucideIcons.shieldCheck, p.income),
       const SizedBox(height: 10),
+      if (widget.status.freeTier) ...[
+        Notice(key: const ValueKey('ai-free-tier'), text: context.t('يعمل المساعد حالياً على الباقة المجانية من المزود: قد يستخدم المزود سؤالك والإجابة وملخص أرقامك لتحسين منتجاته، وقد يقرؤها موظفون لديه. لا تكتب في أسئلتك ما لا تريد مشاركته.'), tone: Tone.warn, icon: LucideIcons.triangleAlert),
+        const SizedBox(height: 10),
+      ],
       Text(context.t('الإجابات للمساعدة والتوعية فقط وليست استشارة مالية مرخّصة. يمكنك إيقاف المشاركة في أي وقت.'), style: TextStyle(fontSize: 12, height: 1.5, color: p.textFaint)),
       const SizedBox(height: 16),
       PrimaryButton(

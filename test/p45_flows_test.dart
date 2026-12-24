@@ -85,15 +85,15 @@ Future<void> main() async {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('net liquidity (dark, 320 dp): wallets − (card debt + debts) = the result; a ticked box adds its line, assets with their installments', (tester) async {
+  testWidgets('net liquidity (dark, 320 dp): wallets + money coming − what falls due in the period = the result; a ticked box adds its line, assets with their installments', (tester) async {
     final f = P45Repos();
     await openMore(tester, f.repos, width: 320);
     // Inside «صافي الثروة».
     await entry(tester, 'صافي الثروة');
     await entry(tester, 'صافي السيولة');
     expect(find.text('الناتج'), findsWidgets);
-    expect(find.text('أقساط ومديونية الكريدت'), findsOneWidget);
-    expect(find.text('الديون اللي عليك'), findsOneWidget);
+    expect(find.text('سداد الكروت في الفترة'), findsOneWidget);
+    expect(find.text('الديون والأقساط في الفترة'), findsOneWidget);
     expect(find.text('أقساط الأصول المتبقية'), findsNothing);
     await scrollTo(tester, find.text('الدهب'));
     // Nothing ticked: each extra is only a box (one text), not a line of the calculation yet.
@@ -125,16 +125,61 @@ Future<void> main() async {
     await settle(tester);
     expect(LiquidityScreen.skipped.value, {'salary:1:${iso(DateTime(now.year, now.month, now.day))}'});
     expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'المرتب')).value, isFalse);
+    // What is owed in the period: the demo's debt to «خالي محمود» has no due date — listed and counted, it can be unticked.
+    expect(find.text('فلوس عليك في الفترة'), findsOneWidget);
+    await scrollTo(tester, find.text('خالي محمود'));
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'خالي محمود')).value, isTrue);
+    await tester.tap(find.text('خالي محمود'));
+    await settle(tester);
+    expect(LiquidityScreen.skipped.value.where((k) => k.startsWith('debt:')), hasLength(1));
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'خالي محمود')).value, isFalse);
+    // The period's choice is at the top of the page.
+    await tester.drag(find.byWidgetPredicate((w) => w is Scrollable && w.axisDirection == AxisDirection.down).last, const Offset(0, 3000));
+    await settle(tester);
     // Two months: the calendar is read again up to the end of next month.
     await tester.tap(find.text('شهرين'));
     await settle(tester);
     expect(calendar.ranges.last.$2, DateTime(now.year, now.month + 2, 0));
+    // Two months: the lowest day and month by month; what goes out — the calendar's internet bill today and the
+    // daily spending (the forecast's 53.58 a day), each with its box, ticked.
+    expect(find.textContaining('أوطى رصيد في الفترة'), findsOneWidget);
+    expect(find.text('شهر بشهر'), findsOneWidget);
+    await scrollTo(tester, find.widgetWithText(CheckboxListTile, 'اشتراك نت'));
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'اشتراك نت')).value, isTrue);
+    await scrollTo(tester, find.widgetWithText(CheckboxListTile, 'مصروفك اليومي المتوقع'));
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'مصروفك اليومي المتوقع'));
+    await settle(tester);
+    expect(LiquidityScreen.skipped.value, contains(liquidityDailyKey));
+    expect(tester.widget<CheckboxListTile>(find.widgetWithText(CheckboxListTile, 'مصروفك اليومي المتوقع')).value, isFalse);
     // Back to the default for the other tests (the choices last while the app is open).
     LiquidityScreen.extras.value = const {};
     LiquidityScreen.skipped.value = const {};
     LiquidityScreen.months.value = 1;
     await settle(tester);
     expect(find.text('أقساط الأصول المتبقية'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('«التقارير» has four tabs: the fourth is «صافي السيولة» with its period (light, 320 dp)', (tester) async {
+    final f = P45Repos();
+    await openMore(tester, f.repos, width: 320, phone: Brightness.light);
+    await entry(tester, 'التقارير');
+    for (final tab in ['شهري', 'سنوي', 'مالي دقيق', 'السيولة']) {
+      expect(find.text(tab), findsOneWidget);
+    }
+    await tester.tap(find.text('السيولة'));
+    await settle(tester);
+    expect(find.text('الحسبة'), findsOneWidget);
+    expect(find.text('الشهر الحالي'), findsOneWidget);
+    expect(find.text('سداد الكروت في الفترة'), findsOneWidget);
+    final calendar = f.repos.calendar as FakeCalendar;
+    final now = DateTime.now();
+    expect(calendar.ranges.last.$2, DateTime(now.year, now.month + 1, 0));
+    await tester.tap(find.text('3 شهور'));
+    await settle(tester);
+    expect(calendar.ranges.last.$2, DateTime(now.year, now.month + 3, 0));
+    LiquidityScreen.months.value = 1;
+    await settle(tester);
     expect(tester.takeException(), isNull);
   });
 

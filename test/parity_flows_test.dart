@@ -363,6 +363,9 @@ Future<void> main() async {
     await entry(tester, 'المساعد الذكي');
     expect(find.text('المساعد يحتاج موافقتك لاستخدام أرقامك'), findsOneWidget);
     expect(find.text('ما لا يُرسَل أبداً'), findsOneWidget);
+    // A free-tier key: the consent says the provider may use what it receives.
+    await scrollTo(tester, find.byKey(const ValueKey('ai-free-tier')));
+    expect(find.byKey(const ValueKey('ai-free-tier')), findsOneWidget);
     expect(f.api.calls.where((c) => c.$1 == 'POST /ai/ask'), isEmpty);
     await scrollTo(tester, find.text('أوافق وأبدأ'));
     await tester.tap(find.text('أوافق وأبدأ'));
@@ -370,6 +373,60 @@ Future<void> main() async {
     expect(f.api.calls.where((c) => c.$1 == 'POST /ai/consent'), hasLength(1));
     expect(find.text('لخّص وضعي المالي هذا الشهر'), findsOneWidget);
     expect(f.api.calls.where((c) => c.$1 == 'POST /ai/ask'), isEmpty, reason: 'no question is sent until you send one');
+  });
+
+  testWidgets('the assistant is for Pro: a Free account sees what it is and the plan, and agrees to nothing; after Pro, earlier conversations are read only', (tester) async {
+    final f = ParityTestRepos();
+    var consented = false;
+    const conversation = {'id': 5, 'title': 'مصروف الأكل', 'messageCount': 2, 'createdAt': '2026-12-01T10:00:00.000Z', 'updatedAt': '2026-12-01T10:00:00.000Z'};
+    f.api.routes['GET /ai/status'] = (_, _) => {...(parityFixture('ai_status') as Map<String, dynamic>), 'requiresPro': true, 'consented': consented};
+    f.api.routes['GET /ai/conversations'] = (_, _) => <Object>[conversation];
+    f.api.routes['GET /ai/conversations/5'] = (_, _) => {
+          ...conversation,
+          'messages': [
+            {'id': 1, 'role': 'user', 'content': 'صرفت كام على الأكل؟', 'createdAt': '2026-12-01T10:00:00.000Z', 'meta': null},
+            {'id': 2, 'role': 'assistant', 'content': 'صرفت 230 ج.م على الأكل.', 'createdAt': '2026-12-01T10:00:01.000Z', 'meta': null},
+          ],
+        };
+    await openMore(tester, f.repos);
+    await entry(tester, 'المساعد الذكي');
+    expect(find.byKey(const ValueKey('ai-pro-only')), findsOneWidget);
+    expect(find.text('أوافق وأبدأ'), findsNothing);
+    expect(find.byTooltip('المحادثات'), findsNothing);
+    await tester.tap(find.text('الترقية إلى Pro'));
+    await settle(tester);
+    // The plan says the same: the assistant's row is Pro only, not «0 / 0».
+    expect(find.text('الحدود والاستخدام'), findsOneWidget);
+    expect(find.text('لمشتركي Pro'), findsOneWidget);
+    await back(tester);
+    await back(tester);
+
+    consented = true; // Pro ended: what was asked before stays.
+    await entry(tester, 'المساعد الذكي');
+    expect(find.text('محادثاتك السابقة محفوظة: يمكنك قراءتها أو حذفها. اشترك في Pro لتسأل من جديد.'), findsOneWidget);
+    expect(find.byTooltip('محادثة جديدة'), findsNothing);
+    await tester.tap(find.byTooltip('المحادثات'));
+    await settle(tester);
+    await tester.tap(find.text('مصروف الأكل'));
+    await settle(tester);
+    expect(find.text('صرفت 230 ج.م على الأكل.'), findsOneWidget);
+    expect(find.byType(TextField), findsNothing);
+    expect(f.api.calls.where((c) => c.$1.startsWith('POST /ai/')), isEmpty);
+  });
+
+  testWidgets('the daily expense reminder has its own switch in the notification settings', (tester) async {
+    final f = ParityTestRepos();
+    await openMore(tester, f.repos);
+    await entry(tester, 'الإعدادات');
+    await entry(tester, 'إعدادات الإشعارات');
+    final row = find.widgetWithText(ToggleRow, 'تذكير المصروفات اليومي');
+    expect(tester.widget<ToggleRow>(row).value, isTrue);
+    await tester.tap(row);
+    await settle(tester);
+    expect(tester.widget<ToggleRow>(row).value, isFalse);
+    final saved = await tester.runAsync(() => f.repos.notifications.preferences());
+    expect(saved!.values['inAppExpenseReminder'], isFalse);
+    expect(saved.values['inAppFinancial'], isTrue);
   });
 
   testWidgets('«السلسلة»: the streak pill opens it — the run, the goals reached and next, the month’s active days, and sharing', (tester) async {

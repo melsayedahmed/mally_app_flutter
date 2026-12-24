@@ -55,7 +55,16 @@ class PlanScreen extends StatelessWidget {
                 for (final e in b.limits.entries) ...[
                   Row(children: [
                     Expanded(child: Text(context.t(planLimitLabels[e.key] ?? e.key), style: TextStyle(fontSize: 13, color: p.text))),
-                    Text(e.value == null ? context.t('{0} · بلا حد', [b.usage[e.key] ?? 0]) : '${b.usage[e.key] ?? 0} / ${e.value}', textDirection: TextDirection.ltr, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.textStrong)),
+                    Text(
+                      switch (e.value) {
+                        null => context.t('{0} · بلا حد', [b.usage[e.key] ?? 0]),
+                        0 => context.t('لمشتركي Pro'),
+                        final limit => '${b.usage[e.key] ?? 0} / $limit',
+                      },
+                      // Only «2 / 5» reads left to right; words keep the page's direction.
+                      textDirection: (e.value ?? 0) > 0 ? TextDirection.ltr : null,
+                      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: p.textStrong),
+                    ),
                   ]),
                   if (e.value != null && e.value! > 0) ...[
                     const SizedBox(height: 5),
