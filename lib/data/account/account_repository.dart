@@ -76,7 +76,7 @@ const planLimitLabels = {
   'associations': 'الجمعيات',
   'creditCards': 'بطاقات الائتمان',
   'metalRecords': 'سجلات الذهب والفضة',
-  'aiPerDay': 'أسئلة المساعد في اليوم',
+  'aiPerDay': 'أسئلة عم فلوس في اليوم',
   'exportsPerMonth': 'التصدير في الشهر',
 };
 const paymentMethodLabels = {'instapay': 'إنستاباي', 'vodafone_cash': 'فودافون كاش', 'fawry': 'فوري', 'bank_transfer': 'تحويل بنكي'};

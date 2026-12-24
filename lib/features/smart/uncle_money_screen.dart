@@ -22,7 +22,7 @@ const uncleMoneyExamples = {
   'ruthless': 'الساعة 2 بالليل والناس نايمة إلا محفظتك. 350 ج.م على حاجة مش لازمة، وآخر الشهر هتشتكي إن المرتب مش مكفّي. اقفل الموبايل ونام.',
 };
 
-/// «عم فلوس» (web: Settings → الإشعارات): a few minutes after each expense, a short comment on it arrives as a
+/// «تعليقات عم فلوس» (web: Settings → الإشعارات → «عم فلوس»): a few minutes after each expense, a short comment on it arrives as a
 /// notification, written from that expense and your month by the app's own rules (no AI), in the tone you choose.
 class UncleMoneyScreen extends StatefulWidget {
   const UncleMoneyScreen({super.key});
@@ -73,7 +73,7 @@ class _UncleMoneyScreenState extends State<UncleMoneyScreen> {
     final p = context.palette;
     final s = _s;
     return PlanningScaffold(
-      title: context.t('عم فلوس'),
+      title: context.t('تعليقات عم فلوس'),
       body: s == null
           ? (_error != null ? Padding(padding: const EdgeInsets.all(16), child: GlassSurface(child: StateMessage(icon: LucideIcons.cloudOff, tone: StateTone.error, title: context.t(_error!), actionLabel: context.t('إعادة المحاولة'), onAction: _load))) : const Center(child: CircularProgressIndicator()))
           : ListView(padding: const EdgeInsets.fromLTRB(16, 8, 16, 32), children: [
@@ -82,7 +82,7 @@ class _UncleMoneyScreenState extends State<UncleMoneyScreen> {
               GlassSurface(
                   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 4),
                   child: ToggleRow(
-                    title: context.t('عم فلوس'),
+                    title: context.t('تعليقات عم فلوس'),
                     subtitle: s.enabled ? context.t('اتبعت النهارده: {0}', [s.sentToday]) : null,
                     icon: LucideIcons.coins,
                     value: s.enabled,

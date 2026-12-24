@@ -29,8 +29,7 @@ Future<void> openInsightLink(BuildContext context, String? url) async {
   final id = int.tryParse(uri.queryParameters['id'] ?? '');
   if (uri.path == '/expenses' && id != null) return showTxDetails(context, Repos.of(context).transactions.fetchRecord(TxKind.expense, id));
   if (uri.path == '/insights/forecast') return pushPage(context, const ForecastScreen());
-  if (uri.path == '/wallets' || uri.path == '/expenses') Navigator.of(context).popUntil((r) => r.isFirst);
-  if (context.mounted) await openLink(context, uri.path == '/wallets' ? '/wallets' : url);
+  await openLink(context, url);
 }
 
 Color _toneColor(MallyPalette p, String tone) => switch (tone) { 'good' => p.income, 'warning' || 'critical' => p.expense, _ => p.brandText };

@@ -20,18 +20,42 @@ import 'mally_app.dart';
 import 'routes.dart';
 
 /// What the signed-in shell offers any screen inside it: switching tabs, the
-/// shared month, the unread notifications count, and opening the screens of
-/// the header (notifications) — without passing callbacks down every widget.
+/// shared month, the unread notifications count, «العمليات» and the screens of
+/// the header (notifications, search) — without passing callbacks down every widget.
 class ShellNavigation extends InheritedWidget {
-  const ShellNavigation({super.key, required this.select, required this.period, required this.unread, required this.openNotifications, required this.openSearch, required super.child});
+  const ShellNavigation({
+    super.key,
+    required this.select,
+    required this.period,
+    required this.unread,
+    required this.openTransactions,
+    required this.openNotifications,
+    required this.openSearch,
+    required super.child,
+  });
 
   final ValueChanged<MobileTab> select;
   final SelectedPeriod period;
   final ValueListenable<int> unread;
+
+  /// «العمليات» over the tabs, on the shared month.
+  final VoidCallback openTransactions;
   final VoidCallback openNotifications;
   final VoidCallback openSearch;
 
   static ShellNavigation? maybeOf(BuildContext context) => context.getInheritedWidgetOfExactType<ShellNavigation>();
+
+  /// The signed-in shell's ways for the pages opened over its tabs: those are beside the shell, not inside it, so
+  /// [maybeOf] finds nothing there and a link to a tab would do nothing. Set by the shell while it is there; its
+  /// [select] closes those pages first.
+  static ShellNavigation? overTabs;
+
+  /// The shell's ways from anywhere: inside it, or on a page over its tabs.
+  static ShellNavigation? reach(BuildContext context) => maybeOf(context) ?? overTabs;
+
+  /// The same ways around a page of its own.
+  ShellNavigation around(Widget page) =>
+      ShellNavigation(select: select, period: period, unread: unread, openTransactions: openTransactions, openNotifications: openNotifications, openSearch: openSearch, child: page);
 
   @override
   bool updateShouldNotify(ShellNavigation oldWidget) => false;
@@ -50,12 +74,12 @@ final Map<String, RecordOpener> recordOpeners = {};
 Future<void> openLink(BuildContext context, String url) async {
   final uri = Uri.parse(url);
   final path = uri.path.startsWith('/app/') ? uri.path.substring(4) : uri.path;
-  final shell = ShellNavigation.maybeOf(context);
+  final shell = ShellNavigation.reach(context);
   switch (path) {
     case '/' || '/app' || '/dashboard':
       shell?.select(MobileTab.home);
     case '/current-month' || '/expenses' || '/income' || '/transfers' || '/transactions':
-      shell?.select(MobileTab.transactions);
+      shell?.openTransactions();
     case '/wallets':
       shell?.select(MobileTab.wallets);
     case '/notifications':

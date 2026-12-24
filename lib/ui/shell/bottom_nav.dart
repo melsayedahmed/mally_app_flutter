@@ -5,12 +5,13 @@ import '../../core/i18n/strings.dart';
 import '../../core/motion/motion.dart';
 import '../../core/theme/palette.dart';
 import '../../core/theme/tokens.dart';
+import '../brand/uncle_star.dart';
 import '../motion/pressable.dart';
 
-enum MobileTab { home, transactions, wallets, more }
+enum MobileTab { home, wallets, assistant, more }
 
-/// The phone's bottom navigation (web BottomNav):
-/// الرئيسية · العمليات · [+ إضافة] · المحافظ · المزيد.
+/// The phone's bottom navigation: الرئيسية · المحافظ · [+ إضافة] · عم فلوس · المزيد («العمليات» is the first row of
+/// «المزيد»; the website's phone bar keeps its own order).
 /// Translucent so content glides under it (the Scaffold uses extendBody);
 /// the current tab's pill and icon animate, every tap ticks a haptic.
 class MallyBottomNav extends StatelessWidget {
@@ -44,11 +45,11 @@ class MallyBottomNav extends StatelessWidget {
                 child: Row(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _NavItem(tab: MobileTab.home, icon: LucideIcons.house, label: 'الرئيسية', active: current == MobileTab.home, onTab: onTab),
-                    _NavItem(tab: MobileTab.transactions, icon: LucideIcons.list, label: 'العمليات', active: current == MobileTab.transactions, onTab: onTab),
+                    _NavItem(tab: MobileTab.home, icon: _line(LucideIcons.house), label: 'الرئيسية', active: current == MobileTab.home, onTab: onTab),
+                    _NavItem(tab: MobileTab.wallets, icon: _line(LucideIcons.wallet), label: 'المحافظ', active: current == MobileTab.wallets, onTab: onTab),
                     const Expanded(child: _AddLabel()),
-                    _NavItem(tab: MobileTab.wallets, icon: LucideIcons.wallet, label: 'المحافظ', active: current == MobileTab.wallets, onTab: onTab),
-                    _NavItem(tab: MobileTab.more, icon: LucideIcons.layoutGrid, label: 'المزيد', active: current == MobileTab.more, onTab: onTab),
+                    _NavItem(tab: MobileTab.assistant, icon: (color, active) => UncleStar(size: 25, color: active ? null : color), label: 'عم فلوس', active: current == MobileTab.assistant, onTab: onTab),
+                    _NavItem(tab: MobileTab.more, icon: _line(LucideIcons.layoutGrid), label: 'المزيد', active: current == MobileTab.more, onTab: onTab),
                   ],
                 ),
               ),
@@ -60,11 +61,16 @@ class MallyBottomNav extends StatelessWidget {
   }
 }
 
+/// A tab's drawing in the bar's colour for it (the star has its own once its tab is open).
+typedef _TabIcon = Widget Function(Color color, bool active);
+
+_TabIcon _line(IconData icon) => (color, _) => Icon(icon, size: 22, color: color);
+
 class _NavItem extends StatelessWidget {
   const _NavItem({required this.tab, required this.icon, required this.label, required this.active, required this.onTab});
 
   final MobileTab tab;
-  final IconData icon;
+  final _TabIcon icon;
   final String label;
   final bool active;
   final ValueChanged<MobileTab> onTab;
@@ -90,8 +96,9 @@ class _NavItem extends StatelessWidget {
                 curve: Motion.easeOutSoft,
                 width: active ? 56 : 40,
                 height: 32,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(color: active ? p.brandSoft : Colors.transparent, borderRadius: BorderRadius.circular(16)),
-                child: AnimatedScale(scale: active ? 1.06 : 1, duration: duration, curve: Motion.easeOutSoft, child: Icon(icon, size: 22, color: color)),
+                child: AnimatedScale(scale: active ? 1.06 : 1, duration: duration, curve: Motion.easeOutSoft, child: icon(color, active)),
               ),
               const SizedBox(height: 4),
               ExcludeSemantics(

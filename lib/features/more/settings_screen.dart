@@ -54,7 +54,7 @@ class SettingsScreen extends StatelessWidget {
                     ? MoreRow(icon: LucideIcons.messageSquareText, label: context.t('رسائل البنك'), hint: context.t('اقتراح العمليات من رسائل البنوك والمحافظ'), onTap: () => push(const BankSmsScreen()))
                     : const SizedBox.shrink(),
               ),
-            if (signedIn) MoreRow(icon: LucideIcons.coins, label: context.t('عم فلوس'), hint: context.t('تعليق صريح على كل مصروف بعد ما تسجله'), onTap: () => push(const UncleMoneyScreen())),
+            if (signedIn) MoreRow(icon: LucideIcons.coins, label: context.t('تعليقات عم فلوس'), hint: context.t('تعليق صريح على كل مصروف بعد ما تسجله'), onTap: () => push(const UncleMoneyScreen())),
           ]),
           if (dataEntries.isNotEmpty) MoreSection(title: 'بياناتك', rows: rows(dataEntries)),
           MoreSection(title: 'التطبيق', rows: [

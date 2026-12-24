@@ -40,6 +40,9 @@ void registerModules() {
   if (_registered) return;
   _registered = true;
 
+  // ---------------------------------------------------------------- «العمليات» (first in «المزيد»)
+  dailyEntries.add(MoreEntry(icon: LucideIcons.list, label: 'العمليات', hint: 'كل اللي دخل وطلع في الشهر، يوم بيوم', open: (c) => ShellNavigation.reach(c)?.openTransactions()));
+
   // ---------------------------------------------------------------- loans & debts
   void openList(BuildContext context, SettlementKind kind) => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SettlementsScreen(kind: kind)));
   obligationEntries.add(MoreEntry(icon: LucideIcons.handCoins, label: 'السلف والديون', hint: 'ما أعطيته وما عليك', open: (c) => openList(c, SettlementKind.loan)));

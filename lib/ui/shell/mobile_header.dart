@@ -11,15 +11,18 @@ import '../../app/navigation.dart';
 import '../brand/mally_symbol.dart';
 import '../motion/pressable.dart';
 
-/// The dashboard's header as a pinned sliver (web MobileHeader): brand mark,
-/// the month pill, the privacy eye and the bell (search lives with the
+/// The dashboard's header as a pinned sliver (web MobileHeader): brand mark
+/// ([back]: the way back, on a page over the tabs), the month pill, the privacy eye and the bell (search lives with the
 /// transactions, where it is used). Transparent over
 /// the ambient light at rest; it takes the page colour and a hairline once
 /// content scrolls under it.
 class DashboardHeaderSliver extends StatelessWidget {
-  const DashboardHeaderSliver({super.key, required this.periodLabel, this.onPeriod, this.onNotifications});
+  const DashboardHeaderSliver({super.key, required this.periodLabel, this.onPeriod, this.onNotifications, this.back = false});
 
   final String periodLabel;
+
+  /// A page over the tabs («العمليات»): back stands where the brand mark is.
+  final bool back;
 
   /// Defaults (inside the app shell): the month picker and the notification centre.
   final VoidCallback? onPeriod;
@@ -44,6 +47,7 @@ class DashboardHeaderSliver extends StatelessWidget {
             onNotifications: onNotifications ?? shell?.openNotifications ?? () {},
             onSearch: shell?.openSearch,
             unread: shell?.unread,
+            back: back,
           );
         },
         label: periodLabel,
@@ -74,8 +78,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
 }
 
 class _Header extends StatelessWidget {
-  const _Header({required this.top, required this.elevated, required this.periodLabel, required this.onPeriod, required this.onNotifications, this.onSearch, this.unread});
+  const _Header({required this.top, required this.elevated, required this.periodLabel, required this.onPeriod, required this.onNotifications, this.onSearch, this.unread, this.back = false});
 
+  final bool back;
   final double top;
   final bool elevated;
   final String periodLabel;
@@ -101,8 +106,8 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Semantics(header: true, label: context.t('الرئيسية'), child: const MallySymbol(size: 36)),
-          const SizedBox(width: 10),
+          if (back) BackButton(color: p.textStrong) else Semantics(header: true, label: context.t('الرئيسية'), child: const MallySymbol(size: 36)),
+          SizedBox(width: back ? 2 : 10),
           // The pill takes what the buttons leave, so the month's name shows in full.
           Expanded(child: Align(alignment: AlignmentDirectional.centerStart, child: _PeriodPill(label: periodLabel, onTap: onPeriod))),
           ValueListenableBuilder<bool>(

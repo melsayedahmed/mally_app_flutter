@@ -10,7 +10,6 @@ import '../../data/transactions/transaction_models.dart';
 import '../../data/transactions/transactions_repository.dart';
 import '../../ui/motion/entrance.dart';
 import '../../ui/motion/pressable.dart';
-import '../../ui/shell/bottom_nav.dart';
 import '../../ui/shell/mobile_header.dart';
 import '../../ui/widgets/glass.dart';
 import '../../ui/widgets/money_text.dart';
@@ -26,7 +25,7 @@ import 'widgets/tx_summary.dart';
 import 'widgets/transfer_sheet.dart';
 import 'widgets/tx_toolbar.dart';
 
-/// «العمليات» on a phone (web MobileTransactions): the month's movements in
+/// «العمليات» (from «المزيد», the dashboard or a link; web MobileTransactions): the month's movements in
 /// one list grouped by day, with search, type chips and a filter sheet; the
 /// month's totals on top (swipe them for another month). One CustomScrollView:
 /// the header and the search bar pinned, each day a lazily built sliver list,
@@ -114,7 +113,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
     final width = MediaQuery.sizeOf(context).width;
     final gutter = width < 360 ? 12.0 : 16.0;
     final top = MediaQuery.paddingOf(context).top;
-    final bottomSpace = MallyBottomNav.height + MediaQuery.paddingOf(context).bottom + 36;
+    final bottomSpace = MediaQuery.paddingOf(context).bottom + 104; // the last row clear of the «+»
     return AmbientBackground(
       child: EntranceScope(
         child: RefreshIndicator(
@@ -129,7 +128,7 @@ class _TransactionsScreenState extends State<TransactionsScreen> {
               slivers: [
                 ValueListenableBuilder<MonthPeriod>(
                   valueListenable: widget.period,
-                  builder: (context, period, _) => DashboardHeaderSliver(periodLabel: context.monthLabel(period.year, period.month)),
+                  builder: (context, period, _) => DashboardHeaderSliver(periodLabel: context.monthLabel(period.year, period.month), back: true),
                 ),
                 SliverPadding(
                   padding: EdgeInsets.fromLTRB(gutter + 4, 6, gutter + 4, 0),

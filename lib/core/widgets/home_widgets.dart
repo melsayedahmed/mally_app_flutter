@@ -80,7 +80,7 @@ class HomeWidgetsSync {
       'text': text ?? '',
       'time': at == null ? '' : '${at.hour.toString().padLeft(2, '0')}:${at.minute.toString().padLeft(2, '0')}',
       'hiddenText': t('تعليق جديد من عم فلوس — افتح مالي', 'A new comment from Uncle Money — open Mally'),
-      'emptyText': t('لسه مفيش تعليق. شغّل عم فلوس من المزيد ← الإعدادات.', 'No comment yet. Turn on Uncle Money in More → Settings.'),
+      'emptyText': t('لسه مفيش تعليق. شغّل تعليقات عم فلوس من المزيد ← الإعدادات.', 'No comment yet. Turn on Uncle Money’s comments in More → Settings.'),
     });
   }
 

@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/mally_app.dart';
+import '../../app/navigation.dart' show openLink;
 import '../../core/api/json.dart';
 import '../../core/i18n/strings.dart';
 import '../../core/theme/palette.dart';
@@ -12,7 +13,6 @@ import '../investments/investments_screens.dart' show PortfolioScreen;
 import '../notifications/notifications_screen.dart' show NotificationSettingsScreen;
 import '../parity/parity_kit.dart' show sinceLabel;
 import '../planning/common.dart';
-import '../smart/ai_screen.dart' show AiScreen;
 
 /// «إعدادات الذكاء» (web /investments/intelligence/settings), read only: the settings and
 /// fixed rules the Investment Intelligence pages rely on, and where each is changed. The
@@ -91,13 +91,13 @@ class IntelligenceSettingsScreen extends StatelessWidget {
               ),
               for (final pf in portfolios) (context.t('تنبيهات أسعار: {0}', [pf.text('name')]), context.t('{0} قيد الانتظار · {1} تحقق', [pf.objOr('alerts').intOr('pending'), pf.objOr('alerts').intOr('triggered')]), null),
             ]),
-            _Section(title: context.t('الذكاء الاصطناعي'), where: context.t('مساعد الاستثمار الذكي لم يُبنَ بعد. هذه حالة المساعد الذكي الحالي.'), rows: [
+            _Section(title: context.t('الذكاء الاصطناعي'), where: context.t('مساعد الاستثمار الذكي لم يُبنَ بعد. هذه حالة عم فلوس، المساعد الذكي الحالي.'), rows: [
               (
-                context.t('المساعد الذكي'),
+                context.t('عم فلوس'),
                 ai == null
                     ? unread('تعذرت القراءة')
                     : context.t(!ai.flag('available') ? 'غير متاح على هذا الخادم' : (ai.flag('consented') ? 'متاح، ووافقت على استخدامه' : 'متاح، ولم توافق على استخدامه بعد')),
-                (context.t('فتح المساعد الذكي'), () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const AiScreen()))),
+                (context.t('افتح عم فلوس'), () => openLink(context, '/ai-assistant')),
               ),
             ]),
             _Section(title: context.t('نقاط الخبرة'), where: context.t('تُمنح النقاط لأفعال مقصودة محددة فقط، مع منع التكرار وحد يومي.'), rows: [

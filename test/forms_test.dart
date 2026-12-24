@@ -52,6 +52,13 @@ Future<void> main() async {
     await tester.pumpAndSettle();
   }
 
+  Future<void> openTransactions(WidgetTester tester) async {
+    await tester.tap(find.text('المزيد'));
+    await settle(tester);
+    await tester.tap(find.text('العمليات'));
+    await settle(tester);
+  }
+
   Future<void> openQuickAdd(WidgetTester tester, String kind) async {
     await tester.tap(find.byType(MallyAddButton));
     await tester.pumpAndSettle();
@@ -93,9 +100,8 @@ Future<void> main() async {
       expect(after, before + 1);
       expect(find.text('تم تسجيل المصروف'), findsOneWidget);
 
-      // The transactions tab lists it.
-      await tester.tap(find.text('العمليات'));
-      await settle(tester);
+      // «العمليات» (first in «المزيد») lists it.
+      await openTransactions(tester);
       // The list builds lazily and sorts by time: the new row may be below others of the same day.
       for (var i = 0; i < 12 && find.textContaining('اختبار النموذج').evaluate().isEmpty; i++) {
         await tester.drag(find.byType(CustomScrollView).hitTestable().first, const Offset(0, -300));
@@ -118,8 +124,7 @@ Future<void> main() async {
     await tester.tap(find.widgetWithText(PrimaryButton, 'حفظ'));
     await settle(tester);
 
-    await tester.tap(find.text('العمليات'));
-    await settle(tester);
+    await openTransactions(tester);
     await tester.tap(find.text('مصروفات'));
     await settle(tester);
     await tester.tap(find.widgetWithText(TxRow, 'بقالة').first);

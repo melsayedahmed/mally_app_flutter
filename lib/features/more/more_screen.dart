@@ -21,7 +21,7 @@ import '../../ui/widgets/surfaces.dart' show DirectionalIcon;
 import '../account/account_screens.dart' show AccountScreen;
 import 'settings_screen.dart';
 
-/// An entry of «المزيد»: a module of the app.
+/// An entry of «المزيد»: a page of the app.
 class MoreEntry {
   const MoreEntry({required this.icon, required this.label, required this.hint, required this.open});
 
@@ -31,9 +31,12 @@ class MoreEntry {
   final void Function(BuildContext context) open;
 }
 
-// «المزيد» is five sections of pages, then «الإعدادات» (its own page: notifications, your data, the app, the
-// account). A page reached from another one (forecast and health in «التحليل», investment intelligence and corporate
+// «المزيد» is «العمليات» on top, five sections of pages, then «الإعدادات» (its own page: notifications, your data,
+// the app, the account). A page reached from another one (forecast and health in «التحليل», investment intelligence and corporate
 // actions in «الاستثمارات», net liquidity in «صافي الثروة», the transfers on the wallets tab) has no row of its own.
+
+/// Above the sections: «العمليات», opened every day (its place on the bottom bar went to the wallets).
+final List<MoreEntry> dailyEntries = [];
 
 /// «الالتزامات»: credit cards, installment plans, loans and debts, associations, recurring transactions.
 final List<MoreEntry> obligationEntries = [];
@@ -44,7 +47,7 @@ final List<MoreEntry> planningEntries = [];
 /// «الثروة»: net worth, investments, gold and silver, certificates, savings clouds, assets, goals, zakat.
 final List<MoreEntry> wealthEntries = [];
 
-/// «التقارير والتحليل»: the reports, «التحليل» (summary, forecast, health) and the AI assistant.
+/// «التقارير والتحليل»: the reports and «التحليل» (summary, forecast, health).
 final List<MoreEntry> analysisEntries = [];
 
 /// «تاني»: freelance work, the financial journey, inviting friends, help.
@@ -59,8 +62,8 @@ final List<MoreEntry> dataEntries = [];
 /// «الإعدادات» → «الحساب»: the account, the plan, AI clients, privacy, what's new, about (above «تسجيل الخروج»).
 final List<MoreEntry> accountEntries = [];
 
-/// «المزيد» (web MoreMenu): search everything, the account, the pages that don't have a tab in five sections, and
-/// the way to «الإعدادات» (the gear at the top and the last row).
+/// «المزيد» (web MoreMenu): search everything, the account, «العمليات», the other pages that don't have a tab in five
+/// sections, and the way to «الإعدادات» (the gear at the top and the last row).
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key, this.session});
 
@@ -72,7 +75,7 @@ class MoreScreen extends StatelessWidget {
     Navigator.of(context).push(MaterialPageRoute<void>(
       builder: (_) => shell == null
           ? const SettingsScreen()
-          : ShellNavigation(select: shell.select, period: shell.period, unread: shell.unread, openNotifications: shell.openNotifications, openSearch: shell.openSearch, child: const SettingsScreen()),
+          : shell.around(const SettingsScreen()),
     ));
   }
 
@@ -82,7 +85,8 @@ class MoreScreen extends StatelessWidget {
     final shell = ShellNavigation.maybeOf(context);
     final s = session;
     List<Widget> rows(List<MoreEntry> entries) => [for (final e in entries) MoreRow(icon: e.icon, label: context.t(e.label), hint: context.t(e.hint), onTap: () => e.open(context))];
-    final sections = [
+    final sections = <(String?, List<MoreEntry>)>[
+      (null, dailyEntries),
       ('الالتزامات', obligationEntries),
       ('التخطيط', planningEntries),
       ('الثروة', wealthEntries),

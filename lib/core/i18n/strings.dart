@@ -136,7 +136,7 @@ const Map<String, String> _en = {
   'أدوات التحليل': 'Analysis tools', // not in en.ts
   'أدوات ذكية وأعمال': 'Smart tools & business', // not in en.ts
   'أرسلنا رابط التأكيد إلى بريدك': 'We sent the confirmation link to your email', // not in en.ts
-  'أسئلة المساعد في اليوم': 'Assistant questions per day', // not in en.ts
+  'أسئلة عم فلوس في اليوم': 'Questions to Uncle Money a day', // not in en.ts
   'أسهم ستُضاف: {0}': 'Stocks to be added: {0}', // not in en.ts
   'أسهم مفتوحة': 'Open holdings', // not in en.ts
   'أسهمي فقط': 'My stocks only', // not in en.ts
@@ -159,21 +159,20 @@ const Map<String, String> _en = {
   'إضافة مرحلة': 'Stage added', // not in en.ts
   'إعادة ترتيب المراحل': 'Stages reordered', // not in en.ts
   'إعادة فتح دفعة مستحقة': 'Payment due reopened', // not in en.ts
-  'إعدادات المساعد': 'Assistant settings', // not in en.ts
+  'إعدادات عم فلوس': 'Uncle Money’s settings', // not in en.ts
   'إلغاء التحصيل': 'Reverse collection', // not in en.ts
   'إلغاء تحصيل': 'Collection reversed', // not in en.ts
   'إلغاء دفعة مستحقة': 'Payment due cancelled', // not in en.ts
   'إلغاء ربط الجهاز': 'Unlink device', // not in en.ts
   'إلى محفظة: {0}': 'Into portfolio: {0}', // not in en.ts
   'إنشاء العملية الفعلية في المحافظ': 'Create the real transaction in your wallets', // not in en.ts
-  'إيقاف مشاركة بياناتك مع المساعد': 'Stop sharing your data with the assistant', // not in en.ts
+  'إيقاف مشاركة بياناتك مع عم فلوس': 'Stop sharing your data with Uncle Money', // not in en.ts
   'ابدأ بعميل ومشروع': 'Start with a client and a project', // not in en.ts
   'ابدأ تجربة مجانية {0} أيام': 'Start a {0}-day free trial', // not in en.ts
   'اختبار استراتيجية على أسعار سابقة': 'Test a strategy on past prices', // not in en.ts
   'اختر العميل': 'Choose the client', // not in en.ts
   'ادخار إضافي شهرياً': 'Extra monthly saving', // not in en.ts
   'ادخرت هذا الشهر {0}': 'Saved this month: {0}', // not in en.ts
-  'اسأل عن فلوسك': 'Ask about your money', // not in en.ts
   'اسأل عن فلوسك: المصروفات والميزانية والديون والمواعيد القادمة. يمكنك أيضاً أن تطلب تسجيل مصروف أو تحويل، ويُعرض عليك قبل التنفيذ.': 'Ask about your money: spending, budget, debts and upcoming dates. You can also ask it to record an expense or a transfer — it is shown to you before anything is done.', // not in en.ts
   'استردادات منتظرة': 'Pending refunds', // not in en.ts
   'استورد من ملف Excel أو CSV': 'Import from an Excel or CSV file', // not in en.ts
@@ -284,7 +283,7 @@ const Map<String, String> _en = {
   'المتحصلات': 'Proceeds', // not in en.ts
   'المحصَّل': 'Collected', // not in en.ts
   'المراحل (سطر لكل مرحلة، اختياري)': 'Stages (one per line, optional)', // not in en.ts
-  'المساعد غير متاح حالياً': 'The assistant isn’t available right now', // not in en.ts
+  'عم فلوس مش متاح دلوقتي': 'Uncle Money isn’t available right now', // not in en.ts
   'المستوى {0} · {1} نقطة خبرة': 'Level {0} · {1} XP', // not in en.ts
   'المستوى والتحديات والإنجازات': 'Level, challenges and achievements', // not in en.ts
   'المطلوب للتعافي': 'Needed to recover', // not in en.ts
@@ -367,7 +366,7 @@ const Map<String, String> _en = {
   'تُحتسب الدعوة بعد أن يؤكد صديقك بريده الإلكتروني.': 'An invite counts once your friend confirms their email.', // not in en.ts
   'تُحذف المناسبة وبنودها وخططها وسجلها. العمليات الفعلية التي أنشأتها تبقى في محافظك.': 'The event, its items, plans and history are deleted. Real transactions you created stay in your wallets.', // not in en.ts
   'تُحذف كل السجلات التي أضافها هذا الاستيراد وتعود الأرصدة كما كانت.': 'Every record this import added is deleted and balances return to what they were.', // not in en.ts
-  'تُحذف كل محادثاتك مع المساعد نهائياً.': 'All your conversations with the assistant are deleted permanently.', // not in en.ts
+  'تُحذف كل محادثاتك مع عم فلوس نهائياً.': 'All your conversations with Uncle Money are deleted permanently.', // not in en.ts
   'تُحذف من سجل المناسبة. إن أنشأت عملية فعلية معها فهي تبقى في محفظتك.': 'It is removed from the event’s history. A real transaction created with it stays in your wallet.', // not in en.ts
   'تُحذف نتيجة التجربة فقط.': 'Only the experiment’s result is deleted.', // not in en.ts
   'جارٍ التفكير…': 'Thinking…', // not in en.ts
@@ -490,7 +489,7 @@ const Map<String, String> _en = {
   'لم يُحدد بعد': 'Not decided yet', // not in en.ts
   'لم يُسجل تحصيل بعد': 'No collection recorded yet', // not in en.ts
   'لم يُفعَّل مزود الذكاء الاصطناعي على الخادم.': 'No AI provider is enabled on the server.', // not in en.ts
-  'لن يُرسل أي شيء للمساعد حتى توافق مرة أخرى.': 'Nothing is sent to the assistant until you agree again.', // not in en.ts
+  'لن يُرسل أي شيء لعم فلوس حتى توافق مرة أخرى.': 'Nothing is sent to Uncle Money until you agree again.', // not in en.ts
   'لن يُستخدم': 'Won’t be used', // not in en.ts
   'ليست دخلاً': 'Not income', // not in en.ts
   'مؤشر المخاطر: {0}': 'Risk score: {0}', // not in en.ts
@@ -649,7 +648,7 @@ const Map<String, String> _en = {
   'الأثاث والأجهزة': 'Furniture and appliances',
   'الأجهزة الكهربائية': 'Electrical appliances',
   'الأجهزة المسجّلة': 'Registered devices',
-  'الأرقام التي يعتمد عليها المساعد': 'The figures the assistant relies on',
+  'الأرقام اللي عم فلوس بيعتمد عليها': 'The figures Uncle Money relies on',
   'الأسهم': 'Stocks',
   'الأمان': 'Security',
   'الإجابات للمساعدة والتوعية فقط وليست استشارة مالية مرخّصة. يمكنك إيقاف المشاركة في أي وقت.': 'Answers are for help and awareness only and aren\'t licensed financial advice. You can stop sharing at any time.',
@@ -741,7 +740,7 @@ const Map<String, String> _en = {
   'المرحلة (اختياري)': 'Stage (optional)',
   'المساحة': 'Area',
   'المساعد الذكي': 'AI assistant',
-  'المساعد يحتاج موافقتك لاستخدام أرقامك': 'The assistant needs your consent to use your figures',
+  'عم فلوس محتاج موافقتك علشان يستخدم أرقامك': 'Uncle Money needs your consent to use your figures',
   'المسترد': 'Refunded',
   'المستفيدون والتوريث': 'Beneficiaries and inheritance',
   'المستندات والعقد': 'Documents and contract',
@@ -835,7 +834,7 @@ const Map<String, String> _en = {
   'تكلفة المباع': 'Cost of sold',
   'تم إلغاء ربط الجهاز': 'The device was unlinked',
   'تم إيقاف التحقق بخطوتين': 'Two-step verification turned off',
-  'تم إيقاف مشاركة بياناتك مع المساعد': 'Sharing your data with the assistant was stopped',
+  'تم إيقاف مشاركة بياناتك مع عم فلوس': 'Sharing your data with Uncle Money was stopped',
   'تم التراجع': 'Reversed',
   'تم التراجع عن الاستيراد': 'The import was undone',
   'تم التنفيذ': 'Done',
@@ -3593,6 +3592,13 @@ const Map<String, String> _en = {
   'مفيش حاجة مسجلة': 'Nothing recorded',
   'رصيد المحافظ واللي علّمت عليه': 'Wallet balances and what you ticked',
   'اللي عليك والخارج في الفترة + أقساط الأصول': 'What you owe and spend in the period + asset installments',
+  // The bar's tabs: «عم فلوس» is the assistant, «العمليات» the first row of «المزيد» (not in en.ts)
+  'مساعدك الذكي': 'Your AI assistant',
+  'افتح عم فلوس': 'Open Uncle Money',
+  'تقدر تسأله مثلاً': 'You could ask him',
+  'مساعد الاستثمار الذكي لم يُبنَ بعد. هذه حالة عم فلوس، المساعد الذكي الحالي.': 'The AI investment assistant isn’t built yet. This is the state of Uncle Money, the current AI assistant.',
+  'تعليقات عم فلوس': 'Uncle Money’s comments',
+  'كل اللي دخل وطلع في الشهر، يوم بيوم': 'Everything in and out this month, day by day',
   // «المزيد» in five sections, «الإعدادات», «التحليل» and «المساعدة» (not in en.ts)
   'الثروة': 'Wealth',
   'التقارير والتحليل': 'Reports & analysis',
@@ -3623,11 +3629,11 @@ const Map<String, String> _en = {
   'متأخر — لسه ما اتدفعش': 'Late — not paid yet',
   'لسه ما نزلش في كشف': 'Not on a statement yet',
   // The assistant on a free-tier key, and its daily allowance (also in en.ts; the bundled assets/en.json is older)
-  'يعمل المساعد حالياً على الباقة المجانية من المزود: قد يستخدم المزود سؤالك والإجابة وملخص أرقامك لتحسين منتجاته، وقد يقرؤها موظفون لديه. لا تكتب في أسئلتك ما لا تريد مشاركته.': 'The assistant currently runs on the provider’s free tier: the provider may use your question, the answer and the summary of your figures to improve its products, and its staff may read them. Don’t write anything in your questions you don’t want to share.',
+  'يعمل عم فلوس حالياً على الباقة المجانية من المزود: قد يستخدم المزود سؤالك والإجابة وملخص أرقامك لتحسين منتجاته، وقد يقرؤها موظفون لديه. لا تكتب في أسئلتك ما لا تريد مشاركته.': 'Uncle Money currently runs on the provider’s free tier: the provider may use your question, the answer and the summary of your figures to improve its products, and its staff may read them. Don’t write anything in your questions you don’t want to share.',
   'استخدمت أسئلتك المتاحة اليوم. يتجدد الحد غداً.': 'You have used today’s questions. The limit renews tomorrow.',
   // The assistant for Pro only (also in en.ts)
   'المساعد الذكي متاح لمشتركي Pro فقط. اشترك في Pro من صفحة «الاشتراك».': 'The AI assistant is for Pro subscribers only. Subscribe to Pro from the Subscription page.',
-  'المساعد الذكي — لمشتركي Pro': 'The AI assistant — for Pro subscribers',
+  'عم فلوس — لمشتركي Pro': 'Uncle Money — for Pro subscribers',
   'محادثاتك السابقة محفوظة: يمكنك قراءتها أو حذفها. اشترك في Pro لتسأل من جديد.': 'Your earlier conversations are kept: you can read or delete them. Subscribe to Pro to ask again.',
   'اسأل عن أموالك بكلماتك واحصل على إجابة من أرقامك، أو اطلب منه تجهيز عملية لتراجعها وتؤكدها. متاح لمشتركي Pro وفي التجربة المجانية.': 'Ask about your money in your own words and get an answer from your figures, or ask it to prepare an entry for you to review and confirm. Available to Pro subscribers and during the free trial.',
   'لمشتركي Pro': 'Pro only',

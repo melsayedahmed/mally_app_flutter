@@ -360,8 +360,9 @@ Future<void> main() async {
     await entry(tester, 'دعوة الأصدقاء');
     expect(find.text('GZDN49DD'), findsOneWidget);
     await back(tester);
-    await entry(tester, 'المساعد الذكي');
-    expect(find.text('المساعد يحتاج موافقتك لاستخدام أرقامك'), findsOneWidget);
+    await tester.tap(find.text('عم فلوس'));
+    await settle(tester);
+    expect(find.text('عم فلوس محتاج موافقتك علشان يستخدم أرقامك'), findsOneWidget);
     expect(find.text('ما لا يُرسَل أبداً'), findsOneWidget);
     // A free-tier key: the consent says the provider may use what it receives.
     await scrollTo(tester, find.byKey(const ValueKey('ai-free-tier')));
@@ -389,7 +390,8 @@ Future<void> main() async {
           ],
         };
     await openMore(tester, f.repos);
-    await entry(tester, 'المساعد الذكي');
+    await tester.tap(find.text('عم فلوس'));
+    await settle(tester);
     expect(find.byKey(const ValueKey('ai-pro-only')), findsOneWidget);
     expect(find.text('أوافق وأبدأ'), findsNothing);
     expect(find.byTooltip('المحادثات'), findsNothing);
@@ -398,11 +400,8 @@ Future<void> main() async {
     // The plan says the same: the assistant's row is Pro only, not «0 / 0».
     expect(find.text('الحدود والاستخدام'), findsOneWidget);
     expect(find.text('لمشتركي Pro'), findsOneWidget);
+    consented = true; // Pro ended: what was asked before stays. Coming back from the plan reads it again.
     await back(tester);
-    await back(tester);
-
-    consented = true; // Pro ended: what was asked before stays.
-    await entry(tester, 'المساعد الذكي');
     expect(find.text('محادثاتك السابقة محفوظة: يمكنك قراءتها أو حذفها. اشترك في Pro لتسأل من جديد.'), findsOneWidget);
     expect(find.byTooltip('محادثة جديدة'), findsNothing);
     await tester.tap(find.byTooltip('المحادثات'));

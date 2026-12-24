@@ -9,11 +9,11 @@ import '../features/freelance/freelance_screens.dart';
 import '../features/invest_pro/intel_screens.dart';
 import '../features/invest_pro/invest_more_screens.dart';
 import '../features/more/more_screen.dart';
-import '../features/smart/ai_screen.dart';
 import '../features/smart/life_events_screens.dart';
 import '../features/smart/progress_screens.dart';
 import '../features/utilities/import_screens.dart';
 import '../features/utilities/utility_screens.dart';
+import '../ui/shell/bottom_nav.dart';
 import 'navigation.dart';
 
 /// Wires the modules added for parity with the web app into «المزيد» and the web links.
@@ -62,15 +62,15 @@ void registerParityModules() {
   moduleLinks['/market-data'] = (c, _) async => push(c, const MarketDataScreen());
 
   // ---------------------------------------------------------------- smart & business
-  analysisEntries.add(MoreEntry(icon: LucideIcons.bot, label: 'المساعد الذكي', hint: 'اسأل عن فلوسك', open: (c) => push(c, const AiScreen())));
   planningEntries.add(MoreEntry(icon: LucideIcons.partyPopper, label: 'المناسبات الكبرى', hint: 'زواج، شقة، سيارة، سفر', open: (c) => push(c, const LifeEventsScreen())));
   otherEntries.addAll([
     MoreEntry(icon: LucideIcons.briefcase, label: 'العمل الحر', hint: 'العملاء والمشاريع والتحصيل', open: (c) => push(c, const FreelanceScreen())),
     MoreEntry(icon: LucideIcons.trophy, label: 'رحلتي المالية', hint: 'المستوى والتحديات والإنجازات ولوحة المتصدرين.', open: (c) => push(c, const ProgressScreen())),
     MoreEntry(icon: LucideIcons.gift, label: 'دعوة الأصدقاء', hint: 'كود الدعوة والمكافآت', open: (c) => push(c, const ReferralsScreen())),
   ]);
-  moduleLinks['/ai'] = (c, _) async => push(c, const AiScreen());
-  moduleLinks['/ai-assistant'] = (c, _) async => push(c, const AiScreen());
+  // The assistant is a tab: «عم فلوس».
+  moduleLinks['/ai'] = (c, _) async => ShellNavigation.reach(c)?.select(MobileTab.assistant);
+  moduleLinks['/ai-assistant'] = (c, _) async => ShellNavigation.reach(c)?.select(MobileTab.assistant);
   moduleLinks['/life-events'] = (c, uri) async {
     // «/life-events/7» (the app's own links) or «/life-events?event=7» (the website's, as reminders link to it).
     final id = (uri.pathSegments.length >= 2 ? int.tryParse(uri.pathSegments[1]) : null) ?? int.tryParse(uri.queryParameters['event'] ?? '');

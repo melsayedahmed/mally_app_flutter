@@ -175,13 +175,17 @@ Future<void> main() async {
     await tester.pumpAndSettle();
   }
 
-  Future<void> signInAndOpenTransactions(WidgetTester tester, {String tab = 'العمليات'}) async {
+  /// «العمليات» is the first row of «المزيد»; [page] null stays on the dashboard.
+  Future<void> signInAndOpenTransactions(WidgetTester tester, {String more = 'المزيد', String? page = 'العمليات'}) async {
     await tester.enterText(find.byType(TextField).at(0), 'demo@mally.app');
     await tester.enterText(find.byType(TextField).at(1), 'secret123');
     await tester.tap(find.byType(PrimaryButton));
     await tester.pump(const Duration(seconds: 2));
     await settle(tester);
-    await tester.tap(find.text(tab));
+    if (page == null) return;
+    await tester.tap(find.text(more));
+    await settle(tester);
+    await tester.tap(find.text(page));
     await settle(tester);
   }
 
@@ -189,7 +193,7 @@ Future<void> main() async {
     testWidgets('transactions at ${width.toInt()} dp: chips, search, filters, details', (tester) async {
       await pumpApp(tester, width: width);
       await signInAndOpenTransactions(tester);
-      expect(find.text('العمليات'), findsNWidgets(2)); // the title and the tab
+      expect(find.text('العمليات'), findsOneWidget); // its title: a page of its own, over the tabs
       expect(find.text('كل الحركات'), findsOneWidget);
       expect(find.byType(TxRow), findsWidgets);
       expect(find.text('بيانات تجريبية'), findsOneWidget);
@@ -239,7 +243,7 @@ Future<void> main() async {
     await pumpApp(tester, width: 360, phone: Brightness.light);
     await tester.tap(find.text('English'));
     await tester.pumpAndSettle();
-    await signInAndOpenTransactions(tester, tab: 'Transactions');
+    await signInAndOpenTransactions(tester, more: 'More', page: 'Transactions');
     expect(find.text('All movements'), findsOneWidget);
     expect(find.text('Today'), findsNothing); // headings read «Today · Dec 5» etc.
     expect(find.textContaining('Today ·'), findsOneWidget);
@@ -252,16 +256,21 @@ Future<void> main() async {
 
   testWidgets('the month swiped on the dashboard is the month of «العمليات»', (tester) async {
     await pumpApp(tester);
-    await signInAndOpenTransactions(tester, tab: 'الرئيسية');
+    await signInAndOpenTransactions(tester, page: null);
     await tester.fling(find.text('إجمالي أرصدة المحافظ'), const Offset(-300, 0), 1500); // RTL: the earlier month
     await settle(tester);
     final now = DateTime.now();
     final previous = DateTime(now.year, now.month - 1);
     const arabicMonths = ['يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو', 'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'];
+    await tester.tap(find.text('المزيد'));
+    await settle(tester);
     await tester.tap(find.text('العمليات'));
     await settle(tester);
     expect(find.text('${arabicMonths[previous.month - 1]} ${previous.year}'), findsWidgets);
-    // Back goes home first.
+    // Back closes it (on «المزيد», where it was opened), then goes home.
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('ابحث في كل سجلاتك'), findsOneWidget);
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('إجمالي أرصدة المحافظ'), findsOneWidget);
